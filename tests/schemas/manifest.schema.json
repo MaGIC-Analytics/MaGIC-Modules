@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MAGIC bundle manifest, schema version 1.0",
+  "description": "manifest.json at the root of every bundle directory written by the magic downstream modules (deseq2, de_plots, pathway, gsva, wgcna, string_ppi). Encodes PLAN.md section 6.7 as amended by section 14.7 (and 14.6, 14.10, 14.11). Cross-field rules (E_ID, E_TOP, E_METRIC, E_PAIR and the file-system rules) are enforced by validate_manifest.py, not by this schema.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "module",
+    "analysis_id",
+    "status",
+    "status_reason",
+    "params",
+    "artifacts",
+    "metrics",
+    "warnings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "module": {
+      "enum": ["deseq2", "de_plots", "pathway", "gsva", "wgcna", "string_ppi"]
+    },
+    "analysis_id": {
+      "$ref": "#/$defs/id"
+    },
+    "status": {
+      "enum": ["ok", "empty", "skipped"]
+    },
+    "status_reason": {
+      "enum": [
+        null,
+        "no_reference_data",
+        "no_contrasts",
+        "no_contrasts_testable",
+        "too_few_samples",
+        "too_few_genes",
+        "no_genes_pass_filter",
+        "no_mapped_genes",
+        "no_sets_tested",
+        "no_enriched_sets",
+        "no_degs",
+        "no_edges",
+        "no_modules",
+        "no_plots",
+        "stub"
+      ]
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "number", "boolean", "null"]
+      },
+      "properties": {
+        "geneset_source": {
+          "enum": ["bundled", "custom", "none"]
+        },
+        "string_source": {
+          "enum": ["bundled", "custom", "none"]
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    },
+    "metrics": {
+      "$ref": "#/$defs/metrics"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,63}(:[^\\u0000-\\u001F]{1,200})?$"
+      }
+    }
+  },
+  "if": {
+    "required": ["status"],
+    "properties": {
+      "status": {
+        "enum": ["empty", "skipped"]
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "status_reason": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+    },
+    "artifact": {
+      "type": "object",
+      "required": ["id", "type", "format", "path", "section", "kind", "contrast_id", "title", "caption"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,200}$"
+        },
+        "type": {
+          "enum": ["table", "plot", "data"]
+        },
+        "format": {
+          "enum": ["tsv", "png", "pdf", "rds", "json"]
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$"
+        },
+        "section": {
+          "enum": ["eda", "contrast", "multi_contrast", "pathway", "gsva", "wgcna", "string_ppi"]
+        },
+        "kind": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "contrast_id": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/id" }
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 2000
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "n_samples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_genes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mapped_fraction": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "contrasts": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/contrast_metrics"
+          }
+        },
+        "replicate_correlation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/replicate_group"
+          }
+        }
+      }
+    },
+    "contrast_metrics": {
+      "type": "object",
+      "required": ["contrast_id"],
+      "properties": {
+        "contrast_id": {
+          "$ref": "#/$defs/id"
+        },
+        "n_tested": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_up": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_down": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "alpha": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        "lfc_threshold": {
+          "type": "number",
+          "minimum": 0
+        },
+        "top_pathways": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/top_pathway"
+          }
+        }
+      }
+    },
+    "top_pathway": {
+      "type": "object",
+      "required": ["db", "gs_name", "method", "direction", "nes", "padj"],
+      "additionalProperties": false,
+      "properties": {
+        "db": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "gs_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "method": {
+          "enum": ["gsea", "ora"]
+        },
+        "direction": {
+          "enum": ["up", "down"]
+        },
+        "nes": {
+          "type": ["number", "null"]
+        },
+        "padj": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "replicate_group": {
+      "type": "object",
+      "required": ["group", "n", "min_spearman"],
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "min_spearman": {
+          "type": ["number", "null"],
+          "minimum": -1,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

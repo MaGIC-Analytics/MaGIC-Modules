@@ -1,0 +1,74 @@
+// Scaffold self-test (task 02): shared config, both test-data parameters, the docker profile,
+// nft-utils, and the MagicManifest helper from tests/lib/. Owned by task 02; other tasks never
+// regenerate or edit main.nf.test.snap (PLAN.md 14.11 item 10).
+
+nextflow_process {
+
+    name "Test Process SCAFFOLD_SELFTEST"
+    script "./main.nf"
+    process "SCAFFOLD_SELFTEST"
+
+    tag "scaffold"
+
+    test("magic testdata bundle and upstream matrix") {
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'PRJ042' ],
+                    file(params.magic_testdata_base + '/rnaseq/de/fixtures/bundles_synthetic/ok/PRJ042.deseq2', checkIfExists: true)
+                ]
+                input[1] = file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def bundle = process.out.bundle[0][1]
+            def hostile = System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de/fixtures/bundles_synthetic/hostile_invalid/PRJ042.pathway'
+            assertAll(
+                { assert process.success },
+                { assert file(bundle).name == 'PRJ042.deseq2' },
+                { assert MagicManifest.validate(bundle) == [] },
+                { assert MagicManifest.read(bundle).module == 'deseq2' },
+                { assert MagicManifest.validate(hostile).size() == 1 },
+                { assert MagicManifest.validate(hostile)[0].contains('E_SCHEMA') },
+                { assert path(process.out.summary[0][1]).readLines()[1] ==
+                    'SRP254919.salmon.merged.gene_counts.top1000cov.tsv\t1001\t8' },
+                { assert snapshot(
+                    sanitizeOutput(process.out),
+                    getAllFilesFromPath(bundle, relative: true, includeDir: true).collect { it.toString() }.sort()
+                ).match() }
+            )
+        }
+    }
+
+    test("magic testdata bundle and upstream matrix - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'PRJ042' ],
+                    file(params.magic_testdata_base + '/rnaseq/de/fixtures/bundles_synthetic/ok/PRJ042.deseq2', checkIfExists: true)
+                ]
+                input[1] = file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert file(process.out.bundle[0][1]).isDirectory() },
+                { assert file(process.out.bundle[0][1] + '/manifest.json').exists() },
+                { assert file(process.out.summary[0][1]).exists() },
+                { assert file(process.out.versions[0]).exists() },
+                { assert snapshot(sanitizeOutput(process.out)).match() }
+            )
+        }
+    }
+}

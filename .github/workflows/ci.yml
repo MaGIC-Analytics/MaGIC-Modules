@@ -1,0 +1,160 @@
+# magic-modules CI: manifest schema and validator, nf-core lint, nf-test.
+#
+# STATUS: this workflow has NEVER been run. It was written in task 02 of the magic-rnaseq v1.0
+# build and could not be executed locally. It needs:
+#   - the ghcr.io/magic-analytics/magic-r-* images published and public on GHCR (module tests
+#     pull them; they are built locally until the push gate);
+#   - MaGIC-Analytics/MaGIC-TestData readable by this workflow. It will be public (PLAN.md 14.12
+#     item 2); if it is not, define the repository secret MAGIC_CI_READ_TOKEN (a read-only
+#     token) and the checkout below uses it instead of github.token.
+# It is therefore expected to fail until the push gate of PLAN.md section 10 (after tasks 11
+# and 13). MaGIC-Modules itself is public, so checking it out needs no token.
+#
+# Test-data layout: module tests read magic fixtures through params.magic_testdata_base, set
+# from MAGIC_TESTDATA_BASE (tests/config/nf-test.config). Bundle fixtures are directories, which
+# raw.githubusercontent.com cannot serve, so every job that needs fixtures checks out
+# MaGIC-TestData beside this repository and MAGIC_TESTDATA_BASE points at that checkout: an
+# absolute path with no trailing slash, the same form the local nfx wrapper exports
+# (PLAN.md 4.5 and 14.4 item 1).
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  MAGIC_TESTDATA_BASE: ${{ github.workspace }}/magic-testdata
+  NXF_ANSI_LOG: false
+
+jobs:
+  schema:
+    name: manifest schema and validator
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MaGIC-Modules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: magic-modules
+          persist-credentials: false
+
+      - name: Check out MaGIC-TestData
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MaGIC-Analytics/MaGIC-TestData
+          ref: main
+          path: magic-testdata
+          token: ${{ secrets.MAGIC_CI_READ_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Validator unit tests (standard library only)
+        working-directory: magic-modules
+        run: python3 -m unittest discover -s tests/schemas -p 'test_*.py' -v
+
+      - name: Synthetic bundles have the expected verdicts
+        working-directory: magic-modules
+        run: |
+          B="$MAGIC_TESTDATA_BASE/rnaseq/de/fixtures/bundles_synthetic"
+          python3 tests/schemas/validate_manifest.py \
+            "$B"/ok/* "$B"/skipped/* "$B"/empty/* "$B"/de_warnings/* "$B"/no_contrasts/* "$B"/hostile_valid/*
+          status=0
+          python3 tests/schemas/validate_manifest.py "$B"/hostile_invalid/* || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "hostile_invalid bundles must be rejected with exit 1, got $status"
+            exit 1
+          fi
+
+  lint:
+    name: nf-core lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MaGIC-Modules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: magic-modules
+          persist-credentials: false
+
+      - name: Check out MaGIC-TestData
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MaGIC-Analytics/MaGIC-TestData
+          ref: main
+          path: magic-testdata
+          token: ${{ secrets.MAGIC_CI_READ_TOKEN || github.token }}
+          persist-credentials: false
+
+      # nf-core/tools runs from its public image (no pip install). -e USER is required: the
+      # image crashes with "No username set in the environment" for a uid without a passwd
+      # entry. NFCORE_NO_VERSION_CHECK=1 stops the release check on every call.
+      - name: Lint modules
+        working-directory: magic-modules
+        run: |
+          if [ -z "$(find modules/magic -name main.nf -print -quit 2>/dev/null)" ]; then
+            echo "no module under modules/magic yet; skipping"
+            exit 0
+          fi
+          docker run --rm --network host -u "$(id -u):$(id -g)" \
+            -e USER="$(id -un)" -e NFCORE_NO_VERSION_CHECK=1 \
+            -e HOME=/tmp/h -e NXF_HOME=/tmp/h/.nextflow -e NXF_VER=26.10.5 -e MAGIC_TESTDATA_BASE \
+            -v "$PWD:$PWD" -w "$PWD" --entrypoint nf-core nfcore/tools:4.2.2 modules lint --all
+
+      - name: Lint subworkflows
+        working-directory: magic-modules
+        run: |
+          if [ -z "$(find subworkflows/magic -name main.nf -print -quit 2>/dev/null)" ]; then
+            echo "no subworkflow under subworkflows/magic yet; skipping"
+            exit 0
+          fi
+          docker run --rm --network host -u "$(id -u):$(id -g)" \
+            -e USER="$(id -un)" -e NFCORE_NO_VERSION_CHECK=1 \
+            -e HOME=/tmp/h -e NXF_HOME=/tmp/h/.nextflow -e NXF_VER=26.10.5 -e MAGIC_TESTDATA_BASE \
+            -v "$PWD:$PWD" -w "$PWD" --entrypoint nf-core nfcore/tools:4.2.2 subworkflows lint --all
+
+  nf-test:
+    name: nf-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out MaGIC-Modules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: magic-modules
+          persist-credentials: false
+
+      - name: Check out MaGIC-TestData
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: MaGIC-Analytics/MaGIC-TestData
+          ref: main
+          path: magic-testdata
+          token: ${{ secrets.MAGIC_CI_READ_TOKEN || github.token }}
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Nextflow 26.10.5
+        uses: nf-core/setup-nextflow@c66f1bfa2dc817ae23f4b34eaa26fa5f1453ca71 # v3
+        with:
+          version: "26.10.5"
+
+      - name: Set up nf-test 0.9.5
+        uses: nf-core/setup-nf-test@4069fbbaabe94c08faba4ad261bfa88225ba133f # v2
+        with:
+          version: "0.9.5"
+
+      - name: Run nf-test (all modules, subworkflows and the scaffold self-test)
+        working-directory: magic-modules
+        run: nf-test test --profile docker --ci --verbose

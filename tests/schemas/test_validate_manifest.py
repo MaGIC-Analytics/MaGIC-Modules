@@ -1,0 +1,965 @@
+#!/usr/bin/env python3
+"""Unit tests for validate_manifest.py (standard library unittest).
+
+Run from the repository root:
+    python3 -m unittest discover -s tests/schemas -p 'test_*.py' -v
+
+Every bundle is built in a temporary directory; nothing here reads magic-testdata.
+"""
+
+import contextlib
+import copy
+import io
+import json
+import os
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import validate_manifest as vm  # noqa: E402
+
+SCHEMA_PATH = os.path.join(HERE, "manifest.schema.json")
+
+STATUS_REASONS = [
+    "no_reference_data", "no_contrasts", "no_contrasts_testable", "too_few_samples",
+    "too_few_genes", "no_genes_pass_filter", "no_mapped_genes", "no_sets_tested",
+    "no_enriched_sets", "no_degs", "no_edges", "no_modules", "no_plots", "stub",
+]
+
+# The example manifest of PLAN.md section 6.7, verbatim.
+PLAN_EXAMPLE = json.loads("""
+{
+  "schema_version": "1.0",
+  "module": "pathway",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": { "alpha": 0.05, "dbs": "hallmark,c2" },
+  "artifacts": [
+    {
+      "id": "pathway.gsea_table.treated_vs_control",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.treated_vs_control.gsea.tsv",
+      "section": "pathway",
+      "kind": "gsea_table",
+      "contrast_id": "treated_vs_control",
+      "title": "GSEA results",
+      "caption": "fgsea on the Wald statistic."
+    }
+  ],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 1000,
+    "mapped_fraction": 0.93,
+    "contrasts": [
+      {
+        "contrast_id": "treated_vs_control",
+        "n_tested": 980, "n_up": 41, "n_down": 37,
+        "alpha": 0.05, "lfc_threshold": 1.0,
+        "top_pathways": [
+          { "db": "hallmark", "gs_name": "HALLMARK_HYPOXIA", "method": "gsea",
+            "direction": "up", "nes": 2.1, "padj": 0.0004 }
+        ]
+      }
+    ]
+  },
+  "warnings": []
+}
+""")
+
+
+def png_bytes(width=4, height=4):
+    """A real PNG image (RGB, correct chunk CRCs)."""
+    def chunk(tag, data):
+        body = tag + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"\x80\x80\x80" * width for _ in range(height))
+    return (vm.PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+PDF_BYTES = b"%PDF-1.4\n%placeholder\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+
+
+def artifact(aid, atype, fmt, path, section, kind, contrast_id=None):
+    return {"id": aid, "type": atype, "format": fmt, "path": path, "section": section,
+            "kind": kind, "contrast_id": contrast_id, "title": "A title", "caption": ""}
+
+
+def base_manifest():
+    """A valid pathway manifest with one table and one png/pdf figure."""
+    return {
+        "schema_version": "1.0",
+        "module": "pathway",
+        "analysis_id": "PRJ042",
+        "status": "ok",
+        "status_reason": None,
+        "params": {"species": "human", "dbs": "hallmark,c2", "alpha": 0.05, "geneset_source": "bundled"},
+        "artifacts": [
+            artifact("pathway.gsea_table.treated_vs_control", "table", "tsv",
+                     "tables/PRJ042.treated_vs_control.gsea.tsv", "pathway", "gsea_table",
+                     "treated_vs_control"),
+            artifact("pathway.gsea_dotplot.treated_vs_control.hallmark.png", "plot", "png",
+                     "plots/PRJ042.treated_vs_control.hallmark.gsea_dotplot.png", "pathway",
+                     "gsea_dotplot", "treated_vs_control"),
+            artifact("pathway.gsea_dotplot.treated_vs_control.hallmark.pdf", "plot", "pdf",
+                     "plots/PRJ042.treated_vs_control.hallmark.gsea_dotplot.pdf", "pathway",
+                     "gsea_dotplot", "treated_vs_control"),
+        ],
+        "metrics": {
+            "n_samples": 6,
+            "n_genes": 30,
+            "mapped_fraction": 0.9,
+            "contrasts": [
+                {
+                    "contrast_id": "treated_vs_control",
+                    "n_tested": 30, "n_up": 3, "n_down": 2, "alpha": 0.05, "lfc_threshold": 1.0,
+                    "top_pathways": [
+                        {"db": "hallmark", "gs_name": "HALLMARK_E2F_TARGETS", "method": "gsea",
+                         "direction": "up", "nes": 2.1, "padj": 0.001},
+                        {"db": "hallmark", "gs_name": "HALLMARK_HYPOXIA", "method": "ora",
+                         "direction": "down", "nes": None, "padj": 0.02},
+                    ],
+                }
+            ],
+            "replicate_correlation": [
+                {"group": "control", "n": 2, "min_spearman": 0.97},
+                {"group": "treated", "n": 2, "min_spearman": 0.93},
+            ],
+        },
+        "warnings": [],
+    }
+
+
+def content_for(path):
+    if path.endswith(".png"):
+        return png_bytes()
+    if path.endswith(".pdf"):
+        return PDF_BYTES
+    return b"col_a\tcol_b\n1\t2\n"
+
+
+class ValidatorTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="magic_manifest_test_")
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    # -- helpers ---------------------------------------------------------------------------
+
+    def make_bundle(self, manifest, name=None, files=None, create_artifacts=True, raw_manifest=None):
+        """Write a bundle directory; artifact files are created from their paths."""
+        if name is None:
+            module = manifest.get("module", "pathway") if isinstance(manifest, dict) else "pathway"
+            name = "PRJ042." + str(module)
+        bundle = os.path.join(self.tmp, name)
+        os.makedirs(bundle, exist_ok=True)
+        if create_artifacts and isinstance(manifest, dict):
+            for art in manifest.get("artifacts", []):
+                self.write(bundle, art["path"], content_for(art["path"]))
+        for rel, data in (files or {}).items():
+            self.write(bundle, rel, data)
+        if raw_manifest is not None:
+            self.write(bundle, "manifest.json", raw_manifest)
+        elif manifest is not None:
+            self.write(bundle, "manifest.json", json.dumps(manifest, indent=2).encode("utf-8"))
+        return bundle
+
+    @staticmethod
+    def write(bundle, rel, data):
+        target = os.path.join(bundle, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as handle:
+            handle.write(data)
+
+    def run_cli(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = vm.main(list(args))
+        return code, out.getvalue(), err.getvalue()
+
+    def lines(self, bundle):
+        code, out, _ = self.run_cli(bundle)
+        return code, [line for line in out.splitlines() if line]
+
+    def codes(self, bundle):
+        code, lines = self.lines(bundle)
+        return code, {line.split(": ")[1] for line in lines}, lines
+
+    def assert_valid(self, bundle):
+        code, lines = self.lines(bundle)
+        self.assertEqual(code, 0, "\n".join(lines))
+        self.assertEqual(lines, [])
+
+    def assert_only(self, bundle, rule):
+        code, codes, lines = self.codes(bundle)
+        self.assertEqual(code, 1, "expected exit 1")
+        self.assertEqual(codes, {rule}, "\n".join(lines))
+        return lines
+
+    def assert_schema_error(self, manifest, json_pointer, **kwargs):
+        bundle = self.make_bundle(manifest, **kwargs)
+        code, lines = self.lines(bundle)
+        self.assertEqual(code, 1, "expected exit 1")
+        wanted = ": E_SCHEMA: %s: " % json_pointer
+        self.assertTrue(any(wanted in line for line in lines),
+                        "no line containing %r in:\n%s" % (wanted, "\n".join(lines)))
+
+
+class TestValidMinimal(ValidatorTestCase):
+    def test_valid_minimal_bundle(self):
+        bundle = self.make_bundle(base_manifest())
+        self.assert_valid(bundle)
+        code, out, _ = self.run_cli("--json", bundle)
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertTrue(report["valid"])
+        self.assertEqual(report["bundles"], [{"bundle": bundle, "valid": True, "errors": []}])
+
+    def test_bundle_directory_given_as_symlink(self):
+        bundle = self.make_bundle(base_manifest())
+        staged = os.path.join(self.tmp, "staged")
+        os.makedirs(staged)
+        link = os.path.join(staged, "PRJ042.pathway")
+        os.symlink(bundle, link)
+        self.assert_valid(link)
+
+    def test_trailing_slash_on_bundle_argument(self):
+        bundle = self.make_bundle(base_manifest())
+        self.assert_valid(bundle + "/")
+
+
+class TestSchemaFailures(ValidatorTestCase):
+    def test_missing_top_level_key(self):
+        m = base_manifest()
+        del m["warnings"]
+        self.assert_schema_error(m, "/warnings")
+
+    def test_extra_top_level_key(self):
+        m = base_manifest()
+        m["extra"] = 1
+        self.assert_schema_error(m, "/extra")
+
+    def test_wrong_schema_version(self):
+        m = base_manifest()
+        m["schema_version"] = "1.1"
+        self.assert_schema_error(m, "/schema_version")
+
+    def test_schema_version_as_number(self):
+        m = base_manifest()
+        m["schema_version"] = 1.0
+        self.assert_schema_error(m, "/schema_version")
+
+    def test_module_outside_enum(self):
+        m = base_manifest()
+        m["module"] = "pathways"
+        self.assert_schema_error(m, "/module", name="PRJ042.pathways")
+
+    def test_status_outside_enum(self):
+        m = base_manifest()
+        m["status"] = "done"
+        self.assert_schema_error(m, "/status")
+
+    def test_type_outside_enum(self):
+        m = base_manifest()
+        m["artifacts"][0]["type"] = "figure"
+        self.assert_schema_error(m, "/artifacts/0/type")
+
+    def test_format_outside_enum(self):
+        m = base_manifest()
+        m["artifacts"][0]["format"] = "csv"
+        self.assert_schema_error(m, "/artifacts/0/format")
+
+    def test_section_outside_enum(self):
+        m = base_manifest()
+        m["artifacts"][0]["section"] = "results"
+        self.assert_schema_error(m, "/artifacts/0/section")
+
+    def test_method_outside_enum(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][0]["method"] = "fgsea"
+        self.assert_schema_error(m, "/metrics/contrasts/0/top_pathways/0/method")
+
+    def test_direction_outside_enum(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][0]["direction"] = "sideways"
+        self.assert_schema_error(m, "/metrics/contrasts/0/top_pathways/0/direction")
+
+    def test_direction_all_is_rejected(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][1]["direction"] = "all"
+        self.assert_schema_error(m, "/metrics/contrasts/0/top_pathways/1/direction")
+
+    def test_skipped_without_reason(self):
+        m = base_manifest()
+        m["status"] = "skipped"
+        m["status_reason"] = None
+        self.assert_schema_error(m, "/status_reason")
+
+    def test_empty_without_reason(self):
+        m = base_manifest()
+        m["status"] = "empty"
+        m["status_reason"] = None
+        self.assert_schema_error(m, "/status_reason")
+
+    def test_status_reason_outside_vocabulary(self):
+        m = base_manifest()
+        m["status"] = "empty"
+        m["status_reason"] = "no_gene_sets"
+        self.assert_schema_error(m, "/status_reason")
+
+    def test_geneset_source_outside_enum(self):
+        m = base_manifest()
+        m["params"]["geneset_source"] = "custom_dir"
+        self.assert_schema_error(m, "/params/geneset_source")
+
+    def test_string_source_outside_enum(self):
+        m = base_manifest()
+        m["params"]["string_source"] = "online"
+        self.assert_schema_error(m, "/params/string_source")
+
+    def test_array_inside_params(self):
+        m = base_manifest()
+        m["params"]["dbs"] = ["hallmark", "c2"]
+        self.assert_schema_error(m, "/params/dbs")
+
+    def test_object_inside_params(self):
+        m = base_manifest()
+        m["params"]["nested"] = {"a": 1}
+        self.assert_schema_error(m, "/params/nested")
+
+    def test_params_as_array(self):
+        m = base_manifest()
+        m["params"] = []
+        self.assert_schema_error(m, "/params")
+
+    def test_contrast_id_with_space(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["contrast_id"] = "treated vs control"
+        self.assert_schema_error(m, "/metrics/contrasts/0/contrast_id")
+
+    def test_artifact_contrast_id_with_space(self):
+        m = base_manifest()
+        m["artifacts"][0]["contrast_id"] = "treated vs control"
+        self.assert_schema_error(m, "/artifacts/0/contrast_id")
+
+    def test_six_top_pathways(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"] = [
+            {"db": "hallmark", "gs_name": "SET_%d" % i, "method": "gsea", "direction": "up",
+             "nes": 1.5, "padj": 0.001 * (i + 1)} for i in range(6)]
+        self.assert_schema_error(m, "/metrics/contrasts/0/top_pathways")
+
+    def test_top_pathway_padj_null(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][1]["padj"] = None
+        self.assert_schema_error(m, "/metrics/contrasts/0/top_pathways/1/padj")
+
+    def test_top_pathway_extra_key(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][0]["pvalue"] = 0.0001
+        self.assert_schema_error(m, "/metrics/contrasts/0/top_pathways/0/pvalue")
+
+    def test_mapped_fraction_above_one(self):
+        m = base_manifest()
+        m["metrics"]["mapped_fraction"] = 1.5
+        self.assert_schema_error(m, "/metrics/mapped_fraction")
+
+    def test_true_where_integer_required(self):
+        m = base_manifest()
+        m["metrics"]["n_samples"] = True
+        self.assert_schema_error(m, "/metrics/n_samples")
+
+    def test_true_where_number_required(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["alpha"] = True
+        self.assert_schema_error(m, "/metrics/contrasts/0/alpha")
+
+    def test_fractional_integer_rejected(self):
+        m = base_manifest()
+        m["metrics"]["n_genes"] = 30.5
+        self.assert_schema_error(m, "/metrics/n_genes")
+
+    def test_alpha_zero_rejected(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["alpha"] = 0
+        self.assert_schema_error(m, "/metrics/contrasts/0/alpha")
+
+    def test_warning_not_code_form(self):
+        m = base_manifest()
+        m["warnings"] = ["Batch skipped"]
+        self.assert_schema_error(m, "/warnings/0")
+
+    def test_warning_with_newline_in_detail(self):
+        m = base_manifest()
+        m["warnings"] = ["note:first line\nsecond line"]
+        self.assert_schema_error(m, "/warnings/0")
+
+    def test_warning_with_trailing_newline(self):
+        # "$" means end of string (ECMA-262), not "before a final newline" (Python re)
+        m = base_manifest()
+        m["warnings"] = ["vst_log2_fallback\n"]
+        self.assert_schema_error(m, "/warnings/0")
+
+    def test_replicate_correlation_without_n(self):
+        m = base_manifest()
+        del m["metrics"]["replicate_correlation"][0]["n"]
+        self.assert_schema_error(m, "/metrics/replicate_correlation/0/n")
+
+    def test_replicate_correlation_spearman_above_one(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"][0]["min_spearman"] = 1.5
+        self.assert_schema_error(m, "/metrics/replicate_correlation/0/min_spearman")
+
+    def test_artifact_missing_key(self):
+        m = base_manifest()
+        del m["artifacts"][0]["caption"]
+        self.assert_schema_error(m, "/artifacts/0/caption")
+
+    def test_artifact_extra_key(self):
+        m = base_manifest()
+        m["artifacts"][0]["md5"] = "abc"
+        self.assert_schema_error(m, "/artifacts/0/md5")
+
+    def test_artifacts_as_object(self):
+        # jsonlite writes an empty list as {} unless told otherwise
+        m = base_manifest()
+        m["artifacts"] = {}
+        self.assert_schema_error(m, "/artifacts")
+
+    def test_warnings_as_object(self):
+        m = base_manifest()
+        m["warnings"] = {}
+        self.assert_schema_error(m, "/warnings")
+
+    def test_metrics_as_array(self):
+        m = base_manifest()
+        m["metrics"] = []
+        self.assert_schema_error(m, "/metrics")
+
+    def test_unboxed_scalar_as_array(self):
+        # jsonlite writes an un-unboxed scalar as a one-element array
+        m = base_manifest()
+        m["analysis_id"] = ["PRJ042"]
+        self.assert_schema_error(m, "/analysis_id")
+
+    def test_na_written_as_string(self):
+        m = base_manifest()
+        m["metrics"]["mapped_fraction"] = "NA"
+        self.assert_schema_error(m, "/metrics/mapped_fraction")
+
+    def test_title_too_long(self):
+        m = base_manifest()
+        m["artifacts"][0]["title"] = "x" * 201
+        self.assert_schema_error(m, "/artifacts/0/title")
+
+    def test_analysis_id_pattern(self):
+        m = base_manifest()
+        m["analysis_id"] = "PRJ 042"
+        self.assert_schema_error(m, "/analysis_id")
+
+    def test_path_with_space(self):
+        m = base_manifest()
+        m["artifacts"][0]["path"] = "tables/PRJ042 treated.gsea.tsv"
+        self.assert_schema_error(m, "/artifacts/0/path")
+
+
+class TestAcceptedForms(ValidatorTestCase):
+    def test_plan_example_verbatim(self):
+        bundle = self.make_bundle(copy.deepcopy(PLAN_EXAMPLE), name="PRJ042.pathway")
+        self.assertTrue(os.path.isfile(os.path.join(bundle, "tables/PRJ042.treated_vs_control.gsea.tsv")))
+        self.assert_valid(bundle)
+
+    def test_comma_list_param_as_one_string(self):
+        m = base_manifest()
+        m["params"]["dbs"] = "hallmark,c2"
+        self.assert_valid(self.make_bundle(m))
+
+    def test_every_status_reason_with_status_empty(self):
+        for reason in STATUS_REASONS:
+            with self.subTest(reason=reason):
+                m = base_manifest()
+                m["status"] = "empty"
+                m["status_reason"] = reason
+                self.assert_valid(self.make_bundle(m, name="PRJ042_%s.pathway" % reason))
+        self.assertEqual(len(STATUS_REASONS), 14)
+
+    def test_status_ok_with_reason_is_accepted(self):
+        m = base_manifest()
+        m["status_reason"] = "no_degs"
+        self.assert_valid(self.make_bundle(m))
+
+    def test_source_values(self):
+        for value in ("bundled", "custom", "none"):
+            with self.subTest(value=value):
+                m = base_manifest()
+                m["params"]["geneset_source"] = value
+                m["params"]["string_source"] = value
+                self.assert_valid(self.make_bundle(m, name="PRJ042_%s.pathway" % value))
+
+    def test_warning_forms(self):
+        m = base_manifest()
+        m["warnings"] = [
+            "vst_log2_fallback",
+            "contrast_skipped_low_replicates:treatedB_vs_control",
+            "contrast_skipped_unfittable_design:treatedB_vs_control",
+            "design_unfittable_after_drop",
+            "note:it's a \"quoted\" `tick` detail",
+            "samples_missing_from_matrix:1",
+            "db_not_found:kegg",
+        ]
+        self.assert_valid(self.make_bundle(m))
+
+    def test_replicate_groups_with_null_spearman(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"] = [
+            {"group": "a_zero", "n": 0, "min_spearman": None},
+            {"group": "b_one", "n": 1, "min_spearman": None},
+            {"group": "c_three", "n": 3, "min_spearman": None},
+        ]
+        self.assert_valid(self.make_bundle(m))
+
+    def test_samples_removed_artifact(self):
+        m = base_manifest()
+        m["module"] = "deseq2"
+        m["params"] = {"alpha": 0.05}
+        m["artifacts"] = [
+            artifact("deseq2.samples_removed", "table", "tsv", "tables/PRJ042.samples_removed.tsv",
+                     "eda", "samples_removed"),
+        ]
+        m["warnings"] = ["samples_missing_from_matrix:1"]
+        self.assert_valid(self.make_bundle(m, name="PRJ042.deseq2"))
+
+    def test_integer_written_as_float(self):
+        m = base_manifest()
+        m["metrics"]["n_samples"] = 6.0
+        self.assert_valid(self.make_bundle(m))
+
+    def test_open_metrics_keys(self):
+        m = base_manifest()
+        m["metrics"]["something_new"] = {"a": [1, 2]}
+        m["metrics"]["contrasts"][0]["extra_metric"] = 3
+        self.assert_valid(self.make_bundle(m))
+
+    def test_unicode_gs_name(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][0]["gs_name"] = "<script>alert(1)</script> é"
+        self.assert_valid(self.make_bundle(m))
+
+
+class TestFileSystemRules(ValidatorTestCase):
+    def test_missing_artifact_file(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m)
+        os.remove(os.path.join(bundle, m["artifacts"][0]["path"]))
+        self.assert_only(bundle, "E_PATH")
+
+    def test_empty_artifact_file(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m)
+        open(os.path.join(bundle, m["artifacts"][0]["path"]), "wb").close()
+        self.assert_only(bundle, "E_PATH")
+
+    def test_path_with_dotdot(self):
+        m = base_manifest()
+        m["artifacts"][0]["path"] = "tables/../PRJ042.treated_vs_control.gsea.tsv"
+        bundle = self.make_bundle(m, files={"PRJ042.treated_vs_control.gsea.tsv": b"a\n1\n"})
+        self.assert_only(bundle, "E_PATH")
+
+    def test_path_escaping_through_symlink(self):
+        m = base_manifest()
+        outside = os.path.join(self.tmp, "outside.tsv")
+        with open(outside, "wb") as handle:
+            handle.write(b"a\n1\n")
+        bundle = self.make_bundle(m)
+        target = os.path.join(bundle, m["artifacts"][0]["path"])
+        os.remove(target)
+        os.symlink(outside, target)
+        self.assert_only(bundle, "E_PATH")
+
+    def test_symlink_inside_bundle_is_accepted(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m, files={"tables/real.tsv": b"a\n1\n"})
+        target = os.path.join(bundle, m["artifacts"][0]["path"])
+        os.remove(target)
+        os.symlink(os.path.join(bundle, "tables/real.tsv"), target)
+        self.assert_valid(bundle)
+
+    def test_directory_instead_of_file(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m)
+        target = os.path.join(bundle, m["artifacts"][0]["path"])
+        os.remove(target)
+        os.makedirs(target)
+        self.assert_only(bundle, "E_PATH")
+
+    def test_extension_not_matching_format(self):
+        m = base_manifest()
+        m["artifacts"][0]["path"] = "tables/PRJ042.treated_vs_control.gsea.txt"
+        self.assert_only(self.make_bundle(m), "E_EXT")
+
+    def test_text_file_named_png(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m)
+        self.write(bundle, m["artifacts"][1]["path"], b"not an image\n")
+        self.assert_only(bundle, "E_MAGIC")
+
+    def test_text_file_named_pdf(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m)
+        self.write(bundle, m["artifacts"][2]["path"], b"not a document\n")
+        self.assert_only(bundle, "E_MAGIC")
+
+    def test_duplicate_artifact_id(self):
+        m = base_manifest()
+        extra = copy.deepcopy(m["artifacts"][0])
+        extra["path"] = "tables/PRJ042.treated_vs_control.gsea_copy.tsv"
+        m["artifacts"].append(extra)
+        self.assert_only(self.make_bundle(m), "E_UNIQUE")
+
+    def test_duplicate_artifact_path(self):
+        m = base_manifest()
+        extra = copy.deepcopy(m["artifacts"][0])
+        extra["id"] = "pathway.gsea_table.treated_vs_control.hallmark"
+        m["artifacts"].append(extra)
+        self.assert_only(self.make_bundle(m), "E_UNIQUE")
+
+    def test_duplicate_metrics_contrast(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"].append(copy.deepcopy(m["metrics"]["contrasts"][0]))
+        self.assert_only(self.make_bundle(m), "E_UNIQUE")
+
+    def test_png_without_pdf(self):
+        m = base_manifest()
+        del m["artifacts"][2]
+        self.assert_only(self.make_bundle(m), "E_PAIR")
+
+    def test_pdf_without_png(self):
+        m = base_manifest()
+        del m["artifacts"][1]
+        self.assert_only(self.make_bundle(m), "E_PAIR")
+
+    def test_pair_ids_differ_beyond_suffix(self):
+        m = base_manifest()
+        m["artifacts"][2]["id"] = "pathway.gsea_dotplot.treated_vs_control.c2.pdf"
+        self.assert_only(self.make_bundle(m), "E_PAIR")
+
+    def test_pair_paths_differ_beyond_suffix(self):
+        m = base_manifest()
+        m["artifacts"][2]["path"] = "plots/PRJ042.treated_vs_control.hallmark.gsea_dotplot_b.pdf"
+        self.assert_only(self.make_bundle(m), "E_PAIR")
+
+    def test_table_with_png_format(self):
+        m = base_manifest()
+        m["artifacts"].append(artifact("pathway.thumbnail", "table", "png", "plots/PRJ042.thumbnail.png",
+                                       "pathway", "thumbnail"))
+        self.assert_only(self.make_bundle(m), "E_TYPE")
+
+    def test_plot_with_tsv_format(self):
+        m = base_manifest()
+        m["artifacts"][0]["type"] = "plot"
+        m["artifacts"][0]["id"] = "pathway.gsea_table.treated_vs_control.tsv"
+        self.assert_only(self.make_bundle(m), "E_TYPE")
+
+    def test_params_value_is_a_path(self):
+        m = base_manifest()
+        m["params"]["geneset_db"] = "/data/x"
+        self.assert_only(self.make_bundle(m), "E_PARAM")
+
+    def test_params_value_is_a_url(self):
+        m = base_manifest()
+        m["params"]["source"] = "https://example.org/sets.gmt"
+        self.assert_only(self.make_bundle(m), "E_PARAM")
+
+    def test_directory_name_does_not_match_module(self):
+        bundle = self.make_bundle(base_manifest(), name="PRJ042.gsva")
+        self.assert_only(bundle, "E_DIRNAME")
+
+
+def id_bundle_manifest(module, arts):
+    m = base_manifest()
+    m["module"] = module
+    m["params"] = {}
+    m["metrics"] = {}
+    m["artifacts"] = arts
+    return m
+
+
+def plot_pair(module, stem_id, path_stem, section, kind, contrast_id=None):
+    return [artifact("%s.png" % stem_id, "plot", "png", "%s.png" % path_stem, section, kind, contrast_id),
+            artifact("%s.pdf" % stem_id, "plot", "pdf", "%s.pdf" % path_stem, section, kind, contrast_id)]
+
+
+class TestArtifactIdRule(ValidatorTestCase):
+    def test_id_not_starting_with_module_and_kind(self):
+        m = base_manifest()
+        m["artifacts"][0]["id"] = "pathway.gsea.treated_vs_control"
+        self.assert_only(self.make_bundle(m), "E_ID")
+
+    def test_kind_prefix_without_boundary(self):
+        m = base_manifest()
+        m["artifacts"][0]["id"] = "pathway.gsea_tables.treated_vs_control"
+        self.assert_only(self.make_bundle(m), "E_ID")
+
+    def test_plot_id_without_format_suffix(self):
+        m = base_manifest()
+        m["artifacts"][1]["id"] = "pathway.gsea_dotplot.treated_vs_control.hallmark"
+        self.assert_only(self.make_bundle(m), "E_ID")
+
+    def test_contrast_set_but_missing_from_id(self):
+        m = base_manifest()
+        m["artifacts"][0]["id"] = "pathway.gsea_table"
+        self.assert_only(self.make_bundle(m), "E_ID")
+
+    def test_two_segments_after_contrast(self):
+        arts = plot_pair("de_plots", "de_plots.gene_expression.c1.top.p1",
+                         "plots/PRJ042.c1.gene_expression.top.p1", "contrast", "gene_expression", "c1")
+        m = id_bundle_manifest("de_plots", arts)
+        lines = self.assert_only(self.make_bundle(m, name="PRJ042.de_plots"), "E_ID")
+        self.assertEqual(len(lines), 2)
+
+    def test_example_ids_are_accepted(self):
+        cases = {
+            "pathway": [
+                artifact("pathway.gsea_table.treated_vs_control", "table", "tsv",
+                         "tables/PRJ042.treated_vs_control.gsea.tsv", "pathway", "gsea_table",
+                         "treated_vs_control"),
+                *plot_pair("pathway", "pathway.gsea_dotplot.treatedA_vs_control.hallmark",
+                           "plots/PRJ042.treatedA_vs_control.hallmark.gsea_dotplot", "pathway",
+                           "gsea_dotplot", "treatedA_vs_control"),
+                *plot_pair("pathway", "pathway.ora_dotplot.treatedA_vs_control.c2",
+                           "plots/PRJ042.treatedA_vs_control.c2.ora_dotplot", "pathway",
+                           "ora_dotplot", "treatedA_vs_control"),
+            ],
+            "gsva": [
+                artifact("gsva.gsva_table.hallmark", "table", "tsv", "tables/PRJ042.hallmark.gsva_scores.tsv",
+                         "gsva", "gsva_table"),
+                *plot_pair("gsva", "gsva.gsva_heatmap.hallmark", "plots/PRJ042.hallmark.gsva_heatmap",
+                           "gsva", "gsva_heatmap"),
+            ],
+            "wgcna": plot_pair("wgcna", "wgcna.soft_threshold", "plots/PRJ042.wgcna_soft_threshold",
+                               "wgcna", "soft_threshold"),
+            "string_ppi": plot_pair("string_ppi", "string_ppi.ppi_network.treatedA_vs_control",
+                                    "plots/PRJ042.treatedA_vs_control.string_ppi.network", "string_ppi",
+                                    "ppi_network", "treatedA_vs_control"),
+            "deseq2": [
+                artifact("deseq2.de_table.treatedA_vs_control", "table", "tsv",
+                         "tables/PRJ042.treatedA_vs_control.deseq2.results.tsv", "contrast", "de_table",
+                         "treatedA_vs_control"),
+                artifact("deseq2.samples_removed", "table", "tsv", "tables/PRJ042.samples_removed.tsv",
+                         "eda", "samples_removed"),
+                artifact("deseq2.de_table.a.b", "table", "tsv", "tables/PRJ042.a.b.deseq2.results.tsv",
+                         "contrast", "de_table", "a.b"),
+            ],
+            "de_plots": plot_pair("de_plots", "de_plots.gene_expression.treatedA_vs_control.top_p1",
+                                  "plots/PRJ042.treatedA_vs_control.gene_expression.top.p1", "contrast",
+                                  "gene_expression", "treatedA_vs_control"),
+        }
+        for module, arts in cases.items():
+            with self.subTest(module=module):
+                m = id_bundle_manifest(module, arts)
+                self.assert_valid(self.make_bundle(m, name="PRJ042.%s" % module))
+
+    def test_id_function_directly(self):
+        self.assertIsNone(vm.id_problem("wgcna.soft_threshold.pdf", "wgcna", "soft_threshold", None, "plot", "pdf"))
+        self.assertIsNotNone(vm.id_problem("wgcna.soft_threshold_table", "wgcna", "soft_threshold", None,
+                                           "table", "tsv"))
+        self.assertIsNone(vm.id_problem("deseq2.de_table.a.b", "deseq2", "de_table", "a.b", "table", "tsv"))
+
+
+class TestTopAndMetricRules(ValidatorTestCase):
+    def test_duplicate_db_gs_name(self):
+        m = base_manifest()
+        tops = m["metrics"]["contrasts"][0]["top_pathways"]
+        tops[1]["gs_name"] = tops[0]["gs_name"]
+        self.assert_only(self.make_bundle(m), "E_TOP")
+
+    def test_same_gs_name_in_two_dbs_is_accepted(self):
+        m = base_manifest()
+        tops = m["metrics"]["contrasts"][0]["top_pathways"]
+        tops[1]["gs_name"] = tops[0]["gs_name"]
+        tops[1]["db"] = "c2"
+        self.assert_valid(self.make_bundle(m))
+
+    def test_padj_out_of_order(self):
+        m = base_manifest()
+        tops = m["metrics"]["contrasts"][0]["top_pathways"]
+        tops[0]["padj"], tops[1]["padj"] = 0.03, 0.02
+        self.assert_only(self.make_bundle(m), "E_TOP")
+
+    def test_ora_with_numeric_nes(self):
+        m = base_manifest()
+        m["metrics"]["contrasts"][0]["top_pathways"][1]["nes"] = 1.2
+        self.assert_only(self.make_bundle(m), "E_TOP")
+
+    def test_spearman_with_n_one(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"][0]["n"] = 1
+        self.assert_only(self.make_bundle(m), "E_METRIC")
+
+    def test_repeated_group(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"][1]["group"] = "control"
+        self.assert_only(self.make_bundle(m), "E_METRIC")
+
+    def test_groups_out_of_order(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"] = [
+            {"group": "treatedA", "n": 2, "min_spearman": 0.9},
+            {"group": "control", "n": 2, "min_spearman": 0.9},
+        ]
+        self.assert_only(self.make_bundle(m), "E_METRIC")
+
+    def test_lower_case_before_upper_case_is_out_of_order(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"] = [
+            {"group": "b", "n": 2, "min_spearman": 0.9},
+            {"group": "B", "n": 2, "min_spearman": 0.9},
+        ]
+        self.assert_only(self.make_bundle(m), "E_METRIC")
+
+    def test_upper_case_before_lower_case_is_in_order(self):
+        m = base_manifest()
+        m["metrics"]["replicate_correlation"] = [
+            {"group": "B", "n": 2, "min_spearman": 0.9},
+            {"group": "b", "n": 2, "min_spearman": 0.9},
+        ]
+        self.assert_valid(self.make_bundle(m))
+
+
+class TestStrictJSON(ValidatorTestCase):
+    def manifest_text(self):
+        return json.dumps(base_manifest(), indent=2)
+
+    def test_nan(self):
+        text = self.manifest_text().replace('"mapped_fraction": 0.9', '"mapped_fraction": NaN')
+        self.assertIn("NaN", text)
+        bundle = self.make_bundle(base_manifest(), raw_manifest=text.encode())
+        self.assert_only(bundle, "E_JSON")
+
+    def test_infinity(self):
+        text = self.manifest_text().replace('"n_genes": 30', '"n_genes": -Infinity')
+        bundle = self.make_bundle(base_manifest(), raw_manifest=text.encode())
+        self.assert_only(bundle, "E_JSON")
+
+    def test_duplicate_key(self):
+        text = self.manifest_text().replace('"status": "ok",', '"status": "ok",\n  "status": "empty",')
+        bundle = self.make_bundle(base_manifest(), raw_manifest=text.encode())
+        self.assert_only(bundle, "E_JSON")
+
+    def test_not_json(self):
+        bundle = self.make_bundle(base_manifest(), raw_manifest=b"module: pathway\n")
+        self.assert_only(bundle, "E_JSON")
+
+    def test_not_utf8(self):
+        text = self.manifest_text().replace("A title", "café").encode("latin-1")
+        bundle = self.make_bundle(base_manifest(), raw_manifest=text)
+        self.assert_only(bundle, "E_JSON")
+
+    def test_no_manifest(self):
+        bundle = self.make_bundle(base_manifest())
+        os.remove(os.path.join(bundle, "manifest.json"))
+        self.assert_only(bundle, "E_JSON")
+
+    def test_missing_directory(self):
+        self.assert_only(os.path.join(self.tmp, "PRJ042.pathway"), "E_JSON")
+
+
+class TestEmptyResultBundles(ValidatorTestCase):
+    def test_empty_and_skipped(self):
+        for status, reason in (("empty", "no_enriched_sets"), ("skipped", "too_few_samples")):
+            with self.subTest(status=status):
+                m = base_manifest()
+                m["status"] = status
+                m["status_reason"] = reason
+                m["artifacts"] = []
+                m["metrics"] = {"n_samples": 6, "n_genes": 30}
+                self.assert_valid(self.make_bundle(m, name="PRJ042_%s.pathway" % status))
+
+    def test_stub_convention(self):
+        m = {"schema_version": "1.0", "module": "wgcna", "analysis_id": "PRJ042", "status": "skipped",
+             "status_reason": "stub", "params": {}, "artifacts": [], "metrics": {}, "warnings": []}
+        self.assert_valid(self.make_bundle(m, name="PRJ042.wgcna"))
+
+
+class TestUsageAndSchemaErrors(ValidatorTestCase):
+    def test_no_arguments(self):
+        code, _, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("usage", err.lower())
+
+    def test_unknown_option(self):
+        code, _, _ = self.run_cli("--bogus", self.tmp)
+        self.assertEqual(code, 2)
+
+    def test_unimplemented_keyword(self):
+        with open(SCHEMA_PATH, encoding="utf-8") as handle:
+            schema = json.load(handle)
+        schema["properties"]["warnings"]["uniqueItems"] = True
+        path = os.path.join(self.tmp, "schema_copy.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(schema, handle)
+        bundle = self.make_bundle(base_manifest())
+        code, _, err = self.run_cli("--schema", path, bundle)
+        self.assertEqual(code, 2)
+        self.assertIn("uniqueItems", err)
+
+    def test_unimplemented_keyword_deep_in_defs(self):
+        with open(SCHEMA_PATH, encoding="utf-8") as handle:
+            schema = json.load(handle)
+        schema["$defs"]["artifact"]["properties"]["path"]["format"] = "uri-reference"
+        path = os.path.join(self.tmp, "schema_copy.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(schema, handle)
+        code, _, _ = self.run_cli("--schema", path, self.make_bundle(base_manifest()))
+        self.assertEqual(code, 2)
+
+    def test_unreadable_schema(self):
+        code, _, _ = self.run_cli("--schema", os.path.join(self.tmp, "absent.json"),
+                                  self.make_bundle(base_manifest()))
+        self.assertEqual(code, 2)
+
+    def test_schema_only_skips_file_rules(self):
+        m = base_manifest()
+        bundle = self.make_bundle(m, name="PRJ042.gsva")
+        os.remove(os.path.join(bundle, m["artifacts"][0]["path"]))
+        code, out, _ = self.run_cli("--schema-only", bundle)
+        self.assertEqual((code, out), (0, ""))
+
+
+class TestSeveralBundles(ValidatorTestCase):
+    def test_one_valid_one_invalid(self):
+        good = self.make_bundle(base_manifest(), name="good.pathway")
+        bad_manifest = base_manifest()
+        bad_manifest["status"] = "done"
+        bad = self.make_bundle(bad_manifest, name="bad.pathway")
+        code, out, _ = self.run_cli(good, bad)
+        self.assertEqual(code, 1)
+        self.assertTrue(all(line.startswith(bad + ": ") for line in out.splitlines()))
+        code, out, _ = self.run_cli("--json", good, bad)
+        self.assertEqual(code, 1)
+        report = json.loads(out)
+        self.assertFalse(report["valid"])
+        self.assertEqual([(b["bundle"], b["valid"]) for b in report["bundles"]], [(good, True), (bad, False)])
+        self.assertTrue(report["bundles"][1]["errors"])
+
+
+class TestSchemaFile(unittest.TestCase):
+    def test_schema_loads_and_declares_draft_2020_12(self):
+        schema = vm.Schema(SCHEMA_PATH)
+        self.assertEqual(schema.root["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema.root["properties"]["schema_version"]["const"], vm.SCHEMA_VERSION)
+
+    def test_ecma_pattern_rewrite(self):
+        self.assertEqual(vm.ecma_pattern("^a$"), "^a\\Z")
+        self.assertEqual(vm.ecma_pattern("^[$]\\$$"), "^[$]\\$\\Z")
+
+
+if __name__ == "__main__":
+    unittest.main()

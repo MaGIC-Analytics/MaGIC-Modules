@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+CLAUDE.md
+
+# Nextflow / nf-test (magic-modules)
+.nf-test/
+.nf-test*
+.nextflow*
+work/
+results*/
+output/
+!/tests/lib/

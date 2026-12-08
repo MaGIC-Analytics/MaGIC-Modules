@@ -1,0 +1,88 @@
+{
+    "magic testdata bundle and upstream matrix - stub": {
+        "content": [
+            {
+                "bundle": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        [
+                            "manifest.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.matrix_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,db49a35828285722e9c3fb5efcfc4f94"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T12:13:43.235579422",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "magic testdata bundle and upstream matrix": {
+        "content": [
+            {
+                "bundle": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        [
+                            "manifest.json:md5,29aa4fa97c7f77030252edd30fdbfc95",
+                            [
+                                "PRJ042.contrasts.resolved.tsv:md5,56bbebbb7561ea20de1ea88bd3594c17",
+                                "PRJ042.de_summary.tsv:md5,fea94053e6c37054e2297542807b9bd1",
+                                "PRJ042.normalized_counts.tsv:md5,9fb325014150fa7640471c65b157caee",
+                                "PRJ042.sample_metadata.tsv:md5,bffc21523b74815bfdc2f306b114365e",
+                                "PRJ042.size_factors.tsv:md5,d70928010a0f773f48800a3ccb37cfe1",
+                                "PRJ042.treatedA_vs_control.deseq2.results.tsv:md5,3631523ef570d82cd0496a43b9df9eff",
+                                "PRJ042.treatedB_vs_control.deseq2.results.tsv:md5,dc9ebe1dacac3c94aa2b6a803672941c",
+                                "PRJ042.vst.tsv:md5,040ba0c932abda97d28232047a67148e"
+                            ]
+                        ]
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.matrix_summary.tsv:md5,d5dc629057cb5dab6fe27a29285b1f51"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,db49a35828285722e9c3fb5efcfc4f94"
+                ]
+            },
+            [
+                "manifest.json",
+                "tables",
+                "tables/PRJ042.contrasts.resolved.tsv",
+                "tables/PRJ042.de_summary.tsv",
+                "tables/PRJ042.normalized_counts.tsv",
+                "tables/PRJ042.sample_metadata.tsv",
+                "tables/PRJ042.size_factors.tsv",
+                "tables/PRJ042.treatedA_vs_control.deseq2.results.tsv",
+                "tables/PRJ042.treatedB_vs_control.deseq2.results.tsv",
+                "tables/PRJ042.vst.tsv"
+            ]
+        ],
+        "timestamp": "2026-12-08T12:13:40.128470384",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}
