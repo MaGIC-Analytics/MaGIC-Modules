@@ -1,0 +1,219 @@
+nextflow_process {
+
+    name "Test Process WGCNA"
+    script "../main.nf"
+    process "WGCNA"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "wgcna"
+
+    // ---------------------------------------------------------------------------------------
+    // Readers and shared checks
+    // ---------------------------------------------------------------------------------------
+    def SAMPLES = ['SRX8042381', 'SRX8042382', 'SRX8042383', 'SRX8042384', 'SRX8042385', 'SRX8042386']
+
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l ->
+            def f = l.split('\t', -1) as List
+            [h, f].transpose().collectEntries { kv -> [(kv[0]): kv[1]] }
+        }
+    }
+    def headerOf = { Object p -> new File(p.toString()).readLines()[0].split('\t', -1) as List }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def art = { Object bundle, String rel -> "${bundle}/${rel}".toString() }
+
+    // the assertions every non-stub, non-failing test makes (task 06 brief section 6)
+    def common = { Object bundle, String aid, String status ->
+        def problems = []
+        def m = MagicManifest.read(bundle)
+        def errors = MagicManifest.validate(bundle)
+        if (errors != []) problems << "validator: ${errors}"
+        if (m.module != 'wgcna') problems << "module ${m.module}"
+        if (m.analysis_id != aid) problems << "analysis_id ${m.analysis_id}"
+        if (m.status != status) problems << "status ${m.status}"
+        m.artifacts.each { a -> if (!new File(bundle.toString(), a.path).isFile()) problems << "missing ${a.path}" }
+        def plots = m.artifacts.findAll { it.type == 'plot' }
+        plots.each { a ->
+            if (!a.id.endsWith('.' + a.format)) problems << "plot id ${a.id}"
+            def other = a.format == 'png' ? 'pdf' : 'png'
+            def twin = a.id.substring(0, a.id.length() - a.format.length()) + other
+            if (!plots.any { it.id == twin && it.format == other }) problems << "no ${other} twin for ${a.id}"
+            if (new File(bundle.toString(), a.path).length() == 0) problems << "empty plot ${a.path}"
+        }
+        m.warnings.each { w -> if (!(w ==~ /^[a-z][a-z0-9_]*(:.+)?$/)) problems << "warning ${w}" }
+        problems
+    }
+
+    // structure snapshot: relative file list, header and row count of each table, parsed manifest
+    def structure = { Object bundle ->
+        def root = new File(bundle.toString())
+        def files = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { files << root.toPath().relativize(it.toPath()).toString() }
+        files = files.sort()
+        def tables = files.findAll { it.endsWith('.tsv') }.collect { rel ->
+            def lines = new File(root, rel).readLines()
+            [file: rel, header: lines[0], rows: lines.size() - 1]
+        }
+        [files: files, tables: tables, manifest: MagicManifest.read(root)]
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("wgcna - mouse - skipped at default min_samples") {
+        when {
+            params { module_args = '' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'skipped') == [] },
+                { assert m.status_reason == 'too_few_samples' },
+                { assert m.artifacts == [] },
+                { assert m.metrics.n_samples == 6 },
+                { assert m.metrics.n_genes == 691 },
+                { assert m.params.min_samples == 12 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("wgcna - mouse - real run min_samples 6") {
+        when {
+            params { module_args = '--min_samples 6' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def eigen = art(b, 'tables/SRP254919.wgcna_module_eigengenes.tsv')
+            def summary = tsv(art(b, 'tables/SRP254919.wgcna_summary.tsv')).collectEntries { [(it.metric): it.value] }
+            def membership = tsv(art(b, 'tables/SRP254919.wgcna_module_membership.tsv'))
+            def soft = tsv(art(b, 'tables/SRP254919.wgcna_soft_threshold.tsv'))
+            def traits = tsv(art(b, 'tables/SRP254919.wgcna_module_trait.tsv'))
+            def fallback = m.warnings.contains('soft_threshold_fallback:9')
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert m.status_reason == null },
+                { assert m.params.containsKey('traits') && m.params.traits == null },
+                { assert m.params.network_type == 'signed hybrid' },
+                { assert m.params.min_module_size == 30 },
+                { assert m.params.merge_cut_height == 0.25 },
+                { assert m.params.rsquared_cut == 0.85 },
+                { assert m.params.min_samples == 6 && m.params.top_var_genes == 5000 },
+                { assert m.metrics.n_samples == 6 && m.metrics.n_genes == 691 },
+                { assert tsv(eigen).collect { it.sample } == SAMPLES },
+                { assert headerOf(eigen)[0] == 'sample' && headerOf(eigen).size() >= 2 && headerOf(eigen).drop(1).every { it.startsWith('ME') && it != 'MEgrey' } },
+                { assert headerOf(art(b, 'tables/SRP254919.wgcna_module_membership.tsv')) == ['gene_id', 'gene_name', 'module', 'kme', 'kme_pvalue'] },
+                { assert membership.size() == (summary.n_genes_used as int) },
+                { assert membership.findAll { it.module == 'grey' }.every { it.kme == 'NA' } },
+                { assert membership.findAll { it.module == 'grey' }.size() == (summary.n_unassigned_genes as int) },
+                { assert headerOf(art(b, 'tables/SRP254919.wgcna_soft_threshold.tsv')) == ['power', 'sft_r2', 'slope', 'truncated_r2', 'mean_k', 'median_k', 'max_k'] },
+                { assert soft.size() == 15 },
+                { assert summary.keySet() == ['n_samples', 'n_genes_input', 'n_genes_used', 'power', 'power_source', 'n_modules', 'n_unassigned_genes'] as Set },
+                { assert summary.power_source in ['scale_free_fit', 'fallback'] },
+                { assert (summary.power_source == 'fallback') == fallback },
+                { assert !fallback || summary.power == '9' },
+                { assert (summary.n_modules as int) == headerOf(eigen).size() - 1 },
+                { assert headerOf(art(b, 'tables/SRP254919.wgcna_module_trait.tsv')) == ['module', 'trait', 'cor', 'pvalue', 'n_obs'] },
+                { assert m.artifacts.collect { it.id }.containsAll(['wgcna.module_trait_table', 'wgcna.module_trait_heatmap.png', 'wgcna.module_trait_heatmap.pdf', 'wgcna.soft_threshold.png', 'wgcna.soft_threshold.pdf']) },
+                { assert traits.collect { it.trait }.unique().sort() == ['batch_b2', 'condition_mCherry'] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("wgcna - mouse - traits and top_var_genes") {
+        when {
+            params { module_args = '--min_samples 6 --traits condition --top_var_genes 500' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def traits = tsv(art(b, 'tables/SRP254919.wgcna_module_trait.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert tsv(art(b, 'tables/SRP254919.wgcna_module_membership.tsv')).size() == 500 },
+                { assert traits.size() >= 1 && traits.every { it.trait.startsWith('condition') } },
+                { assert m.params.traits == 'condition' },
+                { assert m.params.top_var_genes == 500 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("wgcna - unknown trait fails") {
+        when {
+            params { module_args = '--min_samples 6 --traits not_a_column' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('WGCNA error:') },
+                { assert out.contains('--traits') },
+                { assert out.contains('not_a_column') }
+            )
+        }
+    }
+
+    test("wgcna - mouse - stub") {
+        options "-stub"
+        when {
+            params { module_args = '--min_samples 6' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString()).isDirectory() },
+                { assert process.out.versions.size() == 1 && new File(process.out.versions[0].toString()).isFile() },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'stub' },
+                { assert m.params == [:] && m.metrics == [:] },
+                { assert m.artifacts == [] && m.warnings == [] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

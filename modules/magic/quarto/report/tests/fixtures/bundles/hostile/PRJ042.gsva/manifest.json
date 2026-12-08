@@ -1,0 +1,95 @@
+{
+  "schema_version": "1.0",
+  "module": "gsva",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {
+    "species": "human",
+    "dbs": "hallmark",
+    "method": "gsva",
+    "kcdf": "Gaussian",
+    "min_size": 10,
+    "max_size": 500,
+    "gmt_id_type": "symbol",
+    "geneset_source": "bundled",
+    "msigdb_release": "2026.1.Hs",
+    "note": "<script>alert(1)</script>"
+  },
+  "artifacts": [
+    {
+      "id": "gsva.gsva_table.hallmark",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.hallmark.gsva_scores.tsv",
+      "section": "gsva",
+      "kind": "gsva_table",
+      "contrast_id": null,
+      "title": "GSVA scores <script>alert(1)</script> **bold** _emphasis_ `code` # not-a-heading [link](#x)",
+      "caption": "Caption with <script>alert(1)</script> and **bold** _emphasis_ `code` # not-a-heading [link](#x)"
+    },
+    {
+      "id": "gsva.gsva_heatmap.hallmark.png",
+      "type": "plot",
+      "format": "png",
+      "path": "plots/PRJ042.hallmark.gsva_heatmap.png",
+      "section": "gsva",
+      "kind": "gsva_heatmap",
+      "contrast_id": null,
+      "title": "Heatmap <script>alert(1)</script>",
+      "caption": "Figure caption **bold** _emphasis_ `code` # not-a-heading [link](#x)"
+    },
+    {
+      "id": "gsva.gsva_heatmap.hallmark.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "plots/PRJ042.hallmark.gsva_heatmap.pdf",
+      "section": "gsva",
+      "kind": "gsva_heatmap",
+      "contrast_id": null,
+      "title": "Heatmap <script>alert(1)</script>",
+      "caption": "Figure caption **bold** _emphasis_ `code` # not-a-heading [link](#x)"
+    },
+    {
+      "id": "gsva.long_table",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.long.tsv",
+      "section": "gsva",
+      "kind": "long_table",
+      "contrast_id": null,
+      "title": "Long table",
+      "caption": "1005 data rows; the report embeds the first 1000."
+    },
+    {
+      "id": "gsva.wide_table",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.wide.tsv",
+      "section": "gsva",
+      "kind": "wide_table",
+      "contrast_id": null,
+      "title": "Wide table",
+      "caption": "31 columns; the report lists it without embedding."
+    },
+    {
+      "id": "gsva.extra_data",
+      "type": "data",
+      "format": "json",
+      "path": "tables/PRJ042.extra.json",
+      "section": "gsva",
+      "kind": "extra_data",
+      "contrast_id": null,
+      "title": "Extra data",
+      "caption": "A json data artifact; listed, not embedded."
+    }
+  ],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30,
+    "mapped_fraction": 0.9
+  },
+  "warnings": [
+    "note:<script>alert(1)</script> **bold** _emphasis_ `code` # not-a-heading [link](#x)"
+  ]
+}

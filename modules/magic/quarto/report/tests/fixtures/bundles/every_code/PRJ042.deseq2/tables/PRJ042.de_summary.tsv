@@ -1,0 +1,2 @@
+contrast_id	n_tested	n_up	n_down	alpha	lfc_threshold
+treatedA_vs_control	30	4	3	0.05	1

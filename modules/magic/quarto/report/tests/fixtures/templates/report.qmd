@@ -1,0 +1,16 @@
+---
+title: "`r params$title`"
+engine: knitr
+format: html
+params:
+  title: "Custom"
+  subtitle: ""
+  bundles_dir: "bundles"
+---
+
+MAGICCUSTOMSENTINEL: this caller template rendered.
+
+```{r}
+#| echo: false
+cat("Bundles found:", length(list.files(params$bundles_dir)), "\n")
+```

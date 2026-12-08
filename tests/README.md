@@ -2,7 +2,8 @@
 
 Interface for every task that adds or tests a module or subworkflow here (tasks 03 to 07 and
 11 of the magic-rnaseq v1.0 build). Owned by task 02, together with `nf-test.config`,
-`tests/config/`, `tests/lib/`, `tests/schemas/` (except `summary.schema.json`, task 07),
+`tests/config/`, `tests/lib/`, `tests/schemas/` (the summary schema is not here: it is
+`magic-rnaseq/assets/summary.schema.json`, with the local module `SUMMARY_JSON`, PLAN.md 14.14 item 1),
 `tests/scaffold/` and `.github/workflows/`. Do not edit these files from another task; if one
 needs a change, stop and ask the user.
 
@@ -44,8 +45,10 @@ $NFX nextflow lint modules/magic/<tool>/main.nf
 - `nextflow lint` skips files named `nf-test.config` by default; to lint the shared test
   configuration use `$NFX nextflow lint -exclude .nextflow tests/config/nf-test.config`.
 - Accepted lint messages (PLAN.md 14.1 item 3): Nextflow's "The `when` section is deprecated"
-  warning; the `SUMMARY_JSON` versions-topic warning; `test_snap_versions` on the
-  `differential_analysis` subworkflow.
+  warning; `test_snap_versions` on the
+  `differential_analysis` subworkflow. (The `SUMMARY_JSON` versions-topic warning
+  no longer arises here: that module is `magic-rnaseq/modules/local/summary_json`, PLAN.md 14.14
+  items 1 and 7.)
 - `nf-core modules lint` accepts `ghcr.io/...` container names because `.nf-core.yml` has
   `container-registry: [ghcr.io]` (task 02 lint probe: "Container prefix is correct:
   ghcr.io/magic-analytics/magic-r-de:1.0.0"). The same probe showed that lint fails

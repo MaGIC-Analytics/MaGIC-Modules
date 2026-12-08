@@ -1,0 +1,112 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "string_ppi"
+description: |
+  STRING protein-interaction network of the top differentially expressed genes of each contrast.
+  Per contrast, DEGs are rows with `padj < --alpha` and `|log2FoldChange| >= --lfc_threshold`
+  (unshrunk estimate); the top `--top_n` are ranked by `padj`, then absolute `log2FoldChange`,
+  then `gene_id`, mapped to the STRING nodes table (version-stripped `gene_id` against
+  `ensembl_gene`, falling back to `gene_name` against `gene_symbol`, case-sensitive; a symbol with
+  several Ensembl IDs uses the alphabetically first; two genes on one node keep the larger
+  absolute `stat`, then the larger absolute `log2FoldChange`, then the first `gene_id`), and
+  joined by the edges with `combined_score >= --score` (undirected, simplified to the highest
+  score per pair). The network is built offline from the bundled STRING v12.0 tables of the
+  `magic-r-enrich` image (`$MAGIC_DATA_DIR/string/<species>/`) or from a staged directory, with
+  igraph; the STRINGdb package and the network are never used.
+  Output: one bundle directory `<prefix>.string_ppi/` with per-contrast node and edge tables, a
+  network figure (PNG and PDF) for every contrast with at least one edge, a summary table and a
+  `manifest.json` (schema 1.0).
+  `ext.args`: `--species` (required: `human`, `mouse` or `other`, also when `string_db` is
+  staged, where it is recorded but not used for lookup), `--score` (700; 0 to 1000), `--top_n`
+  (100), `--alpha` (0.05), `--lfc_threshold` (1.0). A bad or missing option, an unreadable or
+  incomplete table, a results file name without the `.deseq2.results.tsv` suffix, and an invalid
+  or duplicated contrast ID are errors (non-zero exit).
+  Contrast IDs come from the file names: the suffix `.deseq2.results.tsv` is removed, then a
+  leading `<prefix>.`; the rest must match `^[A-Za-z0-9_.-]{1,64}$`.
+  Status (exit 0 in every case): `skipped` / `no_contrasts` when `results` is empty; `skipped` /
+  `no_reference_data` with `--species other` and no `string_db`; `ok` when at least one contrast
+  has an edge; otherwise `empty` with `no_degs` (no contrast has a DEG), `no_mapped_genes` (no
+  selected gene mapped) or `no_edges`. Warning code: `score_below_bundled_floor:<floor>` when the
+  bundled table is used with a `--score` below its floor (400): lower scores are not in it.
+  `metrics.mapped_fraction` is the share of distinct selected `gene_id`s, pooled over contrasts,
+  that mapped to a node (`null` when no gene was selected).
+keywords:
+  - rna-seq
+  - differential expression
+  - protein-protein interaction
+  - string
+  - network
+tools:
+  - "igraph":
+      description: "Network analysis and visualization (graph construction, simplification, degree, Fruchterman-Reingold layout)"
+      homepage: "https://r.igraph.org/"
+      documentation: "https://r.igraph.org/reference/index.html"
+      tool_dev_url: "https://github.com/igraph/rigraph"
+      licence: ["GPL-2.0-or-later"]
+      identifier: ""
+  - "ggraph":
+      description: "A grammar of graphics for graphs and networks (network figure)"
+      homepage: "https://ggraph.data-imaginist.com/"
+      documentation: "https://ggraph.data-imaginist.com/reference/index.html"
+      tool_dev_url: "https://github.com/thomasp85/ggraph"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - results:
+        type: file
+        description: |
+          Zero or more per-contrast DE tables from `DESEQ2`,
+          `<prefix>.<contrast_id>.deseq2.results.tsv` (columns `gene_id`, `gene_name`,
+          `baseMean`, `log2FoldChange`, `lfcSE`, `stat`, `pvalue`, `padj`,
+          `log2FoldChange_shrunk`; missing values `NA`). An empty list gives a `skipped` /
+          `no_contrasts` bundle.
+        pattern: "*.deseq2.results.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+  - string_db:
+      type: directory
+      description: |
+        Optional (`[]` for the bundled STRING v12.0 table of `--species`): a directory holding
+        `edges.tsv.gz` (`ensembl_gene_a`, `ensembl_gene_b`, `combined_score`) and `nodes.tsv.gz`
+        (`string_id`, `ensembl_gene`, `gene_symbol`)
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.string_ppi":
+          type: directory
+          description: |
+            Bundle directory: `manifest.json`;
+            `tables/<prefix>.<contrast_id>.string_ppi.nodes.tsv` (`gene_id`, `gene_name`,
+            `ensembl_gene`, `string_id`, `matched_by`, `log2FoldChange`, `padj`, `direction`,
+            `degree`) and `tables/<prefix>.<contrast_id>.string_ppi.edges.tsv` (`gene_id_a`,
+            `gene_id_b`, `gene_name_a`, `gene_name_b`, `combined_score`) for every contrast with
+            a mapped gene; `plots/<prefix>.<contrast_id>.string_ppi.network.{png,pdf}` for every
+            contrast with an edge; `tables/<prefix>.string_ppi_summary.tsv` (`contrast_id`,
+            `n_degs`, `n_selected`, `n_mapped`, `n_nodes_connected`, `n_edges`, `status`).
+            Artifact kinds `ppi_node_table`, `ppi_edge_table`, `ppi_network`,
+            `ppi_summary_table`; section `string_ppi`.
+          pattern: "*.string_ppi"
+  versions:
+    - versions.yml:
+        type: file
+        description: |
+          YAML file containing versions of the tools used in the module, and the bundled STRING
+          release (`string-data`) when the bundled table was used
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

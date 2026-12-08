@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "quarto_report"
+description: |
+  Renders one self-contained HTML report (`embed-resources`, no network access needed) from the
+  bundle directories written by the magic downstream modules (`deseq2`, `de_plots`, `pathway`,
+  `gsva`, `wgcna`, `string_ppi`), with Quarto and the knitr engine. The default template,
+  `assets/magic_de_report.qmd`, is driven only by each bundle's `manifest.json` (schema 1.0) and
+  reads only the files its artifacts list. It opens with plain-language warning boxes for removed
+  samples (named), contrasts skipped for too few replicates or an unfittable design, low
+  replication, an unfittable design, and the two small-matrix fallbacks of DESeq2; then an
+  overview, one status block per bundle (`skipped` and `empty` bundles show their status line
+  only), and the embedded artifacts by section (`eda`, `contrast`, `multi_contrast`, `pathway`,
+  `gsva`, `wgcna`, `string_ppi`, then unknown sections). PNG plots are embedded as base64 images;
+  TSV tables of at most 30 columns become interactive tables of at most the first 1000 rows;
+  other artifacts are listed with their bundle-relative path.
+
+  Apptainer-safe: the script sets `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and
+  `XDG_RUNTIME_DIR` inside the task directory, writes a minimal `_quarto.yml`, and renders a copy
+  of the template (`report.qmd`), so it works on a read-only image with `--cleanenv --no-home`.
+  It never consumes MultiQC output or a collated versions file (its versions output feeds the
+  pipeline-wide versions channel that MultiQC waits for).
+
+  `ext.args`: `--title` (default `MAGIC RNA-seq differential expression report`) and
+  `--subtitle` (default empty); each value must match `^[A-Za-z0-9 _.,:()/+-]{0,120}$`; any other
+  option is an error.
+keywords:
+  - report
+  - quarto
+  - rna-seq
+  - differential expression
+  - html
+tools:
+  - "quarto":
+      description: "An open-source scientific and technical publishing system built on Pandoc"
+      homepage: "https://quarto.org"
+      documentation: "https://quarto.org/docs/reference/"
+      tool_dev_url: "https://github.com/quarto-dev/quarto-cli"
+      licence: ["MIT"]
+      identifier: ""
+  - "knitr":
+      description: "A general-purpose package for dynamic report generation in R"
+      homepage: "https://yihui.org/knitr/"
+      documentation: "https://cran.r-project.org/package=knitr"
+      tool_dev_url: "https://github.com/yihui/knitr"
+      licence: ["GPL-2.0-or-later"]
+      identifier: ""
+  - "dt":
+      description: "R interface to the DataTables JavaScript library"
+      homepage: "https://rstudio.github.io/DT/"
+      documentation: "https://cran.r-project.org/package=DT"
+      tool_dev_url: "https://github.com/rstudio/DT"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - bundles:
+        type: directory
+        description: |
+          Bundle directories `<prefix>.<module_key>/` (staged under `bundles/`), each with a
+          `manifest.json`. Each module key may appear once, and all manifests must share one
+          `analysis_id`; a manifest that is not JSON, has a `schema_version` outside 1.x or an
+          unknown status, or lists an artifact path that is absolute, contains `..` or does not
+          exist fails the task naming the bundle.
+        pattern: "*.{deseq2,de_plots,pathway,gsva,wgcna,string_ppi}"
+  - qmd:
+      type: file
+      description: |
+        Quarto report template (knitr engine). The default is this module's
+        `assets/magic_de_report.qmd`. Any template must declare the knitr parameters `title`
+        (string), `subtitle` (string, may be empty) and `bundles_dir` (string, always `bundles`)
+        in its front matter: the module passes all three through `params.yml`. The default
+        template emits these HTML hooks, on which tests assert: one element per bundle with
+        `data-magic-module="<module_key>"` and `data-magic-status="<status>"`; an element with
+        `data-magic-artifact="<artifact id>"` around every embedded artifact (PNG plots and TSV
+        tables of at most 30 columns, not listed-only files); and one warning box per
+        condition with `data-magic-warning="<code>"` (`samples_missing_from_matrix`,
+        `design_unfittable_after_drop`, `contrast_skipped_low_replicates`,
+        `contrast_skipped_unfittable_design`, `low_replication`, `dispersion_fit_fallback`,
+        `vst_log2_fallback`), all placed before the first `data-magic-module` element.
+      pattern: "*.qmd"
+output:
+  html:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.html":
+          type: file
+          description: The self-contained HTML report
+          pattern: "*.html"
+          ontologies:
+            - edam: http://edamontology.org/format_2331 # HTML
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of the tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

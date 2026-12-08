@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "module": "deseq2",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {},
+  "artifacts": [],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30,
+    "contrasts": []
+  },
+  "warnings": [
+    "samples_missing_from_matrix:1"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+    "all synthetic bundles": {
+        "content": [
+            [
+                "versions.yml:md5,7aa74382cc2ba30836e5ccf035038799"
+            ],
+            "PRJ042.html"
+        ],
+        "timestamp": "2026-12-08T17:29:12.507312367",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "golden DESEQ2 bundle only": {
+        "content": [
+            [
+                "versions.yml:md5,7aa74382cc2ba30836e5ccf035038799"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:29:18.820661327",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,7aa74382cc2ba30836e5ccf035038799"
+                ],
+                "html": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,7aa74382cc2ba30836e5ccf035038799"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T17:30:38.189901699",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

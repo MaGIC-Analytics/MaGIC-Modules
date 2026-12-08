@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "module": "deseq2",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {},
+  "artifacts": [
+    {
+      "id": "deseq2.vst",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.missing.tsv",
+      "section": "eda",
+      "kind": "vst",
+      "contrast_id": null,
+      "title": "Variance-stabilised expression",
+      "caption": ""
+    }
+  ],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30,
+    "contrasts": []
+  },
+  "warnings": []
+}

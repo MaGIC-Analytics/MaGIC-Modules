@@ -1,0 +1,4 @@
+contrast_id	variable	reference	target	formula	comparison	resolved_formula	resolved_as	shrinkage_used	note
+treatedA_vs_control	condition	control	treatedA	NA	NA	~condition	contrast	ashr	apeglm requested; ashr used
+treatedB_vs_control	condition	control	treatedB	NA	NA	~condition	skipped	NA	skipped: treatedB has 1 sample; min_replicates 2
+batch_effect	batch	b1	b2	~ batch + condition	NA	~batch + condition	skipped	NA	skipped: design not fittable after removal

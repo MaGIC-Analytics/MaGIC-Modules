@@ -1,0 +1,116 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "gsva"
+description: |
+  Sample-level gene-set scores with GSVA (`--method gsva`, `kcdf = "Gaussian"` for the
+  continuous VST values) or ssGSEA (`--method ssgsea`), using the GSVA 2.x parameter-object API
+  (`gsvaParam` / `ssgseaParam` + `gsva()`), one gene-set database at a time.
+  Gene sets: the bundled MSigDB table of the `magic-r-enrich` image for `--species`
+  (`$MAGIC_DATA_DIR/msigdb/<species>/genesets.tsv.gz`; keys `hallmark`, `c2`, `kegg`, `reactome`,
+  `go_bp`, `go_mf`, `go_cc`), or a staged `geneset_db` directory with a `genesets.tsv.gz` in the
+  same format, plus optional GMT files scored as the database `custom`. Every `db_key` of the
+  table must match `^[a-z0-9_]{1,64}$`; a table key `custom` is an error when GMT files are also
+  given.
+  Gene identifier join: the version-stripped `gene_id` is matched against `ensembl_gene` of the
+  whole table (before `--dbs` is applied), falling back to `gene_name` against `gene_symbol`
+  (case-sensitive; a symbol with several Ensembl IDs uses the alphabetically first). GMT members
+  are matched by `--gmt_id_type` only (`ensembl`: version-stripped IDs; `symbol`: gene names).
+  Two matrix rows that map to the same gene are duplicates: the row with the larger variance
+  across samples is kept (ties: the first `gene_id`) and the other is removed before scoring.
+  Sets are counted in matrix rows; sets outside `--min_size`..`--max_size` are dropped before
+  `gsva()` is called.
+  `ext.args`: `--species` (required: `human`, `mouse` or `other`, also with a staged
+  `geneset_db`, where it is recorded but not used for lookup), `--dbs` (comma list of keys;
+  absent: every key of the loaded table), `--method` (`gsva`), `--min_size` (10), `--max_size`
+  (500), `--gmt_id_type` (`symbol`). A bad or missing option, a missing or malformed table, a
+  bad `db_key` and differing sample sets of matrix and metadata are errors (non-zero exit).
+  Status (exit 0 in every case): `skipped` / `no_reference_data` with `--species other`, no
+  `geneset_db` and no GMT; `ok` when at least one database was scored; otherwise `empty` with
+  `no_mapped_genes` (nothing mapped) or `no_sets_tested` (no set within the size bounds, or
+  every requested key missing). Warning codes: `db_not_found:<key>` (a requested key the table
+  lacks; not an error), `gmt_duplicate_set_names:<n>` (repeated GMT set names; the first is
+  kept), `heatmap_skipped:<db_key>` (fewer than two sets scored).
+  `metrics.mapped_fraction` is the share of matrix rows (before duplicate removal) that match the
+  table or a GMT member.
+keywords:
+  - rna-seq
+  - gene set variation analysis
+  - gsva
+  - ssgsea
+  - msigdb
+tools:
+  - "gsva":
+      description: "Gene Set Variation Analysis for microarray and RNA-seq data"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/GSVA.html"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/GSVA/inst/doc/GSVA.html"
+      tool_dev_url: "https://github.com/rcastelo/GSVA"
+      doi: "10.1186/1471-2105-14-7"
+      licence: ["GPL-2.0-or-later"]
+      identifier: biotools:gsva
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - vst:
+        type: file
+        description: |
+          VST expression matrix from `DESEQ2`: tab-separated, columns `gene_id`, `gene_name`, then
+          one column per sample
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - sample_metadata:
+        type: file
+        description: |
+          `<prefix>.sample_metadata.tsv` from `DESEQ2` (`sample` first); its samples must be the
+          matrix samples. Columns with 2 to 8 distinct values annotate the heatmaps.
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+  - geneset_db:
+      type: directory
+      description: |
+        Optional (`[]` for the bundled MSigDB table of `--species`): a directory holding
+        `genesets.tsv.gz` with columns `db_key`, `collection`, `subcollection`, `gs_name`,
+        `ensembl_gene`, `gene_symbol`
+  - extra_gmt:
+      type: file
+      description: |
+        Optional (`[]`): one or more GMT files (name, description, members), scored as the
+        database `custom` whatever `--dbs` says
+      pattern: "*.gmt"
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.gsva":
+          type: directory
+          description: |
+            Bundle directory: `manifest.json`; `tables/<prefix>.<db_key>.gsva_scores.tsv`
+            (`gs_name`, then the samples in matrix order; rows sorted by `gs_name`) per scored
+            database; `tables/<prefix>.gsva_summary.tsv` (`db_key`, `n_sets_available`,
+            `n_sets_scored`, `status`: `ok`, `no_sets_tested` or `db_not_found`);
+            `plots/<prefix>.<db_key>.gsva_heatmap.{png,pdf}` (the 50 most variable sets,
+            row-scaled). Artifact kinds `gsva_table`, `gsva_summary_table`, `gsva_heatmap`;
+            section `gsva`.
+          pattern: "*.gsva"
+  versions:
+    - versions.yml:
+        type: file
+        description: |
+          YAML file containing versions of the tools used in the module, and the bundled MSigDB
+          release (`msigdb-data`) when the bundled table was used
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

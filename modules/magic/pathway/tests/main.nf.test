@@ -1,0 +1,786 @@
+nextflow_process {
+
+    name "Test Process PATHWAY"
+    script "../main.nf"
+    process "PATHWAY"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "pathway"
+
+    // ---------------------------------------------------------------------------------------
+    // Inputs. The golden DESeq2 tables (task 03) are read through params.magic_testdata_base
+    // inside the `when` text; module-local fixtures through moduleTestDir (fixtures/README.md).
+    // ---------------------------------------------------------------------------------------
+    def GOLDEN_DIR = "params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919."
+    def GOLDEN = "[ " + ['hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted', 'batch_effect'].collect { c ->
+        "file(${GOLDEN_DIR}${c}.deseq2.results.tsv', checkIfExists: true)"
+    }.join(', ') + " ]"
+    def GOLDEN_CONTRASTS = ['batch_effect', 'hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted']
+    def HUMAN_TOY = "file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true)"
+
+    def SEVEN_KEYS = ['hallmark', 'c2', 'kegg', 'reactome', 'go_bp', 'go_mf', 'go_cc']
+    def KEY_PREFIX = [hallmark: 'HALLMARK_', kegg: 'KEGG_MEDICUS_', reactome: 'REACTOME_', go_bp: 'GOBP_', go_mf: 'GOMF_', go_cc: 'GOCC_']
+    def GSEA_HEADER = ['contrast_id', 'db', 'gs_name', 'size', 'es', 'nes', 'pvalue', 'padj', 'direction', 'leading_edge']
+    def ORA_HEADER  = ['contrast_id', 'db', 'direction', 'gs_name', 'n_overlap', 'n_query', 'set_size', 'n_universe',
+                       'fold_enrichment', 'pvalue', 'padj', 'genes']
+    def PARAM_KEYS  = ['species', 'dbs', 'rank', 'alpha', 'lfc_threshold', 'min_size', 'max_size', 'top_n', 'ora_min_degs',
+                       'gmt_id_type', 'geneset_source', 'msigdb_release']
+    def PLOT_KINDS  = ['gsea_dotplot', 'ora_dotplot', 'gsea_curve']
+    def BACKGROUND_TEXT = 'the background is limited to universe genes found in at least one set'
+
+    // Hand-computed values (fixtures/README.md)
+    def ID_RULES_MAPPED_FRACTION = 63.0d / 66.0d
+    def ID_RULES_TOY_A_UNIVERSE  = '33'
+    def CUSTOM_ENSEMBL_MAPPED_FRACTION = 96.0d / 691.0d
+    def ALPHA_BAND_A = 0.6d
+    def ALPHA_BAND_SIZE = '7'
+    // ORA combinations below --ora_min_degs (PLAN.md 14.14 item 2): one warning per contrast, database and
+    // direction, in that order
+    def oraSkips = { List cids, List dbs, List directions ->
+        cids.collectMany { c -> dbs.collectMany { d -> directions.collect { x -> "ora_skipped_few_degs:${c}:${d}:${x}".toString() } } }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Readers and checks
+    // ---------------------------------------------------------------------------------------
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [h, l.split('\t', -1) as List].transpose().collectEntries { kv -> [(kv[0]): kv[1]] } }
+    }
+    def headerOf = { Object p -> new File(p.toString()).readLines()[0].split('\t', -1) as List }
+    def rowCount = { Object p -> new File(p.toString()).readLines().size() - 1 }
+    def num = { String s -> s == 'NA' ? null : Double.parseDouble(s) }
+    def files = { Object bundle ->
+        def root = new File(bundle.toString())
+        def out = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { out << root.toPath().relativize(it.toPath()).toString() }
+        out.sort()
+    }
+    def tableFiles = { Object bundle, String kind -> files(bundle).findAll { it.endsWith(".${kind}.tsv") }.collect { "${bundle}/${it}".toString() } }
+    def gsea = { Object bundle, String prefix, String cid -> "${bundle}/tables/${prefix}.${cid}.gsea.tsv".toString() }
+    def ora  = { Object bundle, String prefix, String cid -> "${bundle}/tables/${prefix}.${cid}.ora.tsv".toString() }
+    def allRows = { Object bundle -> (tableFiles(bundle, 'gsea') + tableFiles(bundle, 'ora')).collectMany { tsv(it) } }
+    def excluded = { String n -> n.startsWith('BIOCARTA_') || (n.startsWith('KEGG_') && !n.startsWith('KEGG_MEDICUS_')) }
+    def allNames = { Object bundle, Map m ->
+        allRows(bundle).collect { it.gs_name } + m.metrics.contrasts.collectMany { c -> c.top_pathways.collect { it.gs_name } }
+    }
+    // every ORA row has n_query of at least the minimum in force
+    def oraMinOk = { Object bundle, int min -> tableFiles(bundle, 'ora').every { f -> tsv(f).every { (it.n_query as int) >= min } } }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def taskFile = { Object bundle, String name -> new File(new File(bundle.toString()).parentFile, name) }
+    def plotFilesOk = { Object bundle, Map m ->
+        m.artifacts.findAll { it.type == 'plot' }.every { a -> def f = new File("${bundle}/${a.path}"); f.isFile() && f.length() > 0 }
+    }
+    // top_pathways rules of PLAN.md 6.7 and 14.7 item 6
+    def topRulesOk = { Map m, double alpha ->
+        m.metrics.contrasts.every { c ->
+            def t = c.top_pathways
+            t.size() <= 5 &&
+                t.every { p -> p.keySet() == ['db', 'gs_name', 'method', 'direction', 'nes', 'padj'] as Set } &&
+                t.every { p -> p.padj < alpha } &&
+                t.every { p -> p.direction in ['up', 'down'] } &&
+                t.every { p -> (p.method == 'ora') == (p.nes == null) } &&
+                (t.size() < 2 || (0..<(t.size() - 1)).every { i -> t[i].padj <= t[i + 1].padj }) &&
+                t.collect { [it.db, it.gs_name] }.unique().size() == t.size()
+        }
+    }
+    // dot-plot ids and paths of PLAN.md 14.11 item 4
+    def dotplotFormOk = { Map m, String prefix ->
+        m.artifacts.findAll { it.kind in ['gsea_dotplot', 'ora_dotplot'] }.every { a ->
+            def matcher = (a.path =~ /^plots\/\Q${prefix}.${a.contrast_id}.\E([a-z0-9_]+)\.(gsea_dotplot|ora_dotplot)\.(png|pdf)$/)
+            matcher.matches() && matcher.group(2) == a.kind && matcher.group(3) == a.format &&
+                a.id == "pathway.${a.kind}.${a.contrast_id}.${matcher.group(1)}.${a.format}"
+        }
+    }
+    // snapshot content: file list, parsed manifest, tables (md5), versions; no PNG or PDF checksum
+    def snap = { Object bundle, Object versions ->
+        def root = new File(bundle.toString())
+        [
+            files(bundle),
+            MagicManifest.read(bundle),
+            files(bundle).findAll { it.endsWith('.tsv') }.collect { path("${root}/${it}") },
+            versions
+        ]
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // 1
+    test("mouse golden - bundled - all dbs") {
+        when {
+            params { module_args = '--species mouse --min_size 5 --lfc_threshold 0' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def rows = allRows(b)
+            def plots = m.artifacts.findAll { it.type == 'plot' }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.module == 'pathway' && m.analysis_id == 'SRP254919' },
+                { assert m.status == 'ok' || (m.status == 'empty' && m.status_reason == 'no_enriched_sets') },
+                { assert m.params.keySet() == PARAM_KEYS as Set },
+                { assert m.params.species == 'mouse' && m.params.dbs == null && m.params.geneset_source == 'bundled' },
+                // default --ora_min_degs 25: the golden lists hold at most 4 DEGs, so no ORA list is tested
+                { assert m.params.ora_min_degs == 25 },
+                { assert m.warnings == oraSkips(GOLDEN_CONTRASTS, SEVEN_KEYS, ['up', 'down', 'all']) },
+                { assert tableFiles(b, 'ora').every { rowCount(it) == 0 } },
+                { assert !m.artifacts.any { it.kind == 'ora_dotplot' } },
+                { assert m.metrics.contrasts.every { c -> c.top_pathways.every { it.method == 'gsea' } } },
+                { assert m.params.msigdb_release instanceof String && m.params.msigdb_release.length() > 0 },
+                { assert m.metrics.mapped_fraction >= 0.5 },
+                { assert m.metrics.contrasts.collect { it.contrast_id } == GOLDEN_CONTRASTS },
+                { assert GOLDEN_CONTRASTS.every { c -> headerOf(gsea(b, 'SRP254919', c)) == GSEA_HEADER && headerOf(ora(b, 'SRP254919', c)) == ORA_HEADER } },
+                { assert GOLDEN_CONTRASTS.every { c -> rowCount(gsea(b, 'SRP254919', c)) >= 1 } },
+                { assert (rows.collect { it.db } as Set).every { it in SEVEN_KEYS } },
+                { assert !allNames(b, m).any { excluded(it) } },
+                { assert !rows.any { it.db == 'c2' && (it.gs_name.startsWith('KEGG_') || it.gs_name.startsWith('REACTOME_') || it.gs_name.startsWith('BIOCARTA_')) } },
+                { assert rows.findAll { it.db in KEY_PREFIX.keySet() }.every { it.gs_name.startsWith(KEY_PREFIX[it.db]) } },
+                { assert m.artifacts.findAll { it.kind == 'ora_table' }.every { it.caption.contains(BACKGROUND_TEXT) } },
+                { assert topRulesOk(m, 0.05d) },
+                { assert plots.every { it.kind in PLOT_KINDS } && !m.artifacts.any { it.kind == 'dotplot' } },
+                { assert plots.every { a -> plots.any { o -> o.id == a.id.replaceAll(/\.(png|pdf)$/, '') + (a.format == 'png' ? '.pdf' : '.png') } } },
+                { assert plotFilesOk(b, m) },
+                { assert m.status != 'ok' || plots.any { it.kind in ['gsea_dotplot', 'ora_dotplot'] } },
+                { assert dotplotFormOk(m, 'SRP254919') },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 2
+    test("mouse golden - kegg and c2 - shrunken_lfc") {
+        when {
+            params { module_args = '--species mouse --dbs kegg,c2 --rank shrunken_lfc --min_size 2' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def rows = allRows(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert (rows.collect { it.db } as Set) == ['kegg', 'c2'] as Set },
+                { assert rows.any { it.db == 'kegg' } && rows.findAll { it.db == 'kegg' }.every { it.gs_name.startsWith('KEGG_MEDICUS_') } },
+                { assert rows.any { it.db == 'c2' } },
+                { assert !rows.any { it.db == 'c2' && (it.gs_name.startsWith('BIOCARTA_') || it.gs_name.startsWith('KEGG_') || it.gs_name.startsWith('REACTOME_')) } },
+                { assert !allNames(b, m).any { excluded(it) } },
+                { assert m.params.dbs == 'kegg,c2' },
+                { assert m.params.rank == 'shrunken_lfc' },
+                { assert m.artifacts.findAll { it.kind == 'gsea_table' }.every { it.caption.contains('shrunken log2 fold change') } },
+                { assert topRulesOk(m, 0.05d) },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 3
+    test("human toy - bundled") {
+        when {
+            params { module_args = '--species human' }
+            process {
+                """
+                input[0] = [ [ id:'human_toy' ], ${HUMAN_TOY} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def rows = allRows(b)
+            def g = tsv(gsea(b, 'human_toy', 'treated_vs_control')).collectEntries { [(it.db + ' ' + it.gs_name): it] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.metrics.contrasts.collect { it.contrast_id } == ['treated_vs_control'] },
+                { assert files(b).findAll { it.startsWith('tables/') } == ['tables/human_toy.treated_vs_control.gsea.tsv', 'tables/human_toy.treated_vs_control.ora.tsv'] },
+                { assert m.metrics.mapped_fraction > 0 },
+                { assert rows.size() >= 1 },
+                { assert !allNames(b, m).any { excluded(it) } },
+                { assert (rows.collect { it.db } as Set).every { it in SEVEN_KEYS } },
+                { assert !rows.any { it.db == 'c2' && (it.gs_name.startsWith('KEGG_') || it.gs_name.startsWith('REACTOME_') || it.gs_name.startsWith('BIOCARTA_')) } },
+                { assert rows.findAll { it.db in KEY_PREFIX.keySet() }.every { it.gs_name.startsWith(KEY_PREFIX[it.db]) } },
+                // the intended signal of the synthetic table (magic-testdata/rnaseq/de/README.md)
+                { assert g['hallmark HALLMARK_E2F_TARGETS'].direction == 'up' && num(g['hallmark HALLMARK_E2F_TARGETS'].padj) < 0.05 },
+                { assert g['hallmark HALLMARK_OXIDATIVE_PHOSPHORYLATION'].direction == 'down' && num(g['hallmark HALLMARK_OXIDATIVE_PHOSPHORYLATION'].padj) < 0.05 },
+                { assert topRulesOk(m, 0.05d) },
+                { assert plotFilesOk(b, m) },
+                // default --ora_min_degs 25, counted per database: only kegg down (15 genes in kegg sets) is skipped
+                { assert m.warnings == ['ora_skipped_few_degs:treated_vs_control:kegg:down'] },
+                { assert !tsv(ora(b, 'human_toy', 'treated_vs_control')).any { it.db == 'kegg' && it.direction == 'down' } },
+                { assert oraMinOk(b, 25) },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 4
+    test("mouse golden - bundled plus custom GMT") {
+        when {
+            params { module_args = '--species mouse --dbs hallmark --min_size 5 --gmt_id_type symbol --lfc_threshold 0 --ora_min_degs 4' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/custom_mouse.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def rows = allRows(b)
+            def g = tsv(gsea(b, 'SRP254919', 'hND6_vs_mCherry')).findAll { it.db == 'custom' }.collectEntries { [(it.gs_name): it] }
+            def o = tsv(ora(b, 'SRP254919', 'hND6_vs_mCherry')).findAll { it.db == 'custom' && it.direction == 'up' }.collectEntries { [(it.gs_name): it] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert (rows.collect { it.db } as Set) == ['hallmark', 'custom'] as Set },
+                { assert num(g.CUSTOM_TOP_UP.nes) > 0 && num(g.CUSTOM_TOP_UP.padj) < 0.05 },
+                { assert num(g.CUSTOM_TOP_DOWN.nes) < 0 && num(g.CUSTOM_TOP_DOWN.padj) < 0.05 },
+                { assert !rows.any { it.gs_name == 'CUSTOM_TINY' } },
+                // the up DEGs set (fixtures/README.md): ORA direction up reports it (4 DEGs, exactly --ora_min_degs 4)
+                { assert num(o.CUSTOM_UP_DEGS.padj) < 0.05 && o.CUSTOM_UP_DEGS.n_query == '4' },
+                { assert !m.warnings.contains('ora_skipped_few_degs:hND6_vs_mCherry:custom:up') },
+                { assert m.warnings.contains('ora_skipped_few_degs:hND6_vs_mCherry:custom:down') },
+                { assert oraMinOk(b, 4) },
+                { assert m.params.dbs == 'hallmark' },
+                { assert m.params.geneset_source == 'bundled' },
+                { assert m.artifacts.any { it.kind == 'gsea_curve' && it.contrast_id == 'hND6_vs_mCherry' } },
+                { assert plotFilesOk(b, m) },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 5
+    test("species other - custom GMT only - ensembl ids") {
+        when {
+            params { module_args = '--species other --dbs hallmark,c2 --min_size 5 --gmt_id_type ensembl' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/custom_mouse_ensembl.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def rows = allRows(b)
+            def g = tsv(gsea(b, 'SRP254919', 'hND6_vs_mCherry')).collectEntries { [(it.gs_name): it] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert (rows.collect { it.db } as Set) == ['custom'] as Set },
+                { assert m.warnings.contains('db_not_found:hallmark') && m.warnings.contains('db_not_found:c2') },
+                { assert m.params.geneset_source == 'none' && m.params.msigdb_release == null },
+                { assert num(g.CUSTOM_TOP_UP.nes) > 0 && num(g.CUSTOM_TOP_UP.padj) < 0.05 },
+                { assert num(g.CUSTOM_TOP_DOWN.nes) < 0 && num(g.CUSTOM_TOP_DOWN.padj) < 0.05 },
+                { assert !rows.any { it.gs_name == 'CUSTOM_TINY' } },
+                { assert Math.abs(m.metrics.mapped_fraction - CUSTOM_ENSEMBL_MAPPED_FRACTION) < 1e-12 },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 6
+    test("custom geneset_db - identifier rules") {
+        when {
+            params { module_args = '--species other --min_size 5 --ora_min_degs 0' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def g = tsv(gsea(b, 'PRJ042', 'id_rules')).collectEntries { [(it.gs_name): it] }
+            def o = tsv(ora(b, 'PRJ042', 'id_rules'))
+            def oUp = o.findAll { it.direction == 'up' }.collectEntries { [(it.gs_name): it] }
+            def geneText = (g.values().collect { it.leading_edge } + o.collect { it.genes }).join(',').split(',') as List
+            def topLe = g.TOY_A_TOP.leading_edge.split(',') as List
+            def topOra = oUp.TOY_A_TOP.genes.split(',') as List
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.metrics.contrasts.collect { it.contrast_id } == ['id_rules'] },
+                { assert m.params.geneset_source == 'custom' && m.params.msigdb_release == null && m.params.dbs == null },
+                { assert m.params.species == 'other' },
+                // --ora_min_degs 0 disables the minimum: every non-empty list is tested, no ORA warning
+                { assert m.params.ora_min_degs == 0 && m.warnings == [] },
+                { assert (o.collect { it.direction } as Set) == ['up', 'down', 'all'] as Set },
+                { assert (o.collect { [it.db, it.direction] } as Set).size() == 6 },
+                { assert (allRows(b).collect { it.db } as Set) == ['toy_a', 'toy_b'] as Set },
+                { assert Math.abs(m.metrics.mapped_fraction - ID_RULES_MAPPED_FRACTION) < 1e-12 },
+                // case-variant symbol stays unmapped
+                { assert !geneText.any { it.equalsIgnoreCase('TOYGENE62') } },
+                // duplicate ID after version stripping: the row with the larger |stat| survives
+                { assert topLe.contains('TOYGENE5') && topOra.contains('TOYGENE5') && !geneText.contains('TOYGENE5_LOW') },
+                // Ensembl-mapped and symbol-mapped rows of one gene: the symbol row (larger |stat|) survives
+                { assert topLe.contains('TOYGENE7') && topOra.contains('TOYGENE7') && !geneText.contains('TOYGENE7_ENS') },
+                // unknown ID with a known symbol is mapped by symbol
+                { assert topLe.contains('TOYGENE61') && topOra.contains('TOYGENE61') },
+                { assert !geneText.any { it.startsWith('NOTINDB') } },
+                { assert g.TOY_A_TOP.direction == 'up' && g.TOY_A_BOTTOM.direction == 'down' },
+                { assert num(g.TOY_A_TOP.padj) < 0.05 && num(g.TOY_A_BOTTOM.padj) < 0.05 },
+                { assert !g.containsKey('TOY_B_SMALL') && !o.any { it.gs_name == 'TOY_B_SMALL' } },
+                // padj NA rows are outside the ORA universe
+                { assert o.findAll { it.db == 'toy_a' }.every { it.n_universe == ID_RULES_TOY_A_UNIVERSE } && o.any { it.db == 'toy_a' } },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 7
+    test("zero mapped genes") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/nomatch.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'empty' && m.status_reason == 'no_mapped_genes' },
+                { assert m.metrics.mapped_fraction == 0 },
+                { assert tableFiles(b, 'gsea').size() == 3 && tableFiles(b, 'ora').size() == 3 },
+                { assert (tableFiles(b, 'gsea') + tableFiles(b, 'ora')).every { rowCount(it) == 0 } },
+                { assert !files(b).any { it.startsWith('plots/') } },
+                { assert m.metrics.contrasts.every { it.top_pathways == [] } },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 8
+    test("zero DEGs") {
+        when {
+            params { module_args = '--species mouse --min_size 5 --lfc_threshold 1000' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert tableFiles(b, 'ora').size() == 3 && tableFiles(b, 'ora').every { rowCount(it) == 0 } },
+                { assert tableFiles(b, 'gsea').size() == 3 && tableFiles(b, 'gsea').every { rowCount(it) > 0 } },
+                { assert m.metrics.contrasts.every { c -> c.top_pathways.every { it.method == 'gsea' } } },
+                { assert !m.artifacts.any { it.kind == 'ora_dotplot' } && !files(b).any { it.contains('.ora_dotplot.') } },
+                { assert m.warnings == oraSkips(GOLDEN_CONTRASTS, SEVEN_KEYS, ['up', 'down', 'all']) },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 9
+    test("contrast with all-NA statistics") {
+        setup {
+            run("PATHWAY", alias: "PATHWAY_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                    input[1] = []
+                    input[2] = []
+                    """
+                }
+            }
+        }
+        when {
+            params { module_args = '--species mouse --min_size 5' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ],
+                    ${GOLDEN} + [ file('${moduleTestDir}/fixtures/SRP254919.all_na.deseq2.results.tsv', checkIfExists: true) ] ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            // the golden-only run of the setup block, same options (PATHWAY_REFERENCE)
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'SRP254919.pathway'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def allNa = m.metrics.contrasts.find { it.contrast_id == 'all_na' }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.metrics.contrasts.collect { it.contrast_id } == ['all_na', 'batch_effect', 'hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted'] },
+                { assert rowCount(gsea(b, 'SRP254919', 'all_na')) == 0 && rowCount(ora(b, 'SRP254919', 'all_na')) == 0 },
+                { assert allNa.top_pathways == [] },
+                { assert m.warnings.contains('gsea_skipped_no_finite_statistic:all_na') },
+                { assert ref != null },
+                { assert GOLDEN_CONTRASTS.every { c ->
+                    new File(gsea(b, 'SRP254919', c)).text == new File(gsea(ref, 'SRP254919', c)).text &&
+                        new File(ora(b, 'SRP254919', c)).text == new File(ora(ref, 'SRP254919', c)).text } },
+                { assert GOLDEN_CONTRASTS.every { c ->
+                    m.metrics.contrasts.find { it.contrast_id == c } == MagicManifest.read(ref).metrics.contrasts.find { it.contrast_id == c } } },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 10
+    test("no reference data") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'no_reference_data' },
+                { assert m.params.geneset_source == 'none' && m.params.msigdb_release == null },
+                { assert m.artifacts == [] },
+                { assert m.metrics.mapped_fraction == null },
+                { assert files(b) == ['manifest.json'] },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 11
+    test("invalid option fails") {
+        when {
+            params { module_args = '--species mouse --rank pvalue' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('PATHWAY input error:') },
+                { assert out.contains('--rank') }
+            )
+        }
+    }
+
+    // 12
+    test("stub") {
+        options "-stub"
+        when {
+            params { module_args = '--species mouse' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert new File("${b}/manifest.json").isFile() && new File("${b}/tables").isDirectory() && new File("${b}/plots").isDirectory() },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'stub' },
+                { assert snapshot(files(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    // 13
+    test("no contrasts - empty results list") {
+        when {
+            params { module_args = '--species mouse --dbs hallmark,c2' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], [] ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def stdout = (process.stdout + [taskFile(b, '.command.out').text]).join('\n')
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'no_contrasts' },
+                { assert m.artifacts == [] },
+                { assert files(b) == ['manifest.json'] },
+                { assert m.metrics.mapped_fraction == null && m.metrics.contrasts == [] },
+                { assert m.warnings == [] },
+                { assert m.params.keySet() == PARAM_KEYS as Set },
+                { assert m.params.dbs == 'hallmark,c2' && m.params.geneset_source == 'bundled' },
+                { assert m.params.msigdb_release instanceof String && m.params.msigdb_release.length() > 0 },
+                { assert stdout.contains('no contrast table was received') },
+                { assert process.out.versions.size() == 1 && new File(process.out.versions[0].toString()).isFile() },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 14
+    test("no contrasts - species other, no gene sets") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], [] ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'no_contrasts' },
+                { assert m.params.geneset_source == 'none' && m.params.msigdb_release == null },
+                { assert m.artifacts == [] },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 15
+    test("no contrasts - invalid option still fails") {
+        when {
+            params { module_args = '--species mouse --rank pvalue' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], [] ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('PATHWAY input error:') },
+                { assert out.contains('--rank') }
+            )
+        }
+    }
+
+    // 16
+    test("one alpha - non-default") {
+        when {
+            params { module_args = "--species mouse --dbs hallmark --min_size 5 --gmt_id_type ensembl --alpha ${ALPHA_BAND_A} --ora_min_degs 0" }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/alpha_band.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def band = tsv(ora(b, 'SRP254919', 'hND6_vs_mCherry')).find { it.db == 'custom' && it.direction == 'all' && it.gs_name == 'ALPHA_BAND' }
+            def combo = tsv(gsea(b, 'SRP254919', 'batch_effect')).findAll { it.db == 'hallmark' && it.padj != 'NA' }.collect { num(it.padj) }.min()
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert (m.params.alpha as double) == ALPHA_BAND_A },
+                // every ALPHA_BAND gene has padj >= 0.05 and is a DEG: the DEG cut is --alpha
+                { assert band != null && band.n_overlap == band.set_size && band.set_size == ALPHA_BAND_SIZE },
+                { assert m.metrics.contrasts.every { c -> c.top_pathways.every { it.padj < ALPHA_BAND_A } } },
+                // the fixtures README combination: smallest padj in [0.05, A) and it has its dot plot: the set cut is --alpha
+                { assert combo >= 0.05d && combo < ALPHA_BAND_A },
+                { assert ['png', 'pdf'].every { e -> new File("${b}/plots/SRP254919.batch_effect.hallmark.gsea_dotplot.${e}").length() > 0 } },
+                { assert m.artifacts.count { it.id.startsWith('pathway.gsea_dotplot.batch_effect.hallmark.') } == 2 },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 17
+    test("missing species fails with custom geneset_db") {
+        when {
+            params { module_args = '--min_size 5' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('PATHWAY input error:') },
+                { assert out.contains('--species') }
+            )
+        }
+    }
+
+    // 18
+    test("invalid db_key in custom table fails") {
+        when {
+            params { module_args = '--species other --min_size 5' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/bad_key_db', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('PATHWAY input error:') },
+                { assert out.contains('toy.a') }
+            )
+        }
+    }
+
+    // 19
+    test("ORA minimum - per database, exactly at the minimum is tested") {
+        when {
+            params { module_args = '--species other --min_size 5 --ora_min_degs 13' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def o = tsv(ora(b, 'PRJ042', 'id_rules'))
+            def nq = o.collectEntries { [(it.db + ' ' + it.direction): it.n_query] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.params.ora_min_degs == 13 },
+                // toy_a up and down hold exactly 13 genes of their lists (fixtures README): tested
+                { assert nq == ['toy_a up': '13', 'toy_a down': '13', 'toy_a all': '26', 'toy_b up': '15', 'toy_b down': '15', 'toy_b all': '30'] },
+                { assert m.warnings == [] },
+                { assert oraMinOk(b, 13) },
+                { assert m.artifacts.findAll { it.kind == 'ora_table' }.every { it.caption.contains('only when at least 13 of its genes') && it.caption.contains('counted per database') } },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 20
+    test("ORA minimum - per database, one below is skipped while another database tests the same list") {
+        when {
+            params { module_args = '--species other --min_size 5 --ora_min_degs 14' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def o = tsv(ora(b, 'PRJ042', 'id_rules'))
+            def combos = o.collect { [it.db, it.direction] } as Set
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                // up and down: 13 genes in toy_a (one below 14, skipped) but 15 in toy_b (tested)
+                { assert m.warnings == ['ora_skipped_few_degs:id_rules:toy_a:up', 'ora_skipped_few_degs:id_rules:toy_a:down'] },
+                { assert combos == [['toy_a', 'all'], ['toy_b', 'up'], ['toy_b', 'down'], ['toy_b', 'all']] as Set },
+                { assert oraMinOk(b, 14) },
+                { assert m.metrics.contrasts.every { c -> !c.top_pathways.any { it.method == 'ora' && it.db == 'toy_a' && it.direction in ['up', 'down'] } } },
+                { assert snapshot(snap(b, process.out.versions)).match() }
+            )
+        }
+    }
+
+    // 21
+    test("ORA minimum - invalid value fails") {
+        when {
+            params { module_args = '--species mouse --ora_min_degs -1' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('PATHWAY input error:') },
+                { assert out.contains('--ora_min_degs') }
+            )
+        }
+    }
+}

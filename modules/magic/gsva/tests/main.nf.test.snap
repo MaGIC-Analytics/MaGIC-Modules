@@ -1,0 +1,1197 @@
+{
+    "gsva - gmt with ensembl ids": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.custom.gsva_heatmap.pdf",
+                    "plots/SRP254919.custom.gsva_heatmap.png",
+                    "tables/SRP254919.custom.gsva_scores.tsv",
+                    "tables/SRP254919.gsva_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.custom.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 2
+                    },
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 1
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "dbs": null,
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "ensembl",
+                        "geneset_source": "none",
+                        "msigdb_release": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.custom",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.custom.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (custom)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of custom with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.custom.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.custom.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (custom)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 2 most variable gene sets of custom; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.custom.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.custom.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (custom)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 2 most variable gene sets of custom; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.0347322720694645
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:18:27.689738092",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - duplicate rows keep the higher variance": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.toy_a.gsva_heatmap.pdf",
+                    "plots/SRP254919.toy_a.gsva_heatmap.png",
+                    "tables/SRP254919.gsva_summary.tsv",
+                    "tables/SRP254919.toy_a.gsva_scores.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/SRP254919.toy_a.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 3
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "dbs": "toy_a",
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "custom",
+                        "msigdb_release": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.toy_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.toy_a.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (toy_a)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of toy_a with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.toy_a.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.toy_a.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (toy_a)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of toy_a; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.toy_a.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.toy_a.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (toy_a)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of toy_a; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 692,
+                        "mapped_fraction": 0.0823699421965318
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:19:01.355636212",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - mouse - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "SRP254919"
+                        },
+                        [
+                            "manifest.json:md5,779f7914cedc94285f9ff369eda2f38c"
+                        ]
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+                ],
+                "bundle": [
+                    [
+                        {
+                            "id": "SRP254919"
+                        },
+                        [
+                            "manifest.json:md5,779f7914cedc94285f9ff369eda2f38c"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T17:19:13.748122741",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - mouse - absent dbs scores every bundled key": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.c2.gsva_heatmap.pdf",
+                    "plots/SRP254919.c2.gsva_heatmap.png",
+                    "plots/SRP254919.go_bp.gsva_heatmap.pdf",
+                    "plots/SRP254919.go_bp.gsva_heatmap.png",
+                    "plots/SRP254919.go_cc.gsva_heatmap.pdf",
+                    "plots/SRP254919.go_cc.gsva_heatmap.png",
+                    "plots/SRP254919.go_mf.gsva_heatmap.pdf",
+                    "plots/SRP254919.go_mf.gsva_heatmap.png",
+                    "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                    "plots/SRP254919.hallmark.gsva_heatmap.png",
+                    "plots/SRP254919.reactome.gsva_heatmap.pdf",
+                    "plots/SRP254919.reactome.gsva_heatmap.png",
+                    "tables/SRP254919.c2.gsva_scores.tsv",
+                    "tables/SRP254919.go_bp.gsva_scores.tsv",
+                    "tables/SRP254919.go_cc.gsva_scores.tsv",
+                    "tables/SRP254919.go_mf.gsva_scores.tsv",
+                    "tables/SRP254919.gsva_summary.tsv",
+                    "tables/SRP254919.hallmark.gsva_scores.tsv",
+                    "tables/SRP254919.reactome.gsva_scores.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.c2.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 302
+                    },
+                    {
+                        "file": "tables/SRP254919.go_bp.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 512
+                    },
+                    {
+                        "file": "tables/SRP254919.go_cc.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 117
+                    },
+                    {
+                        "file": "tables/SRP254919.go_mf.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 104
+                    },
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 7
+                    },
+                    {
+                        "file": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 3
+                    },
+                    {
+                        "file": "tables/SRP254919.reactome.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 52
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "mouse",
+                        "dbs": null,
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "bundled",
+                        "msigdb_release": "2026.1.Hs"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.c2",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.c2.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (c2)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of c2 with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_table.go_bp",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.go_bp.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (go_bp)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of go_bp with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_table.go_cc",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.go_cc.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (go_cc)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of go_cc with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_table.go_mf",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.go_mf.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (go_mf)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of go_mf with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_table.hallmark",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (hallmark)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of hallmark with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_table.reactome",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.reactome.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (reactome)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of reactome with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.c2.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.c2.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (c2)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of c2; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.c2.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.c2.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (c2)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of c2; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.go_bp.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.go_bp.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (go_bp)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of go_bp; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.go_bp.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.go_bp.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (go_bp)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of go_bp; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.go_cc.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.go_cc.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (go_cc)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of go_cc; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.go_cc.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.go_cc.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (go_cc)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of go_cc; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.go_mf.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.go_mf.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (go_mf)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of go_mf; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.go_mf.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.go_mf.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (go_mf)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of go_mf; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.hallmark.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.hallmark.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (hallmark)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.hallmark.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (hallmark)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.reactome.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.reactome.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (reactome)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of reactome; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.reactome.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.reactome.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (reactome)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 50 most variable gene sets of reactome; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.836468885672938
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:17:52.92324954",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - custom geneset_db and gmt": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.custom.gsva_heatmap.pdf",
+                    "plots/SRP254919.custom.gsva_heatmap.png",
+                    "plots/SRP254919.toy_a.gsva_heatmap.pdf",
+                    "plots/SRP254919.toy_a.gsva_heatmap.png",
+                    "tables/SRP254919.custom.gsva_scores.tsv",
+                    "tables/SRP254919.gsva_summary.tsv",
+                    "tables/SRP254919.toy_a.gsva_scores.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.custom.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 2
+                    },
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 2
+                    },
+                    {
+                        "file": "tables/SRP254919.toy_a.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 3
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "dbs": "toy_a",
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "custom",
+                        "msigdb_release": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.toy_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.toy_a.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (toy_a)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of toy_a with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_table.custom",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.custom.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (custom)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of custom with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.toy_a.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.toy_a.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (toy_a)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of toy_a; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.toy_a.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.toy_a.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (toy_a)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of toy_a; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.custom.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.custom.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (custom)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 2 most variable gene sets of custom; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.custom.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.custom.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (custom)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 2 most variable gene sets of custom; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.107091172214182
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:18:04.790358394",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - species other without data": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json"
+                ],
+                "tables": [
+                    
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "skipped",
+                    "status_reason": "no_reference_data",
+                    "params": {
+                        "species": "other",
+                        "dbs": null,
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "none",
+                        "msigdb_release": null
+                    },
+                    "artifacts": [
+                        
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": null
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:18:48.977152155",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - mouse - gsva": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                    "plots/SRP254919.hallmark.gsva_heatmap.png",
+                    "tables/SRP254919.gsva_summary.tsv",
+                    "tables/SRP254919.hallmark.gsva_scores.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 18
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "mouse",
+                        "dbs": "hallmark",
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 5,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "bundled",
+                        "msigdb_release": "2026.1.Hs"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.hallmark",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (hallmark)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of hallmark with 5 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.hallmark.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.hallmark.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (hallmark)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 18 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.hallmark.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (hallmark)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 18 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.836468885672938
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:17:30.998262419",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - requested key missing from table": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.toy_a.gsva_heatmap.pdf",
+                    "plots/SRP254919.toy_a.gsva_heatmap.png",
+                    "tables/SRP254919.gsva_summary.tsv",
+                    "tables/SRP254919.toy_a.gsva_scores.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 2
+                    },
+                    {
+                        "file": "tables/SRP254919.toy_a.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 3
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "dbs": "toy_a,not_a_db",
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "custom",
+                        "msigdb_release": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.toy_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.toy_a.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "GSVA scores (toy_a)",
+                            "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of toy_a with 10 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.toy_a.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.toy_a.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (toy_a)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of toy_a; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.toy_a.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.toy_a.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "GSVA heatmap (toy_a)",
+                            "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of toy_a; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.0810419681620839
+                    },
+                    "warnings": [
+                        "db_not_found:not_a_db"
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:18:16.558330549",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - mouse - ssgsea": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                    "plots/SRP254919.hallmark.gsva_heatmap.png",
+                    "tables/SRP254919.gsva_summary.tsv",
+                    "tables/SRP254919.hallmark.gsva_scores.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                        "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 18
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "mouse",
+                        "dbs": "hallmark",
+                        "method": "ssgsea",
+                        "kcdf": null,
+                        "min_size": 5,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "bundled",
+                        "msigdb_release": "2026.1.Hs"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_table.hallmark",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_table",
+                            "contrast_id": null,
+                            "title": "ssGSEA scores (hallmark)",
+                            "caption": "ssGSEA enrichment scores per sample on the VST matrix, one row per gene set of hallmark with 5 to 500 genes in the matrix."
+                        },
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.hallmark.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.hallmark.gsva_heatmap.png",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "ssGSEA heatmap (hallmark)",
+                            "caption": "Row-scaled ssGSEA scores of the 18 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                        },
+                        {
+                            "id": "gsva.gsva_heatmap.hallmark.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                            "section": "gsva",
+                            "kind": "gsva_heatmap",
+                            "contrast_id": null,
+                            "title": "ssGSEA heatmap (hallmark)",
+                            "caption": "Row-scaled ssGSEA scores of the 18 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.836468885672938
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:17:40.848265258",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - no set passes size filter": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/SRP254919.gsva_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 1
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "empty",
+                    "status_reason": "no_sets_tested",
+                    "params": {
+                        "species": "mouse",
+                        "dbs": "hallmark",
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 900,
+                        "max_size": 1000,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "bundled",
+                        "msigdb_release": "2026.1.Hs"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0.836468885672938
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:18:45.875034828",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "gsva - gmt id type mismatch maps nothing": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/SRP254919.gsva_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.gsva_summary.tsv",
+                        "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                        "rows": 1
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "gsva",
+                    "analysis_id": "SRP254919",
+                    "status": "empty",
+                    "status_reason": "no_mapped_genes",
+                    "params": {
+                        "species": "other",
+                        "dbs": null,
+                        "method": "gsva",
+                        "kcdf": "Gaussian",
+                        "min_size": 10,
+                        "max_size": 500,
+                        "gmt_id_type": "symbol",
+                        "geneset_source": "none",
+                        "msigdb_release": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "gsva.gsva_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.gsva_summary.tsv",
+                            "section": "gsva",
+                            "kind": "gsva_summary_table",
+                            "contrast_id": null,
+                            "title": "GSVA summary",
+                            "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691,
+                        "mapped_fraction": 0
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:18:36.975487415",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

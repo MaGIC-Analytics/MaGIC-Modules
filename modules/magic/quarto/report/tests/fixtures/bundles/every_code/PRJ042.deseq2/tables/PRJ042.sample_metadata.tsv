@@ -1,0 +1,7 @@
+sample	condition	batch
+PRJ042_S01	control	b1
+PRJ042_S02	control	b2
+PRJ042_S03	treatedA	b1
+PRJ042_S04	treatedA	b2
+PRJ042_S05	treatedB	b1
+PRJ042_S06	treatedB	b2

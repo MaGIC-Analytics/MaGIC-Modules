@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "pathway"
+description: |
+  Pathway enrichment per contrast for one analysis: the per-contrast DESeq2 result tables
+  become one bundle directory `<prefix>.pathway/` with gene-set enrichment analysis (fgsea,
+  ranked by the Wald statistic or the shrunken log2 fold change) and over-representation
+  analysis (clusterProfiler::enricher on the up, down and all DEGs against the tested genes with
+  a non-NA padj), tidy GSEA and ORA tables per contrast with a `db` column, separate GSEA and
+  ORA dot plots per contrast and database, GSEA enrichment curves, and a `manifest.json`
+  (schema 1.0) with `mapped_fraction` and `top_pathways`. Gene sets come from the MSigDB
+  tables bundled in the `magic-r-enrich` image (`hallmark`, `c2`, `kegg` = KEGG MEDICUS,
+  `reactome`, `go_bp`, `go_mf`, `go_cc`; mouse uses the human sets mapped to orthologs), from a
+  custom gene-set directory, and from extra GMT files (`db_key` `custom`). Runs offline.
+  `ext.args`: `--species` (required: `human`, `mouse` or `other`), `--dbs` (comma list of
+  `db_key` values; default every key of the table), `--rank` (`stat` or `shrunken_lfc`;
+  default `stat`), `--alpha` (0.05; the DEG cut and the gene-set cut), `--lfc_threshold`
+  (1.0), `--min_size` (10), `--max_size` (500), `--top_n` (20; sets per dot plot),
+  `--ora_min_degs` (25; per contrast, database and direction, an ORA list with fewer genes in
+  that database's sets (the query size `n_query`) is not tested and is recorded as the warning
+  `ora_skipped_few_degs:<contrast_id>:<db_key>:<direction>`; 0 disables the rule)
+  and `--gmt_id_type` (`symbol` or `ensembl`; default `symbol`). An empty `results` list gives a
+  `skipped` / `no_contrasts` bundle.
+keywords:
+  - rna-seq
+  - pathway
+  - gene set enrichment
+  - gsea
+  - over-representation analysis
+tools:
+  - "fgsea":
+      description: "Fast preranked gene set enrichment analysis"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/fgsea.html"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/fgsea/inst/doc/fgsea-tutorial.html"
+      tool_dev_url: "https://github.com/ctlab/fgsea"
+      doi: "10.1101/060012"
+      licence: ["MIT"]
+      identifier: biotools:fgsea
+  - "clusterprofiler":
+      description: "Statistical analysis and visualization of functional profiles for genes and gene clusters (enricher)"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/clusterProfiler.html"
+      documentation: "https://yulab-smu.top/biomedical-knowledge-mining-book/"
+      tool_dev_url: "https://github.com/YuLab-SMU/clusterProfiler"
+      doi: "10.1016/j.xinn.2021.100141"
+      licence: ["Artistic-2.0"]
+      identifier: biotools:clusterprofiler
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - results:
+        type: file
+        description: |
+          Per-contrast DE tables `<prefix>.<contrast_id>.deseq2.results.tsv` written by
+          `DESEQ2` (columns `gene_id`, `gene_name`, `baseMean`, `log2FoldChange`, `lfcSE`,
+          `stat`, `pvalue`, `padj`, `log2FoldChange_shrunk`); a list, a single file, or an
+          empty list when no contrast could be tested
+        pattern: "*.deseq2.results.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+  - geneset_db:
+      type: directory
+      description: |
+        Optional (`[]` for the bundled MSigDB tables): a directory holding `genesets.tsv.gz`
+        with the columns `db_key`, `collection`, `subcollection`, `gs_name`, `ensembl_gene`,
+        `gene_symbol`; every `db_key` must match `^[a-z0-9_]{1,64}$`
+  - extra_gmt:
+      type: file
+      description: |
+        Optional (`[]`): GMT file(s) added as `db_key` `custom`, holding gene symbols or
+        Ensembl gene IDs as set by `--gmt_id_type`
+      pattern: "*.gmt"
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.pathway":
+          type: directory
+          description: |
+            Bundle directory with `manifest.json`, `tables/<prefix>.<contrast_id>.{gsea,ora}.tsv`
+            and `plots/` (`<prefix>.<contrast_id>.<db>.{gsea,ora}_dotplot.{png,pdf}`,
+            `<prefix>.<contrast_id>.gsea_curves.{png,pdf}`)
+          pattern: "*.pathway"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

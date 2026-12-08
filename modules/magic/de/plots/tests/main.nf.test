@@ -1,0 +1,807 @@
+nextflow_process {
+
+    name "Test Process DE_PLOTS"
+    script "../main.nf"
+    process "DE_PLOTS"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "de"
+    tag "de/plots"
+    tag "deseq2"
+
+    // ---------------------------------------------------------------------------------------
+    // Golden DESEQ2 bundle (PLAN.md 14.4 item 3): meta.id and prefix SRP254919
+    // ---------------------------------------------------------------------------------------
+    def GOLDEN_IDS = ['hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted', 'batch_effect']
+    def SRP = ['SRX8042381', 'SRX8042382', 'SRX8042383', 'SRX8042384', 'SRX8042385', 'SRX8042386']
+    def CONTRASTS_HEADER = 'contrast_id,variable,reference,target,formula,comparison'
+    def COUNTS = "file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true)"
+
+    // Nextflow text for one golden table, for use inside a `process { """ ... """ }` block
+    def gold = { String name -> "file(params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919.${name}', checkIfExists: true)" }
+    def goldResults = { List ids -> '[ ' + ids.sort(false) { a, b -> "SRP254919.${a}.deseq2.results.tsv" <=> "SRP254919.${b}.deseq2.results.tsv" }.collect { gold("${it}.deseq2.results.tsv") }.join(', ') + ' ]' }
+    def goldTuple = { String batchCorrected, String results ->
+        "[ [ id:'SRP254919' ], ${gold('vst.tsv')}, ${batchCorrected}, ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, ${results} ]"
+    }
+    // host path of a golden table, for then-blocks
+    def goldPath = { String name -> System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919.' + name }
+
+    // Nextflow text joining the DESEQ2 outputs into the DE_PLOTS tuple (a single results file is a bare path)
+    def JOIN_BATCH = """DESEQ2.out.vst.join(DESEQ2.out.vst_batch_corrected).join(DESEQ2.out.normalized_counts)
+                    .join(DESEQ2.out.sample_metadata).join(DESEQ2.out.contrasts).join(DESEQ2.out.results)
+                    .map { meta, vst, bc, norm, md, con, res -> [ meta, vst, bc, norm, md, con, res instanceof List ? res : [ res ] ] }"""
+    def JOIN_PLAIN = """DESEQ2.out.vst.join(DESEQ2.out.normalized_counts)
+                    .join(DESEQ2.out.sample_metadata).join(DESEQ2.out.contrasts).join(DESEQ2.out.results)
+                    .map { meta, vst, norm, md, con, res -> [ meta, vst, [], norm, md, con, res instanceof List ? res : [ res ] ] }"""
+    def JOIN_NO_RESULTS = """DESEQ2.out.vst.join(DESEQ2.out.normalized_counts)
+                    .join(DESEQ2.out.sample_metadata).join(DESEQ2.out.contrasts)
+                    .map { meta, vst, norm, md, con -> [ meta, vst, [], norm, md, con, [] ] }"""
+
+    def writeFile = { Object launch, String name, String text ->
+        def dir = new File("${launch}/inputs")
+        dir.mkdirs()
+        def f = new File(dir, name)
+        f.text = text
+        f.toString()
+    }
+    def csv = { List header, List rows -> ([header.join(',')] + rows.collect { it.join(',') }).join('\n') + '\n' }
+
+    // ---------------------------------------------------------------------------------------
+    // Readers and checks
+    // ---------------------------------------------------------------------------------------
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [h, l.split('\t', -1) as List].transpose().collectEntries { kv -> [(kv[0]): kv[1]] } }
+    }
+    def num = { String s -> s == 'NA' ? null : Double.parseDouble(s) }
+    // DEG gene IDs of a results table (PLAN.md 6.4 rule 10: padj < alpha and |unshrunk log2FC| >= lfc)
+    def degIds = { Object p, double alpha, double lfc ->
+        tsv(p).findAll { r -> def padj = num(r.padj); def l = num(r.log2FoldChange); padj != null && l != null && padj < alpha && Math.abs(l) >= lfc }.collect { it.gene_id }
+    }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def ofKind = { Map m, String kind -> m.artifacts.findAll { it.kind == kind } }
+    def contrastIds = { Map m, String kind -> ofKind(m, kind).collect { it.contrast_id }.unique() }
+    def inSection = { Map m, String section -> m.artifacts.findAll { it.section == section } }
+    def pngSize = { File f ->
+        def b = f.bytes
+        def be = { int o -> ((b[o] & 0xff) << 24) | ((b[o + 1] & 0xff) << 16) | ((b[o + 2] & 0xff) << 8) | (b[o + 3] & 0xff) }
+        [be(16), be(20)]
+    }
+    // The DESEQ2 bundle a chained DE_PLOTS task read, found through its staged vst symlink
+    def deseq2Bundle = { Object plotsBundle ->
+        def workDir = new File(plotsBundle.toString()).parentFile
+        def vst = workDir.listFiles().find { it.name.endsWith('.vst.tsv') }
+        vst.toPath().toRealPath().parent.parent.toFile()
+    }
+    def deseq2Results = { File b -> new File(b, 'tables').list().findAll { it.endsWith('.deseq2.results.tsv') }.sort() }
+
+    // Common assertions of brief item 9: validator, paths, PNG/PDF pairs and signatures, one PDF
+    // page per figure, every file in plots/ listed. Returns the list of problems ([] = fine).
+    def commonProblems = { Object bundle ->
+        def root = new File(bundle.toString())
+        def m = MagicManifest.read(root)
+        def problems = [] + MagicManifest.validate(root)
+        def plots = m.artifacts.findAll { it.type == 'plot' }
+        m.artifacts.each { a -> if (!new File(root, a.path).isFile()) problems << "missing file ${a.path}".toString() }
+        plots.each { a ->
+            def stem = a.id.substring(0, a.id.lastIndexOf('.'))
+            def other = a.format == 'png' ? 'pdf' : 'png'
+            if (!plots.any { it.id == "${stem}.${other}".toString() }) problems << "no ${other} for ${a.id}".toString()
+            def f = new File(root, a.path)
+            if (f.isFile()) {
+                byte[] bytes = f.bytes
+                def head = (0..<Math.min(8, bytes.length)).collect { i -> bytes[i] & 0xff }
+                if (a.format == 'png' && head != [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) problems << "bad PNG signature ${a.path}".toString()
+                if (a.format == 'pdf') {
+                    def text = new String(bytes, 'ISO-8859-1')
+                    if (!text.startsWith('%PDF')) problems << "bad PDF signature ${a.path}".toString()
+                    def counts = (text =~ /\/Count (\d+)/).collect { it[1] as int }
+                    if (counts != [1]) problems << "PDF ${a.path} page counts ${counts}".toString()
+                }
+            }
+        }
+        def listed = m.artifacts.collect { it.path } as Set
+        new File(root, 'plots').listFiles()?.each { f -> if (!listed.contains('plots/' + f.name)) problems << "unlisted plots/${f.name}".toString() }
+        if (new File(root, 'Rplots.pdf').exists()) problems << 'Rplots.pdf in bundle'
+        problems
+    }
+
+    // Snapshot: parsed manifest, sorted relative file list, versions (never image bytes)
+    def structure = { Object bundle ->
+        def root = new File(bundle.toString())
+        def files = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { files << root.toPath().relativize(it.toPath()).toString() }
+        [files: files.sort(), manifest: MagicManifest.read(root)]
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Golden
+    // ---------------------------------------------------------------------------------------
+
+    test("golden - three contrasts - defaults") {
+        when {
+            params { module_args = '--alpha 0.05 --lfc_threshold 1 --top_n 20' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def withDegs = GOLDEN_IDS.findAll { c -> degIds(goldPath("${c}.deseq2.results.tsv"), 0.05d, 1.0d).size() > 0 }
+            def n = withDegs.size()   // observed N = 3: hND6_vs_mCherry 4, hND6_vs_mCherry_unadjusted 4, batch_effect 1
+            def ids = m.artifacts.collect { it.id }
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString()).name == 'SRP254919.de_plots' },
+                { assert m.status == 'ok' && m.status_reason == null },
+                { assert m.metrics.keySet() == ['n_samples', 'n_genes'] as Set },
+                { assert m.metrics.n_samples == 6 },
+                { assert m.metrics.n_genes == new File(goldPath('vst.tsv')).readLines().size() - 1 },
+                { assert m.params == [alpha: 0.05, lfc_threshold: 1, top_n: 20, color_by: 'condition,batch', n_requested_genes: 0] },
+                { assert ofKind(m, 'pca').size() == 2 && ofKind(m, 'sample_distance').size() == 2 },
+                { assert ofKind(m, 'pca_batch_corrected') == [] },
+                { assert !m.warnings.any { it.contains('batch') } },
+                { assert contrastIds(m, 'volcano') == GOLDEN_IDS },
+                { assert contrastIds(m, 'top_deg_heatmap') == withDegs },
+                { assert ofKind(m, 'gene_expression').findAll { it.id.contains('.top_p') }.collect { it.contrast_id }.unique() == withDegs },
+                { assert ofKind(m, 'gene_expression').every { it.id.contains('.top_p') } },
+                { assert m.warnings.findAll { it.startsWith('no_degs:') } == (GOLDEN_IDS - withDegs).collect { "no_degs:${it}".toString() } },
+                { assert n == 3 },
+                { assert (ofKind(m, 'upset').size() == 2) == (n >= 2) },
+                { assert (ofKind(m, 'venn').size() == 2) == (n >= 2 && n <= 4) },
+                { assert pngSize(new File(b.toString(), 'plots/SRP254919.pca.png')) == [1050, 900] },
+                { assert ids.containsAll(['de_plots.pca.png', 'de_plots.pca.pdf', 'de_plots.sample_distance.png', 'de_plots.volcano.batch_effect.png',
+                                          'de_plots.volcano.batch_effect.pdf', 'de_plots.top_deg_heatmap.hND6_vs_mCherry.png',
+                                          'de_plots.gene_expression.hND6_vs_mCherry.top_p1.png', 'de_plots.venn.png', 'de_plots.upset.pdf']) },
+                { assert m.artifacts.collect { it.section } == m.artifacts.collect { it.section }.sort(false) { a, c -> ['eda', 'contrast', 'multi_contrast'].indexOf(a) <=> ['eda', 'contrast', 'multi_contrast'].indexOf(c) } },
+                { assert ofKind(m, 'top_deg_heatmap').every { it.caption.contains('VST') && !it.caption.contains('batch-corrected') } },
+                { assert !new File(b.toString(), 'tables').exists() },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("golden - batch corrected matrix supplied") {
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = ${goldTuple(gold('vst_batch_corrected.tsv'), goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert m.status == 'ok' },
+                { assert ofKind(m, 'pca_batch_corrected').collect { it.id } == ['de_plots.pca_batch_corrected.png', 'de_plots.pca_batch_corrected.pdf'] },
+                { assert ofKind(m, 'pca_batch_corrected').every { it.section == 'eda' && it.contrast_id == null } },
+                { assert ofKind(m, 'top_deg_heatmap').size() > 0 },
+                { assert ofKind(m, 'top_deg_heatmap').every { it.caption.contains('batch-corrected VST') } },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("golden - requested genes - one absent") {
+        def genes
+        setup {
+            // Cdh4 (ENSMUSG00000000305) by symbol and ENSMUSG00000076613 (Ighg2b) by gene_id are in the golden VST
+            // table (checked with grep); --genes adds Jchain (ENSMUSG00000067149) and NOT_A_GENE_2
+            genes = writeFile(launchDir, 'genes_of_interest.txt', '# genes to plot\nCdh4\n\nENSMUSG00000076613\nNOT_A_GENE_1\n')
+        }
+        when {
+            params { module_args = '--genes Jchain,NOT_A_GENE_2' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = file('${genes}', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def table = m.artifacts.find { it.kind == 'requested_genes' }
+            def rows = tsv("${b}/tables/SRP254919.requested_genes.tsv")
+            def requestedIds = ofKind(m, 'gene_expression').findAll { it.id.contains('.requested_p') }.collect { it.id }
+            assertAll(
+                { assert process.success },
+                { assert m.status == 'ok' },
+                { assert GOLDEN_IDS.every { c -> requestedIds.containsAll(["de_plots.gene_expression.${c}.requested_p1.png".toString(), "de_plots.gene_expression.${c}.requested_p1.pdf".toString()]) } },
+                { assert table != null },
+                { assert table.id == 'de_plots.requested_genes' && table.type == 'table' && table.format == 'tsv' && table.section == 'eda' && table.contrast_id == null },
+                { assert table.path == 'tables/SRP254919.requested_genes.tsv' },
+                { assert new File("${b}/tables/SRP254919.requested_genes.tsv").readLines()[0] == 'requested\tgene_id\tgene_name\tstatus' },
+                { assert rows.size() == 5 },
+                { assert rows.count { it.status == 'not_found' } == 2 },
+                { assert rows.collect { [it.requested, it.gene_id, it.status] } == [
+                    ['Cdh4', 'ENSMUSG00000000305', 'found'], ['ENSMUSG00000076613', 'ENSMUSG00000076613', 'found'], ['NOT_A_GENE_1', 'NA', 'not_found'],
+                    ['Jchain', 'ENSMUSG00000067149', 'found'], ['NOT_A_GENE_2', 'NA', 'not_found']] },
+                { assert m.warnings.contains('requested_genes_not_found:2') },
+                { assert !m.warnings.any { it.startsWith('requested_genes_invalid') } },
+                { assert m.params.n_requested_genes == 5 },
+                { assert !m.params.values().any { v -> v instanceof String && ['Cdh4', 'ENSMUSG00000076613', 'Jchain', 'NOT_A_GENE'].any { g -> v.contains(g) } } },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), new File("${b}/tables/SRP254919.requested_genes.tsv").readLines(), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("golden - zero DEGs") {
+        when {
+            params { module_args = '--lfc_threshold 1000' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert m.status == 'ok' && m.status_reason == null },
+                { assert contrastIds(m, 'volcano') == GOLDEN_IDS },
+                { assert ofKind(m, 'volcano').size() == 6 },
+                { assert ofKind(m, 'top_deg_heatmap') == [] },
+                { assert ofKind(m, 'gene_expression') == [] },
+                { assert inSection(m, 'multi_contrast') == [] },
+                { assert m.warnings == GOLDEN_IDS.collect { "no_degs:${it}".toString() } + ['empty_deg_sets_excluded:3'] },
+                { assert ofKind(m, 'volcano').every { it.caption.contains('0 up and 0 down') } },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("golden - one or two DEGs") {
+        // --lfc_threshold 10: exactly one DEG in hND6_vs_mCherry (Ighg2b, log2FC 10.85); the single-gene heatmap path
+        when {
+            params { module_args = '--lfc_threshold 10' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert degIds(goldPath('hND6_vs_mCherry.deseq2.results.tsv'), 0.05d, 10.0d) == ['ENSMUSG00000076613'] },
+                { assert ofKind(m, 'top_deg_heatmap').collect { it.id }.containsAll(['de_plots.top_deg_heatmap.hND6_vs_mCherry.png', 'de_plots.top_deg_heatmap.hND6_vs_mCherry.pdf']) },
+                { assert ofKind(m, 'gene_expression').collect { it.id }.containsAll(['de_plots.gene_expression.hND6_vs_mCherry.top_p1.png', 'de_plots.gene_expression.hND6_vs_mCherry.top_p1.pdf']) },
+                { assert ofKind(m, 'top_deg_heatmap').find { it.contrast_id == 'hND6_vs_mCherry' }.caption.contains('top 1 DEGs') },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("multi contrast - one empty set") {
+        // --lfc_threshold 7 on the golden tables: hND6_vs_mCherry 3 DEGs, hND6_vs_mCherry_unadjusted 2, batch_effect 0
+        // (its one DEG at the defaults, Gh, has |log2FC| 6.42); two non-empty sets remain, so Venn and UpSet are drawn
+        when {
+            params { module_args = '--lfc_threshold 7' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def sizes = GOLDEN_IDS.collect { c -> degIds(goldPath("${c}.deseq2.results.tsv"), 0.05d, 7.0d).size() }
+            assertAll(
+                { assert process.success },
+                { assert sizes == [3, 2, 0] },
+                { assert m.warnings == ['no_degs:batch_effect', 'empty_deg_sets_excluded:1'] },
+                { assert ofKind(m, 'venn').size() == 2 && ofKind(m, 'upset').size() == 2 },
+                { assert inSection(m, 'multi_contrast').every { it.caption.contains('2 contrasts with at least one DEG') && !it.caption.contains('batch_effect') } },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Chained: DESEQ2 runs first in setup
+    // ---------------------------------------------------------------------------------------
+
+    test("chained - single contrast") {
+        setup {
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true),
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.contrasts.csv', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                deseq2_args = ''
+            }
+            process {
+                """
+                input[0] = ${JOIN_PLAIN}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString()).name == 'test.de_plots' },
+                { assert m.status == 'ok' },
+                { assert ofKind(m, 'volcano').collect { it.id } == ['de_plots.volcano.hND6_vs_mCherry.png', 'de_plots.volcano.hND6_vs_mCherry.pdf'] },
+                { assert ofKind(m, 'pca_batch_corrected') == [] },
+                { assert inSection(m, 'multi_contrast') == [] },
+                { assert !m.warnings.any { it.startsWith('empty_deg_sets_excluded') } },
+                { assert m.params.color_by == 'condition' },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("two factor - batch corrected - multi contrast") {
+        setup {
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.metadata.csv', checkIfExists: true),
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.contrasts.csv', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--color_by condition,batch'
+                deseq2_args = '--batch_col batch'
+            }
+            process {
+                """
+                input[0] = ${JOIN_BATCH}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def ids = ['hND6_vs_mCherry', 'hND6_vs_mCherry_adj', 'b2_vs_b1', 'interaction_coef', 'hND6_in_b2']
+            def d = deseq2Bundle(b)
+            def withDegs = ids.findAll { c -> degIds("${d}/tables/test.${c}.deseq2.results.tsv", 0.05d, 1.0d).size() > 0 }
+            def n = withDegs.size()   // observed N = 5: every two-factor contrast has at least one DEG, so UpSet without Venn
+            assertAll(
+                { assert process.success },
+                { assert m.status == 'ok' },
+                { assert ofKind(m, 'pca_batch_corrected').size() == 2 },
+                { assert contrastIds(m, 'volcano') == ids },
+                { assert contrastIds(m, 'top_deg_heatmap') == withDegs },
+                { assert n == 5 },
+                { assert (ofKind(m, 'upset').size() == 2) == (n >= 2) },
+                { assert (ofKind(m, 'venn').size() == 2) == (n >= 2 && n <= 4) },
+                { assert m.params.color_by == 'condition,batch' },
+                { assert ofKind(m, 'top_deg_heatmap').every { it.caption.contains('batch-corrected VST') } },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("five contrasts - upset without venn") {
+        def con
+        setup {
+            con = writeFile(launchDir, 'five.contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'mCherry_vs_hND6,condition,hND6,mCherry,,',
+                'hND6_vs_mCherry_adj,condition,mCherry,hND6,~ batch + condition,',
+                'mCherry_vs_hND6_adj,condition,hND6,mCherry,~ batch + condition,',
+                'b2_vs_b1,batch,b1,b2,~ batch + condition,'].join('\n') + '\n')
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.metadata.csv', checkIfExists: true),
+                        file('${con}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            // default thresholds (alpha 0.05, |log2FC| >= 1): all five sets are non-empty
+            params {
+                module_args = ''
+                deseq2_args = ''
+            }
+            process {
+                """
+                input[0] = ${JOIN_PLAIN}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def d = deseq2Bundle(b)
+            assertAll(
+                { assert process.success },
+                { assert deseq2Results(d).size() == 5 },
+                { assert deseq2Results(d).every { f -> degIds("${d}/tables/${f}", 0.05d, 1.0d).size() > 0 } },
+                { assert contrastIds(m, 'volcano').size() == 5 },
+                { assert ofKind(m, 'upset').size() == 2 },
+                { assert ofKind(m, 'venn') == [] },
+                { assert !m.warnings.any { it.startsWith('empty_deg_sets_excluded') } },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("multi contrast - all sets empty") {
+        setup {
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.metadata.csv', checkIfExists: true),
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.contrasts.csv', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--lfc_threshold 1000'
+                deseq2_args = ''
+            }
+            process {
+                """
+                input[0] = ${JOIN_PLAIN}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def ids = ['hND6_vs_mCherry', 'hND6_vs_mCherry_adj', 'b2_vs_b1', 'interaction_coef', 'hND6_in_b2']
+            assertAll(
+                { assert process.success },
+                { assert m.status == 'ok' },
+                { assert inSection(m, 'multi_contrast') == [] },
+                { assert contrastIds(m, 'volcano') == ids },
+                { assert ofKind(m, 'volcano').size() == 10 },
+                { assert m.warnings == ids.collect { "no_degs:${it}".toString() } + ['empty_deg_sets_excluded:5'] },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("chained - no testable contrast - EDA only") {
+        setup {
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true),
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.contrasts.csv', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                deseq2_args = '--min_replicates 4'
+            }
+            process {
+                """
+                input[0] = ${JOIN_NO_RESULTS}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def d = deseq2Bundle(b)
+            def dm = MagicManifest.read(d)
+            assertAll(
+                { assert process.success },
+                { assert dm.status == 'empty' && dm.status_reason == 'no_contrasts_testable' },
+                { assert deseq2Results(d) == [] },
+                { assert tsv("${d}/tables/test.contrasts.resolved.tsv").collect { it.resolved_as } == ['skipped'] },
+                { assert m.status == 'ok' && m.status_reason == null },
+                { assert m.artifacts.collect { it.id } == ['de_plots.pca.png', 'de_plots.pca.pdf', 'de_plots.sample_distance.png', 'de_plots.sample_distance.pdf'] },
+                { assert inSection(m, 'contrast') == [] && inSection(m, 'multi_contrast') == [] },
+                { assert m.warnings == [] },
+                { assert m.metrics.n_samples == 6 },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("chained - one contrast skipped") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeFile(launchDir, 'solo.metadata.csv', csv(['sample', 'condition'],
+                (0..5).collect { i -> [SRP[i], ['mCherry', 'mCherry', 'mCherry', 'hND6', 'hND6', 'solo'][i]] }))
+            con = writeFile(launchDir, 'solo.contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'solo_vs_mCherry,condition,mCherry,solo,,'].join('\n') + '\n')
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                deseq2_args = ''
+            }
+            process {
+                """
+                input[0] = ${JOIN_PLAIN}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def d = deseq2Bundle(b)
+            def resolved = tsv("${d}/tables/test.contrasts.resolved.tsv").collectEntries { [(it.contrast_id): it.resolved_as] }
+            assertAll(
+                { assert process.success },
+                { assert resolved == [hND6_vs_mCherry: 'contrast', solo_vs_mCherry: 'skipped'] },
+                { assert deseq2Results(d) == ['test.hND6_vs_mCherry.deseq2.results.tsv'] },
+                { assert m.status == 'ok' },
+                { assert ofKind(m, 'volcano').collect { it.contrast_id }.unique() == ['hND6_vs_mCherry'] },
+                { assert !m.artifacts.any { it.contrast_id == 'solo_vs_mCherry' } },
+                { assert inSection(m, 'multi_contrast') == [] },
+                { assert !m.warnings.any { it.contains('solo_vs_mCherry') } },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("chained - design unfittable after sample drop") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeFile(launchDir, 'lane.metadata.csv', csv(['sample', 'condition', 'lane'],
+                (0..5).collect { i -> [SRP[i], i < 3 ? 'mCherry' : 'hND6', 'L1'] } + [['SRX8042398', 'mCherry', 'L2'], ['SRX8042399', 'hND6', 'L2']]))
+            con = writeFile(launchDir, 'lane.contrasts.csv', [CONTRASTS_HEADER,
+                'lane_adj,condition,mCherry,hND6,~ lane + condition,',
+                'L2_vs_L1,lane,L1,L2,~ lane + condition,',
+                'plain,condition,mCherry,hND6,,'].join('\n') + '\n')
+            run("DESEQ2") {
+                script "../../../deseq2/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], ${COUNTS}, [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                deseq2_args = '--allow_missing_samples'
+            }
+            process {
+                """
+                input[0] = ${JOIN_PLAIN}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def d = deseq2Bundle(b)
+            def dm = MagicManifest.read(d)
+            def resolved = tsv("${d}/tables/test.contrasts.resolved.tsv").collectEntries { [(it.contrast_id): it.resolved_as] }
+            def manifestText = new File(b.toString(), 'manifest.json').text
+            assertAll(
+                { assert process.success },
+                { assert dm.warnings.contains('design_unfittable_after_drop') },
+                { assert resolved.lane_adj == 'skipped' && resolved.L2_vs_L1 == 'skipped' },
+                { assert new File("${d}/tables/test.samples_removed.tsv").exists() },
+                { assert deseq2Results(d) == ['test.plain.deseq2.results.tsv'] },
+                { assert m.status == 'ok' },
+                { assert ofKind(m, 'pca').size() == 2 && ofKind(m, 'sample_distance').size() == 2 },
+                { assert ofKind(m, 'volcano').collect { it.contrast_id }.unique() == ['plain'] },
+                { assert !m.artifacts.any { it.contrast_id in ['lane_adj', 'L2_vs_L1'] } },
+                { assert inSection(m, 'multi_contrast') == [] },
+                { assert !m.warnings.any { it.contains('lane_adj') || it.contains('L2_vs_L1') || it.startsWith('samples_') || it.startsWith('design_') } },
+                { assert m.metrics.n_samples == 6 },
+                { assert !manifestText.contains('SRX8042398') && !manifestText.contains('SRX8042399') },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Empty and failing inputs
+    // ---------------------------------------------------------------------------------------
+
+    test("no genes - empty") {
+        def vst
+        def norm
+        setup {
+            def header = (['gene_id', 'gene_name'] + SRP).join('\t') + '\n'
+            vst = writeFile(launchDir, 'SRP254919.vst.tsv', header)
+            norm = writeFile(launchDir, 'SRP254919.normalized_counts.tsv', header)
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], file('${vst}', checkIfExists: true), [], file('${norm}', checkIfExists: true),
+                    ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, [] ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'empty' && m.status_reason == 'no_plots' },
+                { assert m.artifacts == [] },
+                { assert m.metrics.n_genes == 0 },
+                { assert m.metrics.n_samples == 6 }
+            )
+        }
+    }
+
+    test("unknown option - fails") {
+        when {
+            params { module_args = '--no_such_option 1' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DE_PLOTS input error:') },
+                { assert out.contains('no_such_option') }
+            )
+        }
+    }
+
+    test("missing results table - fails") {
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(['hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted']))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DE_PLOTS input error:') },
+                { assert out.contains('batch_effect') }
+            )
+        }
+    }
+
+    test("results file not in contrasts table - fails") {
+        def extra
+        setup {
+            extra = writeFile(launchDir, 'SRP254919.not_in_table.deseq2.results.tsv', new File(goldPath('hND6_vs_mCherry.deseq2.results.tsv')).text)
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS).replace(' ]', ", file('" + extra + "', checkIfExists: true) ]"))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DE_PLOTS input error:') },
+                { assert out.contains('not_in_table') }
+            )
+        }
+    }
+
+    test("color_by unknown column - fails") {
+        when {
+            params { module_args = '--color_by no_such_column' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DE_PLOTS input error:') },
+                { assert out.contains('no_such_column') }
+            )
+        }
+    }
+
+    test("golden - stub") {
+        options "-stub"
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString(), 'manifest.json').exists() },
+                { assert process.out.versions.size() == 1 },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'stub' },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -1,0 +1,472 @@
+nextflow_process {
+
+    name "Test Process GSVA"
+    script "../main.nf"
+    process "GSVA"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "gsva"
+
+    // ---------------------------------------------------------------------------------------
+    // Readers and shared checks
+    // ---------------------------------------------------------------------------------------
+    def SAMPLES = ['SRX8042381', 'SRX8042382', 'SRX8042383', 'SRX8042384', 'SRX8042385', 'SRX8042386']
+    def BUNDLED_KEYS = ['hallmark', 'c2', 'kegg', 'reactome', 'go_bp', 'go_mf', 'go_cc']
+
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l ->
+            def f = l.split('\t', -1) as List
+            [h, f].transpose().collectEntries { kv -> [(kv[0]): kv[1]] }
+        }
+    }
+    def headerOf = { Object p -> new File(p.toString()).readLines()[0].split('\t', -1) as List }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def art = { Object bundle, String rel -> "${bundle}/${rel}".toString() }
+    def scoreTables = { Object bundle -> MagicManifest.read(bundle).artifacts.findAll { it.kind == 'gsva_table' } }
+    def allFinite = { Object p -> tsv(p).every { r -> SAMPLES.every { s -> Double.isFinite(r[s] as double) } } }
+
+    // the assertions every non-stub, non-failing test makes (task 06 brief section 6)
+    def common = { Object bundle, String aid, String status ->
+        def problems = []
+        def m = MagicManifest.read(bundle)
+        def errors = MagicManifest.validate(bundle)
+        if (errors != []) problems << "validator: ${errors}"
+        if (m.module != 'gsva') problems << "module ${m.module}"
+        if (m.analysis_id != aid) problems << "analysis_id ${m.analysis_id}"
+        if (m.status != status) problems << "status ${m.status}"
+        m.artifacts.each { a -> if (!new File(bundle.toString(), a.path).isFile()) problems << "missing ${a.path}" }
+        def plots = m.artifacts.findAll { it.type == 'plot' }
+        plots.each { a ->
+            if (!a.id.endsWith('.' + a.format)) problems << "plot id ${a.id}"
+            def other = a.format == 'png' ? 'pdf' : 'png'
+            def twin = a.id.substring(0, a.id.length() - a.format.length()) + other
+            if (!plots.any { it.id == twin && it.format == other }) problems << "no ${other} twin for ${a.id}"
+            if (new File(bundle.toString(), a.path).length() == 0) problems << "empty plot ${a.path}"
+        }
+        m.warnings.each { w -> if (!(w ==~ /^[a-z][a-z0-9_]*(:.+)?$/)) problems << "warning ${w}" }
+        problems
+    }
+
+    // structure snapshot: relative file list, header and row count of each table, parsed manifest
+    def structure = { Object bundle ->
+        def root = new File(bundle.toString())
+        def files = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { files << root.toPath().relativize(it.toPath()).toString() }
+        files = files.sort()
+        def tables = files.findAll { it.endsWith('.tsv') }.collect { rel ->
+            def lines = new File(root, rel).readLines()
+            [file: rel, header: lines[0], rows: lines.size() - 1]
+        }
+        [files: files, tables: tables, manifest: MagicManifest.read(root)]
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("gsva - mouse - gsva") {
+        // Only 3 hallmark sets have 10 or more of the 691 golden genes, so --min_size 5 is added
+        // (task 06 brief section 6: "add --min_size 5 only if fewer than 5 sets pass at 10").
+        when {
+            params { module_args = '--species mouse --dbs hallmark --method gsva --min_size 5' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def table = art(b, 'tables/SRP254919.hallmark.gsva_scores.tsv')
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert m.status_reason == null },
+                { assert m.params.method == 'gsva' },
+                { assert m.params.kcdf == 'Gaussian' },
+                { assert m.params.dbs == 'hallmark' },
+                { assert m.params.geneset_source == 'bundled' },
+                { assert m.params.msigdb_release != null },
+                { assert m.params.min_size == 5 && m.params.max_size == 500 },
+                { assert m.artifacts.collect { it.id }.containsAll(['gsva.gsva_table.hallmark', 'gsva.gsva_heatmap.hallmark.png', 'gsva.gsva_heatmap.hallmark.pdf', 'gsva.gsva_summary_table']) },
+                { assert headerOf(table) == ['gs_name'] + SAMPLES },
+                { assert tsv(table).size() >= 1 },
+                { assert allFinite(table) },
+                { assert tsv(table).collect { it.gs_name } == tsv(table).collect { it.gs_name }.sort() },
+                { assert m.metrics.n_samples == 6 && m.metrics.n_genes == 691 },
+                { assert m.metrics.mapped_fraction > 0 && m.metrics.mapped_fraction <= 1 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - mouse - ssgsea") {
+        when {
+            params { module_args = '--species mouse --dbs hallmark --method ssgsea --min_size 5' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def table = art(b, 'tables/SRP254919.hallmark.gsva_scores.tsv')
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert m.params.method == 'ssgsea' },
+                { assert m.params.containsKey('kcdf') && m.params.kcdf == null },
+                { assert headerOf(table) == ['gs_name'] + SAMPLES },
+                { assert tsv(table).size() >= 1 },
+                { assert allFinite(table) },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - mouse - absent dbs scores every bundled key") {
+        when {
+            params { module_args = '--species mouse' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/SRP254919.gsva_summary.tsv'))
+            def okKeys = summary.findAll { it.status == 'ok' }.collect { it.db_key }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert m.params.containsKey('dbs') && m.params.dbs == null },
+                { assert headerOf(art(b, 'tables/SRP254919.gsva_summary.tsv')) == ['db_key', 'n_sets_available', 'n_sets_scored', 'status'] },
+                { assert summary.collect { it.db_key }.sort() == BUNDLED_KEYS.sort() },
+                { assert summary.every { it.status in ['ok', 'no_sets_tested'] } },
+                { assert okKeys.size() >= 1 },
+                { assert scoreTables(b).collect { it.id }.sort() == okKeys.collect { "gsva.gsva_table.${it}".toString() }.sort() },
+                { assert !m.warnings.any { it.startsWith('db_not_found') } },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - custom geneset_db and gmt") {
+        when {
+            params { module_args = '--species other --dbs toy_a --gmt_id_type symbol' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
+                input[2] = file('${moduleTestDir}/fixtures/custom_sets.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert scoreTables(b).collect { it.id }.sort() == ['gsva.gsva_table.custom', 'gsva.gsva_table.toy_a'] },
+                { assert tsv(art(b, 'tables/SRP254919.toy_a.gsva_scores.tsv')).collect { it.gs_name } == ['TOYA_SET1', 'TOYA_SET2', 'TOYA_SET3'] },
+                { assert tsv(art(b, 'tables/SRP254919.custom.gsva_scores.tsv')).collect { it.gs_name } == ['CUSTOM_SET1', 'CUSTOM_SET2'] },
+                { assert !new File(art(b, 'tables/SRP254919.toy_b.gsva_scores.tsv')).exists() },
+                { assert m.params.geneset_source == 'custom' },
+                { assert m.params.species == 'other' },
+                { assert m.params.dbs == 'toy_a' },
+                { assert m.params.msigdb_release == null },
+                { assert Math.abs((m.metrics.mapped_fraction as double) - 74.0d / 691.0d) < 1e-9 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - requested key missing from table") {
+        when {
+            params { module_args = '--species other --dbs toy_a,not_a_db' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/SRP254919.gsva_summary.tsv')).collectEntries { [(it.db_key): it] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert m.warnings.contains('db_not_found:not_a_db') },
+                { assert summary['not_a_db'].status == 'db_not_found' },
+                { assert summary['toy_a'].status == 'ok' },
+                { assert summary.keySet() == ['toy_a', 'not_a_db'] as Set },
+                { assert m.params.dbs == 'toy_a,not_a_db' },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - gmt with ensembl ids") {
+        when {
+            params { module_args = '--species other --gmt_id_type ensembl' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/custom_sets_ensembl.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert scoreTables(b).collect { it.id } == ['gsva.gsva_table.custom'] },
+                { assert tsv(art(b, 'tables/SRP254919.custom.gsva_scores.tsv')).size() == 2 },
+                { assert m.params.geneset_source == 'none' },
+                { assert m.params.gmt_id_type == 'ensembl' },
+                { assert m.metrics.mapped_fraction > 0 },
+                // 24 GMT genes, including the member written with a version suffix
+                { assert Math.abs((m.metrics.mapped_fraction as double) - 24.0d / 691.0d) < 1e-9 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - gmt id type mismatch maps nothing") {
+        when {
+            params { module_args = '--species other --gmt_id_type symbol' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/custom_sets_ensembl.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'empty') == [] },
+                { assert m.status_reason == 'no_mapped_genes' },
+                { assert m.metrics.mapped_fraction == 0 },
+                { assert scoreTables(b) == [] },
+                { assert !m.artifacts.any { it.type == 'plot' } },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - no set passes size filter") {
+        when {
+            params { module_args = '--species mouse --dbs hallmark --min_size 900 --max_size 1000' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/SRP254919.gsva_summary.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'empty') == [] },
+                { assert m.status_reason == 'no_sets_tested' },
+                { assert summary.size() == 1 && summary[0].db_key == 'hallmark' && summary[0].status == 'no_sets_tested' },
+                { assert scoreTables(b) == [] },
+                { assert !m.artifacts.any { it.type == 'plot' } },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - species other without data") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'skipped') == [] },
+                { assert m.status_reason == 'no_reference_data' },
+                { assert m.params.geneset_source == 'none' },
+                { assert m.artifacts == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - duplicate rows keep the higher variance") {
+        when {
+            params { module_args = '--species other --dbs toy_a' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file('${moduleTestDir}/fixtures/dup.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def expected = new File("${moduleTestDir}/fixtures/expected/SRP254919.toy_a.gsva_scores.tsv").text
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert new File(art(b, 'tables/SRP254919.toy_a.gsva_scores.tsv')).text == expected },
+                { assert m.metrics.n_genes == 692 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("gsva - invalid method fails") {
+        when {
+            params { module_args = '--species mouse --method plage' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('GSVA error:') },
+                { assert out.contains('--method') }
+            )
+        }
+    }
+
+    test("gsva - invalid db_key in table fails") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/geneset_db_badkey', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('GSVA error:') },
+                { assert out.contains('Toy.A') }
+            )
+        }
+    }
+
+    test("gsva - missing species fails") {
+        when {
+            params { module_args = '--dbs toy_a' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('GSVA error:') },
+                { assert out.contains('--species') }
+            )
+        }
+    }
+
+    test("gsva - mouse - stub") {
+        options "-stub"
+        when {
+            params { module_args = '--species mouse' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString()).isDirectory() },
+                { assert process.out.versions.size() == 1 && new File(process.out.versions[0].toString()).isFile() },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'stub' },
+                { assert m.params == [:] && m.metrics == [:] },
+                { assert m.artifacts == [] && m.warnings == [] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

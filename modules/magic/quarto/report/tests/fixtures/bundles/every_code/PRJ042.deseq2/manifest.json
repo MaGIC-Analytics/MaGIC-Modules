@@ -1,0 +1,150 @@
+{
+  "schema_version": "1.0",
+  "module": "deseq2",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {
+    "alpha": 0.05,
+    "lfc_threshold": 1.0,
+    "shrink": "apeglm",
+    "batch_col": null,
+    "min_count": 10,
+    "min_samples": 2,
+    "min_replicates": 2,
+    "allow_missing_samples": true,
+    "input_type": "counts"
+  },
+  "artifacts": [
+    {
+      "id": "deseq2.de_table.treatedA_vs_control",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.treatedA_vs_control.deseq2.results.tsv",
+      "section": "contrast",
+      "kind": "de_table",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Differential expression: treatedA_vs_control",
+      "caption": "DESeq2 Wald test, treatedA against control; log2FoldChange_shrunk by ashr. 4 up, 3 down at padj < 0.05 and |log2FC| >= 1."
+    },
+    {
+      "id": "deseq2.normalized_counts",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.normalized_counts.tsv",
+      "section": "eda",
+      "kind": "normalized_counts",
+      "contrast_id": null,
+      "title": "Normalized counts",
+      "caption": "Counts divided by DESeq2 size factors."
+    },
+    {
+      "id": "deseq2.vst",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.vst.tsv",
+      "section": "eda",
+      "kind": "vst",
+      "contrast_id": null,
+      "title": "Variance-stabilised expression",
+      "caption": "varianceStabilizingTransformation (fewer than 1000 genes), blind = FALSE."
+    },
+    {
+      "id": "deseq2.size_factors",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.size_factors.tsv",
+      "section": "eda",
+      "kind": "size_factors",
+      "contrast_id": null,
+      "title": "Size factors",
+      "caption": "DESeq2 median-of-ratios size factors."
+    },
+    {
+      "id": "deseq2.sample_metadata",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.sample_metadata.tsv",
+      "section": "eda",
+      "kind": "sample_metadata",
+      "contrast_id": null,
+      "title": "Sample metadata",
+      "caption": "Metadata rows used, in matrix column order."
+    },
+    {
+      "id": "deseq2.samples_removed",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.samples_removed.tsv",
+      "section": "eda",
+      "kind": "samples_removed",
+      "contrast_id": null,
+      "title": "Samples removed",
+      "caption": "Metadata samples without a matrix column."
+    },
+    {
+      "id": "deseq2.contrasts_resolved",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.contrasts.resolved.tsv",
+      "section": "multi_contrast",
+      "kind": "contrasts_resolved",
+      "contrast_id": null,
+      "title": "Resolved contrasts",
+      "caption": "One row per input contrast row, in input order."
+    },
+    {
+      "id": "deseq2.de_summary",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.de_summary.tsv",
+      "section": "multi_contrast",
+      "kind": "de_summary",
+      "contrast_id": null,
+      "title": "DE summary",
+      "caption": "Tested contrasts only."
+    }
+  ],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30,
+    "contrasts": [
+      {
+        "contrast_id": "treatedA_vs_control",
+        "n_tested": 30,
+        "n_up": 4,
+        "n_down": 3,
+        "alpha": 0.05,
+        "lfc_threshold": 1.0
+      }
+    ],
+    "replicate_correlation": [
+      {
+        "group": "control",
+        "n": 2,
+        "min_spearman": 0.97
+      },
+      {
+        "group": "treatedA",
+        "n": 2,
+        "min_spearman": 0.93
+      },
+      {
+        "group": "treatedB",
+        "n": 1,
+        "min_spearman": null
+      }
+    ]
+  },
+  "warnings": [
+    "samples_missing_from_matrix:3",
+    "design_unfittable_after_drop",
+    "low_replication:treatedA_vs_control",
+    "contrast_skipped_low_replicates:treatedB_vs_control",
+    "contrast_skipped_unfittable_design:batch_effect",
+    "dispersion_fit_fallback",
+    "vst_small_matrix_fallback",
+    "vst_log2_fallback",
+    "apeglm_fallback_ashr:treatedA_vs_control"
+  ]
+}

@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "wgcna"
+description: |
+  Weighted gene co-expression network analysis of the VST matrix: soft-threshold selection,
+  co-expression modules, module eigengenes, module membership (kME) and the correlation of
+  module eigengenes with sample traits.
+  Sample guard: with fewer samples than `max(--min_samples, 4)` the module writes a `skipped` /
+  `too_few_samples` manifest and exits 0 (4 is WGCNA's own floor). The default of 12 is the
+  pipeline specification's figure and deliberately below the 15 or more samples the WGCNA
+  authors advise; results on 12 to 15 samples should be read with care.
+  Filters: zero-variance genes are removed, `goodSamplesGenes` runs (a rejected sample is kept
+  out of the network, warning `sample_removed:<sample_id>`; if the remaining samples fall below
+  the guard the result is `skipped` / `too_few_samples`), then the `--top_var_genes` most
+  variable genes are kept (ties: the first `gene_id`); fewer than 50 genes left gives `skipped`
+  / `too_few_genes`.
+  Fixed network settings (PLAN.md 14.8 item 6; not options): signed hybrid network
+  (`networkType = "signed hybrid"`, `TOMType = "signed"`, Pearson correlation), scale-free fit
+  R^2 cut 0.85 over the powers 1 to 10 and 12 to 20 by 2, minimum module size 30, merge cut
+  height 0.25, `deepSplit = 2`, one block (`maxBlockSize` above the gene count), `randomSeed = 1`.
+  Soft-threshold power: `pickSoftThreshold`'s estimate (the lowest power whose signed scale-free
+  R^2 exceeds 0.85; `power_source = scale_free_fit`). When no power reaches the cut, the WGCNA
+  FAQ fallback for unsigned and signed hybrid networks is used (`power_source = fallback`,
+  warning `soft_threshold_fallback:<power>`) by the number of samples used: fewer than 20
+  samples, power 9; 20 to 30, power 8; 31 to 40, power 7; more than 40, power 6. (For signed
+  networks the FAQ doubles these: 18, 16, 14, 12; not used here.)
+  Traits: the `--traits` columns, or every metadata column except `sample`. Numeric columns are
+  used as they are; a categorical column with two levels becomes one 0/1 column
+  `<column>_<second level in sorted order>`, one with three to ten levels one 0/1 column per
+  level (`<column>_<level>`). Constant columns and categorical columns with a distinct value per
+  sample or more than ten levels are dropped (warning `trait_dropped:<column>`); with no usable
+  trait there is no trait table or heatmap (warning `no_usable_traits`). Correlations are
+  Pearson on pairwise complete observations with Student p-values.
+  `ext.args`: `--min_samples` (12), `--top_var_genes` (5000), `--traits` (comma list of metadata
+  columns; default all). A bad option or a `--traits` name that is not a metadata column is an
+  error (non-zero exit), as are differing sample sets of matrix and metadata.
+  Status (exit 0 in every case): `ok` when at least one non-grey module exists; `empty` /
+  `no_modules` otherwise (the soft-threshold table and plot and the summary table are kept);
+  `skipped` with `too_few_samples` or `too_few_genes`.
+keywords:
+  - rna-seq
+  - co-expression
+  - network
+  - wgcna
+  - modules
+tools:
+  - "wgcna":
+      description: "Weighted Correlation Network Analysis"
+      homepage: "https://cran.r-project.org/package=WGCNA"
+      documentation: "https://cran.r-project.org/web/packages/WGCNA/WGCNA.pdf"
+      doi: "10.1186/1471-2105-9-559"
+      licence: ["GPL-2.0-or-later"]
+      identifier: biotools:wgcna
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - vst:
+        type: file
+        description: |
+          VST expression matrix from `DESEQ2`: tab-separated, columns `gene_id`, `gene_name`, then
+          one column per sample
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - sample_metadata:
+        type: file
+        description: |
+          `<prefix>.sample_metadata.tsv` from `DESEQ2` (`sample` first); its samples must be the
+          matrix samples. Its other columns are the candidate traits.
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.wgcna":
+          type: directory
+          description: |
+            Bundle directory: `manifest.json`; `tables/<prefix>.wgcna_soft_threshold.tsv`
+            (`power`, `sft_r2`, `slope`, `truncated_r2`, `mean_k`, `median_k`, `max_k`);
+            `tables/<prefix>.wgcna_module_eigengenes.tsv` (`sample`, one `ME<module>` column per
+            non-grey module); `tables/<prefix>.wgcna_module_membership.tsv` (`gene_id`,
+            `gene_name`, `module`, `kme`, `kme_pvalue`; `grey` = unassigned, kME `NA`);
+            `tables/<prefix>.wgcna_module_trait.tsv` (`module`, `trait`, `cor`, `pvalue`,
+            `n_obs`); `tables/<prefix>.wgcna_summary.tsv` (`metric`, `value`);
+            `plots/<prefix>.wgcna_soft_threshold.{png,pdf}` and
+            `plots/<prefix>.wgcna_module_trait.{png,pdf}`. Artifact kinds
+            `soft_threshold_table`, `soft_threshold`, `module_eigengene_table`,
+            `module_membership_table`, `module_trait_table`, `module_trait_heatmap`,
+            `wgcna_summary_table`; section `wgcna`.
+          pattern: "*.wgcna"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of the tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

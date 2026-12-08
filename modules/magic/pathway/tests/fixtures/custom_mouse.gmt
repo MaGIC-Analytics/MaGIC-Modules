@@ -1,0 +1,5 @@
+CUSTOM_TOP_UP	30 largest stat, hND6_vs_mCherry	Ighg2b	Jchain	Igkc	Igha	Pou2af1	Prg2	Tac1	Ighm	Syt6	Arxes1	Pard6b	Prph2	1500017E21Rik	Rpl29	Gng13	Pde6g	Robo2	Iglc1	Lrrc38	Rho	Sec1	Poc1a	Sag	Grk1	Gm14226	Pde6a	Spib	Mzb1	Rerg	Rn18s-rs5
+CUSTOM_TOP_DOWN	30 smallest stat, hND6_vs_mCherry	Gm4737	Gm15651	Ly6h	Xist	Stc1	Trpc5	Calb1	C230004F18Rik	Disp2	Slit1	Ipcef1	Saa3	Rtl1	Trpc4	Grem2	Dgkk	March4	Gm37248	Nkain3	Tmem130	Cntn4	Pcdhac1	Mctp2	Kcnk9	Scn9a	Dlx1	Syt13	St8sia3	Acvr1c	Fibcd1
+CUSTOM_SPREAD	every 20th gene in gene_id order	Syt5	Lpl	Gh	Hcn1	Celsr3	Cnnm1	Col19a1	Syt13	Olfm3	Plch2	Rasgef1a	Syp	Lrrc2	Pla2g4c	Rims4	Fam135b	Rap1gap2	Hipk4	Cilp	Sstr3	Slitrk4	Cdk5r1	Kcnf1	Nell1	Gda	Myt1l	mt-Rnr1	A830039N20Rik	AI593442	Gm13920	Cdk5r2	Gm21816	Pcdhac2	RP23-293K21.8
+CUSTOM_TINY	3 genes, below min_size	Cdh4	Ckmt1	Gabra2
+CUSTOM_UP_DEGS	the up DEGs at padj < 0.05 plus one padding gene	Ighg2b	Jchain	Igkc	Igha	Pou2af1

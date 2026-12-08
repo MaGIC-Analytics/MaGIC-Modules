@@ -1,0 +1,439 @@
+{
+    "wgcna - mouse - skipped at default min_samples": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json"
+                ],
+                "tables": [
+                    
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "wgcna",
+                    "analysis_id": "SRP254919",
+                    "status": "skipped",
+                    "status_reason": "too_few_samples",
+                    "params": {
+                        "min_samples": 12,
+                        "top_var_genes": 5000,
+                        "traits": null,
+                        "network_type": "signed hybrid",
+                        "min_module_size": 30,
+                        "merge_cut_height": 0.25,
+                        "rsquared_cut": 0.85
+                    },
+                    "artifacts": [
+                        
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,40c957babf2850823bc2800ffc9bd2f3"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:22:06.979947234",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "wgcna - mouse - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "SRP254919"
+                        },
+                        [
+                            "manifest.json:md5,e2aba7dbb6f94ef23cbd4aeb40b5f8eb"
+                        ]
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,40c957babf2850823bc2800ffc9bd2f3"
+                ],
+                "bundle": [
+                    [
+                        {
+                            "id": "SRP254919"
+                        },
+                        [
+                            "manifest.json:md5,e2aba7dbb6f94ef23cbd4aeb40b5f8eb"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,40c957babf2850823bc2800ffc9bd2f3"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T17:22:32.217425276",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "wgcna - mouse - real run min_samples 6": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.wgcna_module_trait.pdf",
+                    "plots/SRP254919.wgcna_module_trait.png",
+                    "plots/SRP254919.wgcna_soft_threshold.pdf",
+                    "plots/SRP254919.wgcna_soft_threshold.png",
+                    "tables/SRP254919.wgcna_module_eigengenes.tsv",
+                    "tables/SRP254919.wgcna_module_membership.tsv",
+                    "tables/SRP254919.wgcna_module_trait.tsv",
+                    "tables/SRP254919.wgcna_soft_threshold.tsv",
+                    "tables/SRP254919.wgcna_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.wgcna_module_eigengenes.tsv",
+                        "header": "sample\tMEturquoise\tMEblue\tMEbrown\tMEyellow\tMEgreen\tMEred\tMEblack\tMEpink",
+                        "rows": 6
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_module_membership.tsv",
+                        "header": "gene_id\tgene_name\tmodule\tkme\tkme_pvalue",
+                        "rows": 691
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_module_trait.tsv",
+                        "header": "module\ttrait\tcor\tpvalue\tn_obs",
+                        "rows": 16
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_soft_threshold.tsv",
+                        "header": "power\tsft_r2\tslope\ttruncated_r2\tmean_k\tmedian_k\tmax_k",
+                        "rows": 15
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_summary.tsv",
+                        "header": "metric\tvalue",
+                        "rows": 7
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "wgcna",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "min_samples": 6,
+                        "top_var_genes": 5000,
+                        "traits": null,
+                        "network_type": "signed hybrid",
+                        "min_module_size": 30,
+                        "merge_cut_height": 0.25,
+                        "rsquared_cut": 0.85
+                    },
+                    "artifacts": [
+                        {
+                            "id": "wgcna.soft_threshold_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_soft_threshold.tsv",
+                            "section": "wgcna",
+                            "kind": "soft_threshold_table",
+                            "contrast_id": null,
+                            "title": "Soft-threshold fit",
+                            "caption": "pickSoftThreshold fit indices per power (signed hybrid network): scale-free fit R^2, slope, truncated R^2 and connectivity."
+                        },
+                        {
+                            "id": "wgcna.module_eigengene_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_module_eigengenes.tsv",
+                            "section": "wgcna",
+                            "kind": "module_eigengene_table",
+                            "contrast_id": null,
+                            "title": "Module eigengenes",
+                            "caption": "Module eigengene (first principal component of the module's genes) per sample, one column per module; grey (unassigned) excluded."
+                        },
+                        {
+                            "id": "wgcna.module_membership_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_module_membership.tsv",
+                            "section": "wgcna",
+                            "kind": "module_membership_table",
+                            "contrast_id": null,
+                            "title": "Module membership",
+                            "caption": "Module of every gene used and its kME (correlation with its module eigengene) with Student p-value; grey means unassigned (kME NA)."
+                        },
+                        {
+                            "id": "wgcna.module_trait_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_module_trait.tsv",
+                            "section": "wgcna",
+                            "kind": "module_trait_table",
+                            "contrast_id": null,
+                            "title": "Module-trait correlation",
+                            "caption": "Pearson correlation of each module eigengene with each trait (numeric columns as they are, categorical columns as 0/1 indicators), pairwise complete observations, Student p-value."
+                        },
+                        {
+                            "id": "wgcna.wgcna_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_summary.tsv",
+                            "section": "wgcna",
+                            "kind": "wgcna_summary_table",
+                            "contrast_id": null,
+                            "title": "WGCNA summary",
+                            "caption": "Network construction summary: samples and genes used, soft-threshold power and its source, modules and unassigned genes."
+                        },
+                        {
+                            "id": "wgcna.soft_threshold.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.wgcna_soft_threshold.png",
+                            "section": "wgcna",
+                            "kind": "soft_threshold",
+                            "contrast_id": null,
+                            "title": "Soft threshold",
+                            "caption": "Signed scale-free topology fit (signed hybrid network) and mean connectivity per soft-threshold power; the dashed line is the R^2 cut 0.85. Chosen power 16 (lowest power above the cut)."
+                        },
+                        {
+                            "id": "wgcna.soft_threshold.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.wgcna_soft_threshold.pdf",
+                            "section": "wgcna",
+                            "kind": "soft_threshold",
+                            "contrast_id": null,
+                            "title": "Soft threshold",
+                            "caption": "Signed scale-free topology fit (signed hybrid network) and mean connectivity per soft-threshold power; the dashed line is the R^2 cut 0.85. Chosen power 16 (lowest power above the cut)."
+                        },
+                        {
+                            "id": "wgcna.module_trait_heatmap.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.wgcna_module_trait.png",
+                            "section": "wgcna",
+                            "kind": "module_trait_heatmap",
+                            "contrast_id": null,
+                            "title": "Module-trait heatmap",
+                            "caption": "Correlation of each module eigengene with each trait; cells show the correlation and its p-value, colours run from -1 (blue) to 1 (red)."
+                        },
+                        {
+                            "id": "wgcna.module_trait_heatmap.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.wgcna_module_trait.pdf",
+                            "section": "wgcna",
+                            "kind": "module_trait_heatmap",
+                            "contrast_id": null,
+                            "title": "Module-trait heatmap",
+                            "caption": "Correlation of each module eigengene with each trait; cells show the correlation and its p-value, colours run from -1 (blue) to 1 (red)."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,40c957babf2850823bc2800ffc9bd2f3"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:22:16.604283512",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "wgcna - mouse - traits and top_var_genes": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.wgcna_module_trait.pdf",
+                    "plots/SRP254919.wgcna_module_trait.png",
+                    "plots/SRP254919.wgcna_soft_threshold.pdf",
+                    "plots/SRP254919.wgcna_soft_threshold.png",
+                    "tables/SRP254919.wgcna_module_eigengenes.tsv",
+                    "tables/SRP254919.wgcna_module_membership.tsv",
+                    "tables/SRP254919.wgcna_module_trait.tsv",
+                    "tables/SRP254919.wgcna_soft_threshold.tsv",
+                    "tables/SRP254919.wgcna_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.wgcna_module_eigengenes.tsv",
+                        "header": "sample\tMEturquoise\tMEblue\tMEbrown\tMEyellow\tMEgreen\tMEred",
+                        "rows": 6
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_module_membership.tsv",
+                        "header": "gene_id\tgene_name\tmodule\tkme\tkme_pvalue",
+                        "rows": 500
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_module_trait.tsv",
+                        "header": "module\ttrait\tcor\tpvalue\tn_obs",
+                        "rows": 6
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_soft_threshold.tsv",
+                        "header": "power\tsft_r2\tslope\ttruncated_r2\tmean_k\tmedian_k\tmax_k",
+                        "rows": 15
+                    },
+                    {
+                        "file": "tables/SRP254919.wgcna_summary.tsv",
+                        "header": "metric\tvalue",
+                        "rows": 7
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "wgcna",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "min_samples": 6,
+                        "top_var_genes": 500,
+                        "traits": "condition",
+                        "network_type": "signed hybrid",
+                        "min_module_size": 30,
+                        "merge_cut_height": 0.25,
+                        "rsquared_cut": 0.85
+                    },
+                    "artifacts": [
+                        {
+                            "id": "wgcna.soft_threshold_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_soft_threshold.tsv",
+                            "section": "wgcna",
+                            "kind": "soft_threshold_table",
+                            "contrast_id": null,
+                            "title": "Soft-threshold fit",
+                            "caption": "pickSoftThreshold fit indices per power (signed hybrid network): scale-free fit R^2, slope, truncated R^2 and connectivity."
+                        },
+                        {
+                            "id": "wgcna.module_eigengene_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_module_eigengenes.tsv",
+                            "section": "wgcna",
+                            "kind": "module_eigengene_table",
+                            "contrast_id": null,
+                            "title": "Module eigengenes",
+                            "caption": "Module eigengene (first principal component of the module's genes) per sample, one column per module; grey (unassigned) excluded."
+                        },
+                        {
+                            "id": "wgcna.module_membership_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_module_membership.tsv",
+                            "section": "wgcna",
+                            "kind": "module_membership_table",
+                            "contrast_id": null,
+                            "title": "Module membership",
+                            "caption": "Module of every gene used and its kME (correlation with its module eigengene) with Student p-value; grey means unassigned (kME NA)."
+                        },
+                        {
+                            "id": "wgcna.module_trait_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_module_trait.tsv",
+                            "section": "wgcna",
+                            "kind": "module_trait_table",
+                            "contrast_id": null,
+                            "title": "Module-trait correlation",
+                            "caption": "Pearson correlation of each module eigengene with each trait (numeric columns as they are, categorical columns as 0/1 indicators), pairwise complete observations, Student p-value."
+                        },
+                        {
+                            "id": "wgcna.wgcna_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.wgcna_summary.tsv",
+                            "section": "wgcna",
+                            "kind": "wgcna_summary_table",
+                            "contrast_id": null,
+                            "title": "WGCNA summary",
+                            "caption": "Network construction summary: samples and genes used, soft-threshold power and its source, modules and unassigned genes."
+                        },
+                        {
+                            "id": "wgcna.soft_threshold.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.wgcna_soft_threshold.png",
+                            "section": "wgcna",
+                            "kind": "soft_threshold",
+                            "contrast_id": null,
+                            "title": "Soft threshold",
+                            "caption": "Signed scale-free topology fit (signed hybrid network) and mean connectivity per soft-threshold power; the dashed line is the R^2 cut 0.85. Chosen power 9 (WGCNA FAQ fallback: no power reached the cut)."
+                        },
+                        {
+                            "id": "wgcna.soft_threshold.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.wgcna_soft_threshold.pdf",
+                            "section": "wgcna",
+                            "kind": "soft_threshold",
+                            "contrast_id": null,
+                            "title": "Soft threshold",
+                            "caption": "Signed scale-free topology fit (signed hybrid network) and mean connectivity per soft-threshold power; the dashed line is the R^2 cut 0.85. Chosen power 9 (WGCNA FAQ fallback: no power reached the cut)."
+                        },
+                        {
+                            "id": "wgcna.module_trait_heatmap.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.wgcna_module_trait.png",
+                            "section": "wgcna",
+                            "kind": "module_trait_heatmap",
+                            "contrast_id": null,
+                            "title": "Module-trait heatmap",
+                            "caption": "Correlation of each module eigengene with each trait; cells show the correlation and its p-value, colours run from -1 (blue) to 1 (red)."
+                        },
+                        {
+                            "id": "wgcna.module_trait_heatmap.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.wgcna_module_trait.pdf",
+                            "section": "wgcna",
+                            "kind": "module_trait_heatmap",
+                            "contrast_id": null,
+                            "title": "Module-trait heatmap",
+                            "caption": "Correlation of each module eigengene with each trait; cells show the correlation and its p-value, colours run from -1 (blue) to 1 (red)."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 691
+                    },
+                    "warnings": [
+                        "soft_threshold_fallback:9"
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,40c957babf2850823bc2800ffc9bd2f3"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:22:26.488395015",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

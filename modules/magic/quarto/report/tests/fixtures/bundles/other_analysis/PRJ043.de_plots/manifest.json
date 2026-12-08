@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "module": "de_plots",
+  "analysis_id": "PRJ043",
+  "status": "ok",
+  "status_reason": null,
+  "params": {},
+  "artifacts": [],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30
+  },
+  "warnings": []
+}

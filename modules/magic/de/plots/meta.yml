@@ -1,0 +1,148 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "de_plots"
+description: |
+  Differential-expression figures for one analysis, drawn from the tables written by the magic
+  `deseq2` module, as one bundle directory `<prefix>.de_plots/` with `plots/` (every figure as a
+  150 dpi PNG and a PDF), `tables/` (only when genes were requested) and a `manifest.json`
+  (schema 1.0). Exploratory figures: PCA of the VST matrix (and of the batch-corrected VST when
+  given) and a sample-distance heatmap. Per tested contrast: volcano plot, heatmap of the top
+  DEGs and per-gene expression pages for the top DEGs and the requested genes. Across contrasts:
+  Venn (2 to 4 non-empty DEG sets) and UpSet (2 or more). Contrasts that `deseq2` skipped get
+  no figure; with no tested contrast only the exploratory figures are drawn. `ext.args`:
+  `--alpha` (0.05), `--lfc_threshold` (1), `--top_n` (20), `--genes` (comma list of gene IDs or
+  names; default none) and `--color_by` (comma list of metadata columns; default the contrast
+  variables).
+keywords:
+  - rna-seq
+  - differential expression
+  - visualisation
+  - pca
+  - volcano
+  - heatmap
+tools:
+  - "ggplot2":
+      description: "Create elegant data visualisations using the grammar of graphics"
+      homepage: "https://ggplot2.tidyverse.org"
+      documentation: "https://ggplot2.tidyverse.org/reference/"
+      tool_dev_url: "https://github.com/tidyverse/ggplot2"
+      licence: ["MIT"]
+      identifier: ""
+  - "ComplexHeatmap":
+      description: "Make complex heatmaps (sample distances, top DEGs)"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/ComplexHeatmap.html"
+      documentation: "https://jokergoo.github.io/ComplexHeatmap-reference/book/"
+      tool_dev_url: "https://github.com/jokergoo/ComplexHeatmap"
+      doi: "10.1093/bioinformatics/btw313"
+      licence: ["MIT"]
+      identifier: biotools:complexheatmap
+  - "ggrepel":
+      description: "Repel overlapping text labels in ggplot2 figures"
+      homepage: "https://ggrepel.slowkow.com"
+      documentation: "https://ggrepel.slowkow.com/reference/"
+      tool_dev_url: "https://github.com/slowkow/ggrepel"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+  - "ggVennDiagram":
+      description: "Venn diagrams with ggplot2"
+      homepage: "https://gaospecial.github.io/ggVennDiagram/"
+      documentation: "https://cran.r-project.org/web/packages/ggVennDiagram/ggVennDiagram.pdf"
+      tool_dev_url: "https://github.com/gaospecial/ggVennDiagram"
+      doi: "10.3389/fgene.2021.706907"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+  - "UpSetR":
+      description: "UpSet plots of set intersections"
+      homepage: "https://cran.r-project.org/package=UpSetR"
+      documentation: "https://cran.r-project.org/web/packages/UpSetR/UpSetR.pdf"
+      tool_dev_url: "https://github.com/hms-dbmi/UpSetR"
+      doi: "10.1093/bioinformatics/btx364"
+      licence: ["MIT"]
+      identifier: ""
+  - "ragg":
+      description: "Graphic devices based on AGG, used for the PNG files"
+      homepage: "https://ragg.r-lib.org"
+      documentation: "https://ragg.r-lib.org/reference/"
+      tool_dev_url: "https://github.com/r-lib/ragg"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - vst:
+        type: file
+        description: |
+          Variance-stabilised expression matrix written by `deseq2`: tab-separated, columns
+          `gene_id`, `gene_name`, then one column per sample
+        pattern: "*.vst.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - vst_batch_corrected:
+        type: file
+        description: |
+          Optional (`[]`): the batch-corrected VST written by `deseq2` with `--batch_col`; when
+          given, a second PCA is drawn and the top-DEG heatmaps use it
+        pattern: "*.vst_batch_corrected.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - normalized_counts:
+        type: file
+        description: Normalized counts written by `deseq2` (same matrix format), used by the per-gene expression pages
+        pattern: "*.normalized_counts.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - sample_metadata:
+        type: file
+        description: The metadata rows used by `deseq2`, column `sample` first, in matrix column order
+        pattern: "*.sample_metadata.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - contrasts:
+        type: file
+        description: |
+          The resolved contrasts table written by `deseq2` (one row per contrast,
+          `resolved_as = skipped` for contrasts without a results table)
+        pattern: "*.contrasts.resolved.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - results:
+        type: file
+        description: |
+          List of per-contrast DE tables `<prefix>.<contrast_id>.deseq2.results.tsv`, one per
+          tested contrast; may be empty (`[]`) when no contrast could be tested
+        pattern: "*.deseq2.results.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+  - genes_of_interest:
+      type: file
+      description: |
+        Optional (`[]`): genes to plot, one gene ID or gene name per line (blank lines and lines
+        starting with `#` are ignored)
+      pattern: "*"
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.de_plots":
+          type: directory
+          description: Bundle directory with `manifest.json`, `plots/` and, when genes were requested, `tables/`
+          pattern: "*.de_plots"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

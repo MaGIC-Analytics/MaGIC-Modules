@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0",
+  "module": "pathway",
+  "analysis_id": "PRJ042",
+  "status": "skipped",
+  "status_reason": "no_reference_data",
+  "params": {
+    "species": "other",
+    "dbs": null,
+    "geneset_source": "none"
+  },
+  "artifacts": [],
+  "metrics": {
+    "mapped_fraction": null,
+    "contrasts": []
+  },
+  "warnings": []
+}

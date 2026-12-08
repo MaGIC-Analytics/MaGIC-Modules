@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::bioconductor-complexheatmap=2.26.1
+  - conda-forge::r-base=4.5.3
+  - conda-forge::r-circlize=0.4.18
+  - conda-forge::r-ggplot2=4.0.5
+  - conda-forge::r-ggrepel=0.9.8
+  - conda-forge::r-ggvenndiagram=1.5.7
+  - conda-forge::r-jsonlite=2.0.0
+  - conda-forge::r-ragg=1.5.2
+  - conda-forge::r-rcolorbrewer=1.1_3
+  - conda-forge::r-upsetr=1.4.1

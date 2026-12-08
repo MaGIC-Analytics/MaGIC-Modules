@@ -1,0 +1,419 @@
+nextflow_process {
+
+    name "Test Process QUARTO_REPORT"
+    script "../main.nf"
+    process "QUARTO_REPORT"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "quarto"
+    tag "quarto/report"
+
+    // ---------------------------------------------------------------------------------------
+    // Inputs. Shared bundles come from magic-testdata (params.magic_testdata_base); module-local
+    // ones from tests/fixtures (README.md there). Every input is built as Nextflow code text.
+    // ---------------------------------------------------------------------------------------
+    def shared = { String rel -> "file(params.magic_testdata_base + '/rnaseq/de/${rel}', checkIfExists: true)".toString() }
+    def local = { Object dir, String rel -> "file('${dir}/fixtures/${rel}', checkIfExists: true)".toString() }
+    def inputs = { String id, List bundles, String qmd ->
+        "input[0] = [ [ id:'${id}' ], [ ${bundles.join(', ')} ] ]\ninput[1] = ${qmd}".toString()
+    }
+    def template = { Object dir -> "file('${dir}/assets/magic_de_report.qmd', checkIfExists: true)".toString() }
+    def OK_KEYS = ['deseq2', 'de_plots', 'pathway', 'gsva', 'wgcna', 'string_ppi']
+    def okBundle = { String k -> shared('fixtures/bundles_synthetic/ok/PRJ042.' + k) }
+    def MAGIC = System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de'
+
+    // ---------------------------------------------------------------------------------------
+    // HTML readers. data: URIs are stripped before searching for IDs or hooks (base64 can hold
+    // any short string by chance).
+    // ---------------------------------------------------------------------------------------
+    def htmlOf = { proc -> new File(proc.out.html[0][1].toString()).getText('UTF-8') }
+    def stripData = { String h -> h.replaceAll(/data:[^"'\s)]*/, 'data:') }
+    def moduleHooks = { String s -> (s =~ /data-magic-module="([^"]*)" data-magic-status="([^"]*)"/).collect { m -> [m[1], m[2]] } }
+    def artifactHooks = { String s -> (s =~ /data-magic-artifact="([^"]*)"/).collect { m -> m[1] } }
+    def warningHooks = { String s -> (s =~ /data-magic-warning="([^"]*)"/).collect { m -> m[1] } }
+    def plain = { String fragment ->
+        fragment.replaceAll(/<[^>]+>/, ' ').replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"')
+            .replace('&#39;', "'").replace('&amp;', '&').replaceAll(/\s+/, ' ').trim()
+    }
+    // Visible text of one warning box: from its hook to the next box or the first module hook
+    def boxText = { String s, String code ->
+        int start = s.indexOf('data-magic-warning="' + code + '"')
+        assert start >= 0 : "no box ${code}"
+        int next = s.indexOf('data-magic-warning="', start + 10)
+        int module = s.indexOf('data-magic-module="')
+        int end = [next, module, s.length()].findAll { it > start }.min()
+        plain(s.substring(start, end))
+    }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+
+    // Self-containment checks of the brief (section 6)
+    def selfContained = { String h, boolean sizeFloor ->
+        def bad = []
+        (h =~ /<(?:script|link|img|iframe|source|embed|object)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']/).each { m ->
+            if (!(m[1].startsWith('data:') || m[1].startsWith('#'))) bad << m[1]
+        }
+        assert bad == [] : "external src/href: ${bad.take(5)}"
+        def s = stripData(h)
+        // 'file:' alone hits embedded library code (Bootstrap Icons '.bi-file::before', jQuery's
+        // 'file:!0'); a file URI always has 'file:/', so the pattern is narrowed to that.
+        ['file:/', 'url(http', 'url("http', "url('http", 'fonts.googleapis', 'cdn.', 'report_files/', 'bundles/'].each { p ->
+            assert !s.contains(p) : "HTML contains ${p}"
+        }
+        def ws = System.getenv('MAGIC_WS')
+        if (ws) { assert !s.contains(ws) : 'HTML contains the workspace path' }
+        if (sizeFloor) { assert h.length() > 100 * 1024 : "HTML is only ${h.length()} bytes" }
+        true
+    }
+
+    // Embeddable artifacts of the ok bundles: PNG plots and TSV tables of at most 30 columns
+    def embeddable = { List bundleDirs ->
+        bundleDirs.collectMany { String d ->
+            def m = new groovy.json.JsonSlurper().parse(new File(d, 'manifest.json'))
+            if (m.status != 'ok') return []
+            m.artifacts.findAll { a ->
+                (a.type == 'plot' && a.format == 'png') ||
+                    (a.type == 'table' && a.format == 'tsv' && new File(d, a.path).readLines()[0].split('\t', -1).size() <= 30)
+            }.collect { it.id }
+        }
+    }
+
+    def BOX_ORDER = ['samples_missing_from_matrix', 'design_unfittable_after_drop', 'contrast_skipped_low_replicates',
+                     'contrast_skipped_unfittable_design', 'low_replication', 'dispersion_fit_fallback', 'vst_log2_fallback']
+    def PHRASES = [
+        samples_missing_from_matrix       : ['sample(s) listed in the metadata had no expression data and were removed from the differential expression analysis:',
+                                             'pipeline_info/failed_samples.tsv'],
+        design_unfittable_after_drop      : ['After samples were removed, the experimental design could no longer be fitted.',
+                                             'Size factors, normalized counts and the variance-stabilised data were computed without the design (~ 1), so the exploratory figures do not account for it.'],
+        contrast_skipped_low_replicates   : ['These contrasts were not tested because a group had too few replicates:'],
+        contrast_skipped_unfittable_design: ['These contrasts were not tested because their design could not be fitted after samples were removed:'],
+        low_replication                   : ['These contrasts were tested with fewer than 3 samples in a group; fold changes and p-values are imprecise:'],
+        dispersion_fit_fallback           : ['The dispersion trend could not be fitted, so DESeq2 used gene-wise dispersion estimates without trend shrinkage.',
+                                             'P-values are unreliable, typically anti-conservative (too many genes look significant).',
+                                             'This should not occur on a real transcriptome.'],
+        vst_log2_fallback                 : ['No variance-stabilising transformation could be computed, so log2(normalized count + 1) was used.',
+                                             'This matrix is not variance-stabilised, so PCA and heatmaps over-weight low-count genes.',
+                                             'This should not occur on a real transcriptome.'],
+    ]
+    def phrasesPresent = { String s, String code -> PHRASES[code].every { p -> boxText(s, code).contains(p) } }
+    // Every box precedes the first module hook
+    def boxesFirst = { String s ->
+        int module = s.indexOf('data-magic-module="')
+        int last = s.lastIndexOf('data-magic-warning="')
+        last < module
+    }
+    // The bundle's warning list (module section) shows a warning text
+    def warningListed = { String s, String module, String warning ->
+        int start = s.indexOf('data-magic-module="' + module + '"')
+        int end = s.indexOf('data-magic-module="', start + 10)
+        plain(s.substring(start, end < 0 ? s.length() : end)).contains(warning)
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("all synthetic bundles") {
+        when {
+            params { module_args = '--title "MAGIC apptainer replay" --subtitle "PRJ042 synthetic"' }
+            process { inputs('PRJ042', OK_KEYS.collect { k -> okBundle(k) }, template(moduleDir)) }
+        }
+        then {
+            def h = htmlOf(process)
+            def s = stripData(h)
+            def dirs = OK_KEYS.collect { k -> MAGIC + '/fixtures/bundles_synthetic/ok/PRJ042.' + k }
+            def expected = embeddable(dirs)
+            def arts = artifactHooks(s)
+            def pngs = dirs.collectMany { d -> new groovy.json.JsonSlurper().parse(new File(d, 'manifest.json')).artifacts.findAll { it.format == 'png' } }
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.html[0][1].toString()).name == 'PRJ042.html' },
+                { assert s.contains('MAGIC apptainer replay') && s.contains('PRJ042 synthetic') },
+                { assert moduleHooks(s) == OK_KEYS.collect { k -> [k, 'ok'] } },
+                { assert arts.sort(false) == expected.sort(false) },
+                { assert arts.size() == arts.unique(false).size() },
+                { assert h.count('data:image/png;base64,') >= pngs.size() },
+                { assert warningHooks(s) == ['low_replication'] && boxesFirst(s) },
+                { assert boxText(s, 'low_replication').contains('treatedA_vs_control') && boxText(s, 'low_replication').contains('treatedB_vs_control') },
+                { assert phrasesPresent(s, 'low_replication') },
+                { assert warningListed(s, 'deseq2', 'vst_small_matrix_fallback') },
+                { assert ['gsva.gsva_summary_table', 'wgcna.soft_threshold_table', 'wgcna.module_eigengene_table',
+                          'wgcna.module_trait_table', 'wgcna.wgcna_summary_table', 'string_ppi.ppi_summary_table'].every { it in arts } },
+                { assert selfContained(h, true) },
+                { assert snapshot(process.out.versions, new File(process.out.html[0][1].toString()).name).match() }
+            )
+        }
+    }
+
+    test("golden DESEQ2 bundle only") {
+        when {
+            params { module_args = '' }
+            process { inputs('SRP254919', [shared('golden/SRP254919.deseq2')], template(moduleDir)) }
+        }
+        then {
+            def h = htmlOf(process)
+            def s = stripData(h)
+            assertAll(
+                { assert process.success },
+                { assert moduleHooks(s) == [['deseq2', 'ok']] },
+                { assert ['hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted', 'batch_effect'].every { s.contains(it) } },
+                { assert artifactHooks(s).sort(false) == embeddable([MAGIC + '/golden/SRP254919.deseq2']).sort(false) },
+                { assert artifactHooks(s).every { it.startsWith('deseq2.') } },
+                { assert warningHooks(s) == [] },
+                { assert selfContained(h, true) },
+                { assert snapshot(process.out.versions).match() }
+            )
+        }
+    }
+
+    test("skipped and empty bundles - shared") {
+        when {
+            params { module_args = '' }
+            process {
+                inputs('PRJ042', [okBundle('deseq2'), shared('fixtures/bundles_synthetic/skipped/PRJ042.wgcna'),
+                                  shared('fixtures/bundles_synthetic/empty/PRJ042.pathway')], template(moduleDir))
+            }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            assertAll(
+                { assert process.success },
+                { assert moduleHooks(s) == [['deseq2', 'ok'], ['pathway', 'empty'], ['wgcna', 'skipped']] },
+                { assert plain(s).contains('too_few_samples') && plain(s).contains('no_enriched_sets') },
+                { assert artifactHooks(s).every { it.startsWith('deseq2.') } },
+                { assert artifactHooks(s).sort(false) == embeddable([MAGIC + '/fixtures/bundles_synthetic/ok/PRJ042.deseq2']).sort(false) }
+            )
+        }
+    }
+
+    test("skipped bundle - no reference data") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2'), local(moduleTestDir, 'bundles/pathway_no_reference/PRJ042.pathway')], template(moduleDir)) }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            assertAll(
+                { assert process.success },
+                { assert moduleHooks(s) == [['deseq2', 'ok'], ['pathway', 'skipped']] },
+                { assert plain(s).contains('no_reference_data') },
+                { assert !artifactHooks(s).any { it.startsWith('pathway.') } }
+            )
+        }
+    }
+
+    test("warning boxes - shared") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [shared('fixtures/bundles_synthetic/de_warnings/PRJ042.deseq2')], template(moduleDir)) }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            assertAll(
+                { assert process.success },
+                { assert warningHooks(s) == ['samples_missing_from_matrix', 'contrast_skipped_low_replicates', 'low_replication',
+                                             'dispersion_fit_fallback', 'vst_log2_fallback'] },
+                { assert boxesFirst(s) },
+                { assert warningHooks(s).every { code -> phrasesPresent(s, code) } },
+                { assert boxText(s, 'samples_missing_from_matrix').contains('1 sample(s) listed in the metadata') },
+                { assert boxText(s, 'samples_missing_from_matrix').contains('PRJ042_S07') },
+                { assert boxText(s, 'contrast_skipped_low_replicates').contains('treatedB_vs_control') },
+                { assert !boxText(s, 'contrast_skipped_low_replicates').contains('No contrast could be tested.') },
+                { assert boxText(s, 'low_replication').contains('treatedA_vs_control') },
+                { assert warningListed(s, 'deseq2', 'vst_small_matrix_fallback') }
+            )
+        }
+    }
+
+    test("warning boxes - every code") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/every_code/PRJ042.deseq2')], template(moduleDir)) }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            def samples = boxText(s, 'samples_missing_from_matrix')
+            assertAll(
+                { assert process.success },
+                { assert warningHooks(s) == BOX_ORDER },
+                { assert boxesFirst(s) },
+                { assert BOX_ORDER.every { code -> phrasesPresent(s, code) } },
+                { assert samples.contains('3 sample(s) listed in the metadata') },
+                { assert samples.contains('PRJ042_S07') && samples.contains('PRJ042_S08') },
+                { assert samples.contains('1 sample ID(s) could not be displayed.') },
+                { assert !samples.contains('bad id;x') },
+                { assert boxText(s, 'contrast_skipped_low_replicates').contains('treatedB_vs_control') },
+                { assert boxText(s, 'contrast_skipped_unfittable_design').contains('batch_effect') },
+                { assert boxText(s, 'low_replication').contains('treatedA_vs_control') },
+                { assert warningListed(s, 'deseq2', 'vst_small_matrix_fallback') },
+                { assert warningListed(s, 'deseq2', 'apeglm_fallback_ashr:treatedA_vs_control') },
+                { assert 'deseq2.samples_removed' in artifactHooks(s) }
+            )
+        }
+    }
+
+    test("no testable contrast") {
+        when {
+            params { module_args = '' }
+            process {
+                inputs('PRJ042', ['deseq2', 'de_plots', 'pathway', 'string_ppi'].collect { k -> shared('fixtures/bundles_synthetic/no_contrasts/PRJ042.' + k) },
+                       template(moduleDir))
+            }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            def skipped = boxText(s, 'contrast_skipped_low_replicates')
+            assertAll(
+                { assert process.success },
+                { assert moduleHooks(s) == [['deseq2', 'empty'], ['de_plots', 'ok'], ['pathway', 'skipped'], ['string_ppi', 'skipped']] },
+                { assert plain(s).contains('no_contrasts_testable') && plain(s).contains('(no_contrasts)') },
+                { assert boxText(s, 'samples_missing_from_matrix').contains('2 sample(s) listed in the metadata') },
+                { assert boxText(s, 'samples_missing_from_matrix').contains('PRJ042_S04') && boxText(s, 'samples_missing_from_matrix').contains('PRJ042_S06') },
+                { assert skipped.contains('No contrast could be tested.') },
+                { assert skipped.contains('treatedA_vs_control') && skipped.contains('treatedB_vs_control') },
+                { assert artifactHooks(s) == ['de_plots.pca.png', 'de_plots.sample_distance.png'] },
+                { assert boxesFirst(s) }
+            )
+        }
+    }
+
+    test("default options") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2')], template(moduleDir)) }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            assertAll(
+                { assert process.success },
+                { assert s.contains('<title>MAGIC RNA-seq differential expression report</title>') },
+                { assert s.contains('MAGIC RNA-seq differential expression report') }
+            )
+        }
+    }
+
+    test("hostile strings") {
+        when {
+            params { module_args = '' }
+            process {
+                inputs('PRJ042', [shared('fixtures/bundles_synthetic/hostile_valid/PRJ042.pathway'),
+                                  local(moduleTestDir, 'bundles/hostile/PRJ042.gsva')], template(moduleDir))
+            }
+        }
+        then {
+            def h = htmlOf(process)
+            def s = stripData(h)
+            def arts = artifactHooks(s)
+            assertAll(
+                { assert process.success },
+                { assert !h.contains('<script>alert(1)') },
+                // the hostile captions' markup (jQuery itself contains 'onerror=', so match the fixture's tags)
+                { assert !h.contains('<img src=x onerror') && !h.contains('<b>') && !h.contains('href="javascript:') },
+                { assert s.contains('&lt;script&gt;alert(1)') },
+                // Markdown markup in a caption shows as typed
+                { assert plain(s).contains('**bold** _emphasis_ `code` # not-a-heading [link](#x)') },
+                { assert !s.contains('<strong>bold</strong>') && !s.contains('<em>emphasis</em>') },
+                // generic path: unknown kinds, the 1000-row cap, the 30-column limit, a data artifact
+                { assert 'gsva.long_table' in arts && plain(s).contains('Showing the first 1000 of 1005 rows') },
+                { assert !('gsva.wide_table' in arts) && plain(s).contains('Wide table') && plain(s).contains('tables/PRJ042.wide.tsv') },
+                { assert !('gsva.extra_data' in arts) && plain(s).contains('tables/PRJ042.extra.json') },
+                { assert !arts.any { it.endsWith('.pdf') } },
+                { assert selfContained(h, true) }
+            )
+        }
+    }
+
+    test("custom template named report.qmd") {
+        when {
+            params { module_args = '--title "Custom title"' }
+            process { inputs('PRJ042', [okBundle('deseq2')], local(moduleTestDir, 'templates/report.qmd')) }
+        }
+        then {
+            def h = htmlOf(process)
+            assertAll(
+                { assert process.success },
+                { assert h.contains('MAGICCUSTOMSENTINEL') && h.contains('Custom title') },
+                { assert selfContained(h, false) }
+            )
+        }
+    }
+
+    test("invalid title") {
+        when {
+            params { module_args = '--title "<b>x</b>"' }
+            process { inputs('PRJ042', [okBundle('deseq2')], template(moduleDir)) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_REPORT input error: option --title') }
+            )
+        }
+    }
+
+    test("broken bundle - manifest not JSON") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/broken_json/PRJ042.deseq2')], template(moduleDir)) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('bundle PRJ042.deseq2: manifest.json is not valid JSON') })
+        }
+    }
+
+    test("broken bundle - artifact missing") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/missing_artifact/PRJ042.deseq2')], template(moduleDir)) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('bundle PRJ042.deseq2: artifact file does not exist') })
+        }
+    }
+
+    test("broken bundle - artifact path with ..") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/dotdot_path/PRJ042.deseq2')], template(moduleDir)) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('bundle PRJ042.deseq2: artifact path contains ..') })
+        }
+    }
+
+    test("broken bundle - samples_missing_from_matrix without samples_removed") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/no_samples_removed/PRJ042.deseq2')], template(moduleDir)) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('bundle PRJ042.deseq2: warning samples_missing_from_matrix without the deseq2.samples_removed artifact') }
+            )
+        }
+    }
+
+    test("mixed analyses") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2'), local(moduleTestDir, 'bundles/other_analysis/PRJ043.de_plots')], template(moduleDir)) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('manifests disagree on analysis_id') })
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2')], template(moduleDir)) }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

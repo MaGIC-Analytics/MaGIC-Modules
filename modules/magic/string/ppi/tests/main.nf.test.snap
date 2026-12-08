@@ -1,0 +1,931 @@
+{
+    "string_ppi - zero DEGs": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/SRP254919.string_ppi_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 3
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "SRP254919",
+                    "status": "empty",
+                    "status_reason": "no_degs",
+                    "params": {
+                        "species": "mouse",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1000,
+                        "string_source": "bundled",
+                        "string_version": "12.0"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1000), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": null
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:21.816850116",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - human synthetic - bundled": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/human_toy.treated_vs_control.string_ppi.network.pdf",
+                    "plots/human_toy.treated_vs_control.string_ppi.network.png",
+                    "tables/human_toy.string_ppi_summary.tsv",
+                    "tables/human_toy.treated_vs_control.string_ppi.edges.tsv",
+                    "tables/human_toy.treated_vs_control.string_ppi.nodes.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/human_toy.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/human_toy.treated_vs_control.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 432
+                    },
+                    {
+                        "file": "tables/human_toy.treated_vs_control.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 80
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "human_toy",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "human",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "bundled",
+                        "string_version": "12.0"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_node_table.treated_vs_control",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/human_toy.treated_vs_control.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "treated_vs_control",
+                            "title": "PPI nodes: treated_vs_control",
+                            "caption": "Top DEGs of treated_vs_control (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled human table); degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.treated_vs_control",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/human_toy.treated_vs_control.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "treated_vs_control",
+                            "title": "PPI edges: treated_vs_control",
+                            "caption": "STRING edges between the mapped top DEGs of treated_vs_control with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.treated_vs_control.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/human_toy.treated_vs_control.string_ppi.network.png",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "treated_vs_control",
+                            "title": "PPI network: treated_vs_control",
+                            "caption": "Mapped top DEGs of treated_vs_control with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.treated_vs_control.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/human_toy.treated_vs_control.string_ppi.network.pdf",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "treated_vs_control",
+                            "title": "PPI network: treated_vs_control",
+                            "caption": "Mapped top DEGs of treated_vs_control with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/human_toy.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": 1
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:11:56.698803592",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - species other without data": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json"
+                ],
+                "tables": [
+                    
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "toy",
+                    "status": "skipped",
+                    "status_reason": "no_reference_data",
+                    "params": {
+                        "species": "other",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "none",
+                        "string_version": null
+                    },
+                    "artifacts": [
+                        
+                    ],
+                    "metrics": {
+                        "mapped_fraction": null
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,f0980611932433be505429099c0a436e"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:18.445611762",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - zero mapped genes": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/toy.string_ppi_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/toy.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 1
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "toy",
+                    "status": "empty",
+                    "status_reason": "no_mapped_genes",
+                    "params": {
+                        "species": "other",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "custom",
+                        "string_version": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": 0
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,f0980611932433be505429099c0a436e"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:24.59298931",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - file name without own prefix": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/PRJ042.toy.contrast_a.string_ppi.network.pdf",
+                    "plots/PRJ042.toy.contrast_a.string_ppi.network.png",
+                    "tables/PRJ042.string_ppi_summary.tsv",
+                    "tables/PRJ042.toy.contrast_a.string_ppi.edges.tsv",
+                    "tables/PRJ042.toy.contrast_a.string_ppi.nodes.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/PRJ042.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/PRJ042.toy.contrast_a.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 6
+                    },
+                    {
+                        "file": "tables/PRJ042.toy.contrast_a.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 9
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "PRJ042",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "custom",
+                        "string_version": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_node_table.toy.contrast_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/PRJ042.toy.contrast_a.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "toy.contrast_a",
+                            "title": "PPI nodes: toy.contrast_a",
+                            "caption": "Top DEGs of toy.contrast_a (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.toy.contrast_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/PRJ042.toy.contrast_a.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "toy.contrast_a",
+                            "title": "PPI edges: toy.contrast_a",
+                            "caption": "STRING edges between the mapped top DEGs of toy.contrast_a with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.toy.contrast_a.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/PRJ042.toy.contrast_a.string_ppi.network.png",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "toy.contrast_a",
+                            "title": "PPI network: toy.contrast_a",
+                            "caption": "Mapped top DEGs of toy.contrast_a with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.toy.contrast_a.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/PRJ042.toy.contrast_a.string_ppi.network.pdf",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "toy.contrast_a",
+                            "title": "PPI network: toy.contrast_a",
+                            "caption": "Mapped top DEGs of toy.contrast_a with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/PRJ042.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": 0.909090909090909
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,f0980611932433be505429099c0a436e"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:07.65938227",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "toy"
+                        },
+                        [
+                            "manifest.json:md5,5431b4abce44d3a6f83feca03e24b39e"
+                        ]
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,f0980611932433be505429099c0a436e"
+                ],
+                "bundle": [
+                    [
+                        {
+                            "id": "toy"
+                        },
+                        [
+                            "manifest.json:md5,5431b4abce44d3a6f83feca03e24b39e"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,f0980611932433be505429099c0a436e"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T17:12:33.020806197",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - mouse golden - bundled": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/SRP254919.hND6_vs_mCherry.string_ppi.network.pdf",
+                    "plots/SRP254919.hND6_vs_mCherry.string_ppi.network.png",
+                    "plots/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.network.pdf",
+                    "plots/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.network.png",
+                    "tables/SRP254919.batch_effect.string_ppi.edges.tsv",
+                    "tables/SRP254919.batch_effect.string_ppi.nodes.tsv",
+                    "tables/SRP254919.hND6_vs_mCherry.string_ppi.edges.tsv",
+                    "tables/SRP254919.hND6_vs_mCherry.string_ppi.nodes.tsv",
+                    "tables/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.edges.tsv",
+                    "tables/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.nodes.tsv",
+                    "tables/SRP254919.string_ppi_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/SRP254919.batch_effect.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 0
+                    },
+                    {
+                        "file": "tables/SRP254919.batch_effect.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 2
+                    },
+                    {
+                        "file": "tables/SRP254919.hND6_vs_mCherry.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/SRP254919.hND6_vs_mCherry.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 4
+                    },
+                    {
+                        "file": "tables/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 1
+                    },
+                    {
+                        "file": "tables/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 2
+                    },
+                    {
+                        "file": "tables/SRP254919.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 3
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "SRP254919",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "mouse",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.25,
+                        "lfc_threshold": 1,
+                        "string_source": "bundled",
+                        "string_version": "12.0"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_node_table.batch_effect",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.batch_effect.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "batch_effect",
+                            "title": "PPI nodes: batch_effect",
+                            "caption": "Top DEGs of batch_effect (padj < 0.25, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.batch_effect",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.batch_effect.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "batch_effect",
+                            "title": "PPI edges: batch_effect",
+                            "caption": "STRING edges between the mapped top DEGs of batch_effect with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_node_table.hND6_vs_mCherry",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hND6_vs_mCherry.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "hND6_vs_mCherry",
+                            "title": "PPI nodes: hND6_vs_mCherry",
+                            "caption": "Top DEGs of hND6_vs_mCherry (padj < 0.25, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.hND6_vs_mCherry",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hND6_vs_mCherry.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "hND6_vs_mCherry",
+                            "title": "PPI edges: hND6_vs_mCherry",
+                            "caption": "STRING edges between the mapped top DEGs of hND6_vs_mCherry with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.hND6_vs_mCherry.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.hND6_vs_mCherry.string_ppi.network.png",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "hND6_vs_mCherry",
+                            "title": "PPI network: hND6_vs_mCherry",
+                            "caption": "Mapped top DEGs of hND6_vs_mCherry with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.hND6_vs_mCherry.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.hND6_vs_mCherry.string_ppi.network.pdf",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "hND6_vs_mCherry",
+                            "title": "PPI network: hND6_vs_mCherry",
+                            "caption": "Mapped top DEGs of hND6_vs_mCherry with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_node_table.hND6_vs_mCherry_unadjusted",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "hND6_vs_mCherry_unadjusted",
+                            "title": "PPI nodes: hND6_vs_mCherry_unadjusted",
+                            "caption": "Top DEGs of hND6_vs_mCherry_unadjusted (padj < 0.25, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.hND6_vs_mCherry_unadjusted",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "hND6_vs_mCherry_unadjusted",
+                            "title": "PPI edges: hND6_vs_mCherry_unadjusted",
+                            "caption": "STRING edges between the mapped top DEGs of hND6_vs_mCherry_unadjusted with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.hND6_vs_mCherry_unadjusted.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.network.png",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "hND6_vs_mCherry_unadjusted",
+                            "title": "PPI network: hND6_vs_mCherry_unadjusted",
+                            "caption": "Mapped top DEGs of hND6_vs_mCherry_unadjusted with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.hND6_vs_mCherry_unadjusted.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/SRP254919.hND6_vs_mCherry_unadjusted.string_ppi.network.pdf",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "hND6_vs_mCherry_unadjusted",
+                            "title": "PPI network: hND6_vs_mCherry_unadjusted",
+                            "caption": "Mapped top DEGs of hND6_vs_mCherry_unadjusted with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/SRP254919.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.25, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": 0.666666666666667
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:11:51.286483858",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - top_n ranks by padj, absolute log2FoldChange, gene_id": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/toy.contrast_a.string_ppi.network.pdf",
+                    "plots/toy.contrast_a.string_ppi.network.png",
+                    "tables/toy.contrast_a.string_ppi.edges.tsv",
+                    "tables/toy.contrast_a.string_ppi.nodes.tsv",
+                    "tables/toy.string_ppi_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/toy.contrast_a.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 5
+                    },
+                    {
+                        "file": "tables/toy.contrast_a.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 7
+                    },
+                    {
+                        "file": "tables/toy.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 1
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "toy",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "score": 700,
+                        "top_n": 8,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "custom",
+                        "string_version": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_node_table.contrast_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.contrast_a.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI nodes: contrast_a",
+                            "caption": "Top DEGs of contrast_a (padj < 0.05, |log2FoldChange| >= 1, at most 8) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.contrast_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.contrast_a.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI edges: contrast_a",
+                            "caption": "STRING edges between the mapped top DEGs of contrast_a with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.contrast_a.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/toy.contrast_a.string_ppi.network.png",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI network: contrast_a",
+                            "caption": "Mapped top DEGs of contrast_a with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.contrast_a.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/toy.contrast_a.string_ppi.network.pdf",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI network: contrast_a",
+                            "caption": "Mapped top DEGs of contrast_a with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 8), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": 1
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,f0980611932433be505429099c0a436e"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:03.976958746",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - custom string_db": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "plots/toy.contrast_a.string_ppi.network.pdf",
+                    "plots/toy.contrast_a.string_ppi.network.png",
+                    "tables/toy.contrast_a.string_ppi.edges.tsv",
+                    "tables/toy.contrast_a.string_ppi.nodes.tsv",
+                    "tables/toy.string_ppi_summary.tsv"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/toy.contrast_a.string_ppi.edges.tsv",
+                        "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                        "rows": 6
+                    },
+                    {
+                        "file": "tables/toy.contrast_a.string_ppi.nodes.tsv",
+                        "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                        "rows": 9
+                    },
+                    {
+                        "file": "tables/toy.string_ppi_summary.tsv",
+                        "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                        "rows": 1
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "toy",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "species": "other",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "custom",
+                        "string_version": null
+                    },
+                    "artifacts": [
+                        {
+                            "id": "string_ppi.ppi_node_table.contrast_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.contrast_a.string_ppi.nodes.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_node_table",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI nodes: contrast_a",
+                            "caption": "Top DEGs of contrast_a (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
+                        },
+                        {
+                            "id": "string_ppi.ppi_edge_table.contrast_a",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.contrast_a.string_ppi.edges.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_edge_table",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI edges: contrast_a",
+                            "caption": "STRING edges between the mapped top DEGs of contrast_a with combined score >= 700, each pair once."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.contrast_a.png",
+                            "type": "plot",
+                            "format": "png",
+                            "path": "plots/toy.contrast_a.string_ppi.network.png",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI network: contrast_a",
+                            "caption": "Mapped top DEGs of contrast_a with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_network.contrast_a.pdf",
+                            "type": "plot",
+                            "format": "pdf",
+                            "path": "plots/toy.contrast_a.string_ppi.network.pdf",
+                            "section": "string_ppi",
+                            "kind": "ppi_network",
+                            "contrast_id": "contrast_a",
+                            "title": "PPI network: contrast_a",
+                            "caption": "Mapped top DEGs of contrast_a with at least one STRING edge (combined score >= 700), labelled by gene name and coloured by direction (up: higher in the target level)."
+                        },
+                        {
+                            "id": "string_ppi.ppi_summary_table",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/toy.string_ppi_summary.tsv",
+                            "section": "string_ppi",
+                            "kind": "ppi_summary_table",
+                            "contrast_id": null,
+                            "title": "PPI summary",
+                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                        }
+                    ],
+                    "metrics": {
+                        "mapped_fraction": 0.909090909090909
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,f0980611932433be505429099c0a436e"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:00.305921066",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "string_ppi - empty results list": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json"
+                ],
+                "tables": [
+                    
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "string_ppi",
+                    "analysis_id": "SRP254919",
+                    "status": "skipped",
+                    "status_reason": "no_contrasts",
+                    "params": {
+                        "species": "mouse",
+                        "score": 700,
+                        "top_n": 100,
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "string_source": "bundled",
+                        "string_version": "12.0"
+                    },
+                    "artifacts": [
+                        
+                    ],
+                    "metrics": {
+                        "mapped_fraction": null
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
+            ]
+        ],
+        "timestamp": "2026-12-08T17:12:15.689769698",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

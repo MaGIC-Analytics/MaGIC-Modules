@@ -1,0 +1,376 @@
+---
+title: "`r params$title`"
+subtitle: "`r params$subtitle`"
+engine: knitr
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-depth: 3
+    wrap: none
+    anchor-sections: false
+execute:
+  echo: false
+  warning: false
+  message: false
+params:
+  title: "MAGIC RNA-seq differential expression report"
+  subtitle: ""
+  bundles_dir: "bundles"
+---
+
+```{r setup}
+#| include: false
+# MAGIC default report template (magic-modules, modules/magic/quarto/report/assets/).
+# Driven only by the manifest.json of each bundle directory under params$bundles_dir
+# (PLAN.md 6.7, 7.6, 14.7, 14.9 to 14.11). Every string taken from a manifest or a table is
+# inserted as escaped text through htmltools or DT; Markdown is written only from fixed text,
+# integers and IDs that match the ID pattern.
+suppressPackageStartupMessages({
+  library(jsonlite)
+  library(htmltools)
+  library(DT)
+  library(base64enc)
+})
+
+ID_RE <- "^[A-Za-z0-9_.-]{1,64}\\z"
+MAX_ROWS <- 1000L
+MAX_COLS <- 30L
+MODULE_ORDER <- c("deseq2", "de_plots", "pathway", "gsva", "wgcna", "string_ppi")
+MODULE_LABEL <- c(deseq2 = "DESeq2", de_plots = "DE plots", pathway = "Pathway enrichment",
+                  gsva = "GSVA", wgcna = "WGCNA", string_ppi = "STRING protein interactions")
+SECTION_ORDER <- c("eda", "contrast", "multi_contrast", "pathway", "gsva", "wgcna", "string_ppi")
+SECTION_TITLE <- c(eda = "Exploratory analysis", contrast = "Contrasts", multi_contrast = "Across contrasts",
+                   pathway = "Pathway enrichment", gsva = "GSVA", wgcna = "WGCNA co-expression",
+                   string_ppi = "STRING protein interactions", other = "Other results")
+
+is_id <- function(x) is.character(x) && length(x) == 1L && !is.na(x) && grepl(ID_RE, x, perl = TRUE)
+is_str <- function(x) is.character(x) && length(x) == 1L && !is.na(x)
+fail <- function(...) stop(paste0("QUARTO_REPORT input error: ", ...), call. = FALSE)
+# An ID (pattern-checked) written into Markdown: escape its punctuation so it stays literal text
+md_id <- function(id) gsub("([_.-])", "\\\\\\1", id)
+md_code <- function(ids) paste0("`", ids, "`", collapse = ", ")
+as_text <- function(x) {
+  if (is.null(x)) return("null")
+  if (is.list(x)) return(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null")))
+  if (length(x) == 1L && is.na(x)) return("null")
+  if (is.logical(x)) return(tolower(as.character(x)))
+  paste(as.character(x), collapse = ", ")
+}
+
+# ---- bundle discovery and checks -----------------------------------------------------------
+bundles_root <- params$bundles_dir
+entries <- if (dir.exists(bundles_root)) list.files(bundles_root, full.names = TRUE) else character(0)
+entries <- entries[dir.exists(entries) & file.exists(file.path(entries, "manifest.json"))]
+entries <- entries[order(basename(entries), method = "radix")]
+
+read_bundle <- function(dir) {
+  label <- basename(dir)
+  m <- tryCatch(jsonlite::fromJSON(file.path(dir, "manifest.json"), simplifyVector = FALSE),
+                error = function(e) fail("bundle ", label, ": manifest.json is not valid JSON"))
+  if (!is.list(m) || is.null(names(m))) fail("bundle ", label, ": manifest.json is not a JSON object")
+  if (!is_str(m$schema_version) || !startsWith(m$schema_version, "1.")) fail("bundle ", label, ": schema_version must start with 1.")
+  if (!is_str(m$module) || !nzchar(m$module)) fail("bundle ", label, ": manifest has no module")
+  if (!is_str(m$status) || !(m$status %in% c("ok", "empty", "skipped"))) fail("bundle ", label, ": status must be ok, empty or skipped")
+  if (!is_str(m$analysis_id)) fail("bundle ", label, ": manifest has no analysis_id")
+  artifacts <- if (is.list(m$artifacts)) m$artifacts else list()
+  root <- normalizePath(dir, mustWork = TRUE)
+  for (a in artifacts) {
+    p <- a$path
+    if (!is_str(p) || !nzchar(p)) fail("bundle ", label, ": an artifact has no path")
+    if (startsWith(p, "/") || grepl("^[A-Za-z]:", p) || startsWith(p, "~")) fail("bundle ", label, ": artifact path is absolute")
+    if (any(strsplit(p, "/", fixed = TRUE)[[1]] == "..")) fail("bundle ", label, ": artifact path contains ..")
+    full <- file.path(dir, p)
+    if (!file.exists(full) || dir.exists(full)) fail("bundle ", label, ": artifact file does not exist")
+    if (!startsWith(normalizePath(full, mustWork = TRUE), paste0(root, "/"))) fail("bundle ", label, ": artifact path leaves the bundle")
+  }
+  list(dir = dir, label = label, manifest = m, artifacts = artifacts)
+}
+
+bundles <- list()
+for (d in entries) {
+  b <- read_bundle(d)
+  key <- b$manifest$module
+  if (!is.null(bundles[[key]])) fail("bundle ", b$label, ": a second bundle for the same module was staged")
+  bundles[[key]] <- b
+}
+ids <- unique(vapply(bundles, function(b) b$manifest$analysis_id, ""))
+if (length(ids) > 1L) fail("bundles ", paste(vapply(bundles, function(b) b$label, ""), collapse = ", "),
+                           ": manifests disagree on analysis_id (mixed analyses)")
+module_keys <- names(bundles)
+module_keys <- c(intersect(MODULE_ORDER, module_keys), sort(setdiff(module_keys, MODULE_ORDER), method = "radix"))
+deseq2 <- bundles[["deseq2"]]
+
+# ---- tables -------------------------------------------------------------------------------
+split_tab <- function(line) strsplit(paste0(line, "\t"), "\t", fixed = TRUE)[[1]]
+
+read_table_head <- function(path) {
+  con <- file(path, open = "r", encoding = "UTF-8")
+  on.exit(close(con))
+  header <- readLines(con, n = 1L, warn = FALSE)
+  if (length(header) == 0L) return(list(header = character(0), rows = list(), total = 0L))
+  rows <- readLines(con, n = MAX_ROWS, warn = FALSE)
+  total <- length(rows)
+  repeat {
+    more <- readLines(con, n = 100000L, warn = FALSE)
+    if (length(more) == 0L) break
+    total <- total + length(more)
+  }
+  list(header = split_tab(header), rows = lapply(rows, split_tab), total = total)
+}
+
+table_frame <- function(t) {
+  n <- length(t$header)
+  cols <- lapply(seq_len(n), function(j) vapply(t$rows, function(r) if (j <= length(r)) r[[j]] else "", ""))
+  df <- as.data.frame(setNames(cols, make.unique(t$header)), stringsAsFactors = FALSE, check.names = FALSE)
+  names(df) <- t$header
+  numeric_cols <- integer(0)
+  for (j in seq_len(n)) {
+    v <- df[[j]]
+    missing <- v %in% c("NA", "")
+    num <- suppressWarnings(as.numeric(v[!missing]))
+    if (length(num) > 0L && !anyNA(num)) {
+      out <- rep(NA_real_, length(v))
+      out[!missing] <- num
+      df[[j]] <- out
+      if (any(out != round(out), na.rm = TRUE)) numeric_cols <- c(numeric_cols, j)
+    }
+  }
+  list(df = df, signif_cols = numeric_cols)
+}
+
+widget_counter <- 0L
+render_table <- function(b, a) {
+  t <- read_table_head(file.path(b$dir, a$path))
+  if (length(t$header) > MAX_COLS || length(t$header) == 0L) return(NULL)
+  tf <- table_frame(t)
+  widget_counter <<- widget_counter + 1L
+  dt <- DT::datatable(tf$df, rownames = FALSE, escape = TRUE, class = "compact stripe hover",
+                      elementId = sprintf("magic-table-%04d", widget_counter),
+                      options = list(pageLength = 10L, scrollX = TRUE))
+  if (length(tf$signif_cols)) dt <- DT::formatSignif(dt, columns = tf$signif_cols, digits = 4L)
+  note <- if (t$total > MAX_ROWS) {
+    sprintf("Showing the first %d of %d rows; the full table is %s in the bundle.", MAX_ROWS, t$total, a$path)
+  } else {
+    sprintf("%d rows; file %s in the bundle.", t$total, a$path)
+  }
+  tags$div(`data-magic-artifact` = a$id, class = "magic-artifact",
+           tags$p(tags$strong(a$title)),
+           if (nzchar(as_text(a$caption))) tags$p(class = "magic-caption", as_text(a$caption)),
+           dt,
+           tags$p(class = "magic-caption", note))
+}
+
+render_plot <- function(b, a, pdf_path) {
+  uri <- base64enc::dataURI(file = file.path(b$dir, a$path), mime = "image/png")
+  tags$div(`data-magic-artifact` = a$id, class = "magic-artifact",
+           tags$p(tags$strong(a$title)),
+           tags$img(src = uri, alt = a$title, style = "max-width: 100%; height: auto;"),
+           if (nzchar(as_text(a$caption))) tags$p(class = "magic-caption", as_text(a$caption)),
+           if (!is.null(pdf_path)) tags$p(class = "magic-caption", paste0("PDF version: ", pdf_path, " in the bundle.")))
+}
+
+# ---- Markdown and HTML output helpers -----------------------------------------------------
+emit_md <- function(...) cat(..., "\n\n", sep = "")
+emit_html <- function(tag) {
+  rendered <- htmltools::renderTags(tag)
+  if (length(rendered$dependencies)) knitr::knit_meta_add(rendered$dependencies)
+  cat("\n```{=html}\n", as.character(rendered$html), "\n```\n\n", sep = "")
+}
+```
+
+```{=html}
+<style>
+.magic-caption { color: #555555; font-size: 0.9em; }
+.magic-artifact { margin-bottom: 2em; }
+.magic-module { margin-bottom: 1.5em; }
+.magic-kv td { padding: 0 1em 0 0; vertical-align: top; }
+</style>
+```
+
+```{r warning-boxes}
+#| results: asis
+# One box per condition, in this fixed order, before the overview (PLAN.md 14.10 items 2 and 3,
+# 14.11 items 1, 2 and 15). Fixed English text; only integers and pattern-checked IDs inserted.
+box <- function(code, title, paragraphs) {
+  emit_md(sprintf('::: {.callout-warning data-magic-warning="%s" title="%s"}', code, title))
+  for (p in paragraphs[nzchar(paragraphs)]) emit_md(p)
+  emit_md(":::")
+}
+undisplayable <- function(k, what) if (k > 0L) sprintf("%d %s ID(s) could not be displayed.", k, what) else ""
+
+if (!is.null(deseq2)) {
+  w <- vapply(Filter(is_str, deseq2$manifest$warnings), identity, "")
+  code_of <- sub(":.*$", "", w)
+  detail_of <- ifelse(grepl(":", w, fixed = TRUE), sub("^[^:]*:", "", w), NA_character_)
+  details <- function(code) detail_of[code_of == code & !is.na(detail_of)]
+  has <- function(code) any(code_of == code)
+  no_contrast_tested <- identical(deseq2$manifest$status, "empty") && identical(deseq2$manifest$status_reason, "no_contrasts_testable")
+  first_skip_box <- c("contrast_skipped_low_replicates", "contrast_skipped_unfittable_design")
+  first_skip_box <- first_skip_box[vapply(first_skip_box, has, TRUE)][1]
+
+  if (has("samples_missing_from_matrix")) {
+    removed <- Filter(function(a) identical(a$id, "deseq2.samples_removed"), deseq2$artifacts)
+    if (length(removed) == 0L) fail("bundle ", deseq2$label, ": warning samples_missing_from_matrix without the deseq2.samples_removed artifact")
+    t <- read_table_head(file.path(deseq2$dir, removed[[1]]$path))
+    col <- match("sample", t$header)
+    samples <- if (is.na(col)) character(0) else vapply(t$rows, function(r) if (col <= length(r)) r[[col]] else "", "")
+    shown <- samples[vapply(samples, is_id, TRUE)]
+    n <- details("samples_missing_from_matrix")[1]
+    n <- if (!is.na(n) && grepl("^[0-9]{1,9}\\z", n, perl = TRUE)) as.integer(n) else length(samples)
+    box("samples_missing_from_matrix", "Samples removed from the differential expression analysis", c(
+      paste0(n, " sample(s) listed in the metadata had no expression data and were removed from the differential expression analysis:",
+             if (length(shown)) paste0(" ", md_code(shown), ".") else ""),
+      undisplayable(length(samples) - length(shown), "sample"),
+      "The pipeline drops a sample that has no reads left after trimming or filtering; such samples are listed in pipeline\\_info/failed\\_samples.tsv."))
+  }
+  if (has("design_unfittable_after_drop")) {
+    box("design_unfittable_after_drop", "Design could not be fitted", c(
+      "After samples were removed, the experimental design could no longer be fitted.",
+      "Size factors, normalized counts and the variance-stabilised data were computed without the design (\\~ 1), so the exploratory figures do not account for it."))
+  }
+  skip_box <- function(code, title, phrase) {
+    d <- details(code)
+    shown <- d[vapply(d, is_id, TRUE)]
+    box(code, title, c(
+      if (no_contrast_tested && identical(code, first_skip_box)) "No contrast could be tested." else "",
+      paste0(phrase, if (length(shown)) paste0(" ", md_code(shown), ".") else ""),
+      undisplayable(length(d) - length(shown), "contrast")))
+  }
+  if (has("contrast_skipped_low_replicates")) {
+    skip_box("contrast_skipped_low_replicates", "Contrasts not tested: too few replicates",
+             "These contrasts were not tested because a group had too few replicates:")
+  }
+  if (has("contrast_skipped_unfittable_design")) {
+    skip_box("contrast_skipped_unfittable_design", "Contrasts not tested: design could not be fitted",
+             "These contrasts were not tested because their design could not be fitted after samples were removed:")
+  }
+  if (has("low_replication")) {
+    skip_box("low_replication", "Low replication",
+             "These contrasts were tested with fewer than 3 samples in a group; fold changes and p-values are imprecise:")
+  }
+  if (has("dispersion_fit_fallback")) {
+    box("dispersion_fit_fallback", "Dispersion trend could not be fitted", c(
+      "The dispersion trend could not be fitted, so DESeq2 used gene-wise dispersion estimates without trend shrinkage.",
+      "P-values are unreliable, typically anti-conservative (too many genes look significant).",
+      "This should not occur on a real transcriptome."))
+  }
+  if (has("vst_log2_fallback")) {
+    box("vst_log2_fallback", "Expression values are not variance-stabilised", c(
+      "No variance-stabilising transformation could be computed, so log2(normalized count + 1) was used.",
+      "This matrix is not variance-stabilised, so PCA and heatmaps over-weight low-count genes.",
+      "This should not occur on a real transcriptome."))
+  }
+}
+```
+
+## Overview
+
+```{r overview}
+#| results: asis
+if (length(bundles) == 0L) {
+  emit_md("No analysis bundles were found.")
+} else {
+  aid <- ids[1]
+  emit_html(tags$p("Analysis: ", tags$code(aid), sprintf(" (%d bundle(s))", length(bundles))))
+  emit_html(tags$table(class = "table table-sm",
+    tags$thead(tags$tr(tags$th("Module"), tags$th("Status"), tags$th("Reason"))),
+    tags$tbody(lapply(module_keys, function(k) {
+      m <- bundles[[k]]$manifest
+      tags$tr(tags$td(if (k %in% MODULE_ORDER) MODULE_LABEL[[k]] else k), tags$td(m$status), tags$td(if (is.null(m$status_reason)) "" else as_text(m$status_reason)))
+    }))))
+  if (!is.null(deseq2) && is.list(deseq2$manifest$metrics$contrasts) && length(deseq2$manifest$metrics$contrasts)) {
+    emit_md("### Differential expression summary")
+    rows <- lapply(deseq2$manifest$metrics$contrasts, function(c) {
+      tags$tr(tags$td(as_text(c$contrast_id)), tags$td(as_text(c$n_tested)), tags$td(as_text(c$n_up)),
+              tags$td(as_text(c$n_down)), tags$td(as_text(c$alpha)), tags$td(as_text(c$lfc_threshold)))
+    })
+    emit_html(tags$table(class = "table table-sm",
+      tags$thead(tags$tr(tags$th("Contrast"), tags$th("Genes tested"), tags$th("Up"), tags$th("Down"),
+                         tags$th("alpha"), tags$th("|log2FC| threshold"))),
+      tags$tbody(rows)))
+  }
+}
+```
+
+## Analysis modules
+
+```{r modules}
+#| results: asis
+for (k in module_keys) {
+  b <- bundles[[k]]
+  m <- b$manifest
+  emit_md("### ", if (k %in% MODULE_ORDER) MODULE_LABEL[[k]] else "Other module")
+  status_line <- paste0("Module ", k, ": status ", m$status,
+                        if (!is.null(m$status_reason)) paste0(" (", as_text(m$status_reason), ")") else "")
+  mparams <- if (is.list(m$params)) m$params else list()
+  warnings <- if (is.list(m$warnings)) vapply(m$warnings, as_text, "") else character(0)
+  emit_html(tags$div(`data-magic-module` = k, `data-magic-status` = m$status, class = "magic-module",
+    tags$p(tags$strong(status_line)),
+    if (length(mparams)) tags$table(class = "magic-kv",
+      tags$tbody(lapply(names(mparams), function(p) tags$tr(tags$td(p), tags$td(as_text(mparams[[p]])))))),
+    tags$p("Warnings:", if (!length(warnings)) " none"),
+    if (length(warnings)) tags$ul(class = "magic-warnings", lapply(warnings, tags$li))))
+}
+```
+
+```{r sections}
+#| results: asis
+# Artifacts of bundles with status ok, by section in the fixed order, then unknown sections.
+# Inside a section: artifacts without a contrast first, then one group per contrast in the
+# order of the deseq2 manifest's metrics.contrasts, then any other contrast IDs.
+ok_keys <- Filter(function(k) identical(bundles[[k]]$manifest$status, "ok"), module_keys)
+items <- list()
+for (k in ok_keys) for (a in bundles[[k]]$artifacts) items[[length(items) + 1L]] <- list(key = k, a = a)
+section_of <- function(it) { s <- it$a$section; if (is_str(s) && s %in% SECTION_ORDER) s else "other" }
+contrast_of <- function(it) { c <- it$a$contrast_id; if (is_str(c)) c else NA_character_ }
+de_order <- if (!is.null(deseq2) && is.list(deseq2$manifest$metrics$contrasts)) {
+  unlist(lapply(deseq2$manifest$metrics$contrasts, function(c) if (is_str(c$contrast_id)) c$contrast_id))
+} else character(0)
+
+render_group <- function(group) {
+  listed <- list()
+  ids_here <- vapply(group, function(it) as_text(it$a$id), "")
+  for (it in group) {
+    a <- it$a
+    b <- bundles[[it$key]]
+    fmt <- as_text(a$format)
+    typ <- as_text(a$type)
+    if (identical(typ, "plot") && identical(fmt, "pdf")) {
+      png_id <- sub("\\.pdf\\z", ".png", as_text(a$id), perl = TRUE)
+      if (png_id != as_text(a$id) && png_id %in% ids_here) next   # shown with its PNG
+    }
+    tag <- NULL
+    if (identical(typ, "plot") && identical(fmt, "png")) {
+      pdf_id <- sub("\\.png\\z", ".pdf", as_text(a$id), perl = TRUE)
+      twin <- Filter(function(x) identical(as_text(x$a$id), pdf_id) && pdf_id != as_text(a$id), group)
+      tag <- render_plot(b, a, if (length(twin)) twin[[1]]$a$path else NULL)
+    } else if (identical(typ, "table") && identical(fmt, "tsv")) {
+      tag <- render_table(b, a)
+    }
+    if (is.null(tag)) listed[[length(listed) + 1L]] <- a else emit_html(tag)
+  }
+  if (length(listed)) {
+    emit_html(tags$div(class = "magic-listed",
+      tags$p(tags$strong("Files not embedded")),
+      tags$ul(lapply(listed, function(a) tags$li(
+        tags$strong(as_text(a$title)), " (", as_text(a$type), ", ", as_text(a$format), "): ",
+        as_text(a$caption), " File: ", tags$code(as_text(a$path)), ".")))))
+  }
+}
+
+for (s in c(SECTION_ORDER, "other")) {
+  here <- Filter(function(it) section_of(it) == s, items)
+  if (!length(here)) next
+  emit_md("## ", SECTION_TITLE[[s]])
+  cids <- vapply(here, contrast_of, "")
+  general <- here[is.na(cids)]
+  if (length(general)) render_group(general)
+  present <- unique(cids[!is.na(cids)])
+  ordered <- c(intersect(de_order, present), setdiff(present, de_order))
+  for (cid in ordered) {
+    emit_md("### ", if (is_id(cid)) md_id(cid) else "Contrast with an undisplayable ID")
+    render_group(here[!is.na(cids) & cids == cid])
+  }
+}
+```

@@ -1,0 +1,492 @@
+nextflow_process {
+
+    name "Test Process STRING_PPI"
+    script "../main.nf"
+    process "STRING_PPI"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "string"
+    tag "string/ppi"
+
+    // ---------------------------------------------------------------------------------------
+    // Readers and shared checks
+    // ---------------------------------------------------------------------------------------
+    def GOLDEN_IDS   = ['batch_effect', 'hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted']
+    def NODE_HEADER  = ['gene_id', 'gene_name', 'ensembl_gene', 'string_id', 'matched_by', 'log2FoldChange', 'padj', 'direction', 'degree']
+    def EDGE_HEADER  = ['gene_id_a', 'gene_id_b', 'gene_name_a', 'gene_name_b', 'combined_score']
+    def SUMMARY_HEADER = ['contrast_id', 'n_degs', 'n_selected', 'n_mapped', 'n_nodes_connected', 'n_edges', 'status']
+
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l ->
+            def f = l.split('\t', -1) as List
+            [h, f].transpose().collectEntries { kv -> [(kv[0]): kv[1]] }
+        }
+    }
+    def headerOf = { Object p -> new File(p.toString()).readLines()[0].split('\t', -1) as List }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def tablesOf = { Object bundle, String kind -> MagicManifest.read(bundle).artifacts.findAll { it.kind == kind } }
+    def art = { Object bundle, String rel -> "${bundle}/${rel}".toString() }
+
+    // the assertions every non-stub, non-failing test makes (task 06 brief section 6)
+    def common = { Object bundle, String aid, String status ->
+        def problems = []
+        def m = MagicManifest.read(bundle)
+        def errors = MagicManifest.validate(bundle)
+        if (errors != []) problems << "validator: ${errors}"
+        if (m.module != 'string_ppi') problems << "module ${m.module}"
+        if (m.analysis_id != aid) problems << "analysis_id ${m.analysis_id}"
+        if (m.status != status) problems << "status ${m.status}"
+        m.artifacts.each { a -> if (!new File(bundle.toString(), a.path).isFile()) problems << "missing ${a.path}" }
+        def plots = m.artifacts.findAll { it.type == 'plot' }
+        plots.each { a ->
+            if (!a.id.endsWith('.' + a.format)) problems << "plot id ${a.id}"
+            def other = a.format == 'png' ? 'pdf' : 'png'
+            def twin = a.id.substring(0, a.id.length() - a.format.length()) + other
+            if (!plots.any { it.id == twin && it.format == other }) problems << "no ${other} twin for ${a.id}"
+            if (new File(bundle.toString(), a.path).length() == 0) problems << "empty plot ${a.path}"
+        }
+        m.warnings.each { w -> if (!(w ==~ /^[a-z][a-z0-9_]*(:.+)?$/)) problems << "warning ${w}" }
+        problems
+    }
+
+    // structure snapshot: relative file list, header and row count of each table, parsed manifest
+    def structure = { Object bundle ->
+        def root = new File(bundle.toString())
+        def files = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { files << root.toPath().relativize(it.toPath()).toString() }
+        files = files.sort()
+        def tables = files.findAll { it.endsWith('.tsv') }.collect { rel ->
+            def lines = new File(root, rel).readLines()
+            [file: rel, header: lines[0], rows: lines.size() - 1]
+        }
+        [files: files, tables: tables, manifest: MagicManifest.read(root)]
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("string_ppi - mouse golden - bundled") {
+        // The golden DEGs at --alpha 0.05 are four immunoglobulin genes of which one maps to
+        // STRING, so no edge exists; --alpha 0.25 is the smallest change that reaches `ok`
+        // (task 06 brief section 6, last paragraph).
+        when {
+            params { module_args = '--species mouse --alpha 0.25' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], [
+                    file(g + 'SRP254919.hND6_vs_mCherry.deseq2.results.tsv', checkIfExists: true),
+                    file(g + 'SRP254919.hND6_vs_mCherry_unadjusted.deseq2.results.tsv', checkIfExists: true),
+                    file(g + 'SRP254919.batch_effect.deseq2.results.tsv', checkIfExists: true) ] ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/SRP254919.string_ppi_summary.tsv'))
+            def nodeTables = tablesOf(b, 'ppi_node_table')
+            def edgeTables = tablesOf(b, 'ppi_edge_table')
+            def edges = edgeTables.collectMany { tsv(art(b, it.path)) }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'ok') == [] },
+                { assert m.status_reason == null },
+                { assert m.params.string_source == 'bundled' },
+                { assert m.params.string_version != null },
+                { assert m.params.score == 700 },
+                { assert m.params.species == 'mouse' },
+                { assert m.params.alpha == 0.25 },
+                { assert headerOf(art(b, 'tables/SRP254919.string_ppi_summary.tsv')) == SUMMARY_HEADER },
+                { assert summary.collect { it.contrast_id }.sort() == GOLDEN_IDS },
+                { assert summary.any { it.status == 'ok' } },
+                { assert nodeTables.size() >= 1 && edgeTables.size() >= 1 },
+                { assert nodeTables.every { headerOf(art(b, it.path)) == NODE_HEADER } },
+                { assert edgeTables.every { headerOf(art(b, it.path)) == EDGE_HEADER } },
+                { assert nodeTables.every { tsv(art(b, it.path)).every { r -> r.ensembl_gene.startsWith('ENSMUSG') } } },
+                { assert edges.size() >= 1 },
+                { assert edges.every { (it.combined_score as double) >= 700 } },
+                { assert edges.every { it.gene_id_a < it.gene_id_b } },
+                { assert m.artifacts.any { it.kind == 'ppi_network' && it.format == 'png' } },
+                { assert m.artifacts.any { it.kind == 'ppi_network' && it.format == 'pdf' } },
+                { assert m.metrics.mapped_fraction > 0 && m.metrics.mapped_fraction <= 1 },
+                { assert m.warnings == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - human synthetic - bundled") {
+        when {
+            params { module_args = '--species human' }
+            process {
+                """
+                input[0] = [ [ id:'human_toy' ],
+                    file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/human_toy.string_ppi_summary.tsv'))
+            def nodes = tsv(art(b, 'tables/human_toy.treated_vs_control.string_ppi.nodes.tsv'))
+            def edges = tsv(art(b, 'tables/human_toy.treated_vs_control.string_ppi.edges.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'human_toy', 'ok') == [] },
+                { assert summary.collect { it.contrast_id } == ['treated_vs_control'] },
+                { assert m.artifacts.findAll { it.contrast_id != null }.every { it.contrast_id == 'treated_vs_control' } },
+                { assert nodes.size() > 0 && nodes.every { it.ensembl_gene.startsWith('ENSG') } },
+                { assert edges.size() > 0 && edges.every { (it.combined_score as double) >= 700 } },
+                { assert m.params.string_source == 'bundled' && m.params.species == 'human' },
+                { assert m.metrics.mapped_fraction > 0 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - custom string_db") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/toy.string_ppi_summary.tsv'))
+            def nodes = tsv(art(b, 'tables/toy.contrast_a.string_ppi.nodes.tsv'))
+            def byId = nodes.collectEntries { [(it.gene_id): it] }
+            def edges = tsv(art(b, 'tables/toy.contrast_a.string_ppi.edges.tsv'))
+            def expectedEdges = [
+                ['ENSG99900000001.3', 'ENSG99900000002.1', '900'],
+                ['ENSG99900000001.3', 'ENSG99900000003', '750'],
+                ['ENSG99900000002.1', 'ENSG99900000104', '820'],
+                ['ENSG99900000003', 'ENSG99900000005.7', '710'],
+                ['ENSG99900000003', 'ENSG99900000015', '760'],
+                ['ENSG99900000011', 'ENSG99900000013', '800'] ]
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'toy', 'ok') == [] },
+                { assert m.params.string_source == 'custom' },
+                { assert m.params.species == 'other' },
+                { assert m.params.string_version == null },
+                { assert summary.collect { it.contrast_id } == ['contrast_a'] },
+                { assert summary[0].subMap(['n_degs', 'n_selected', 'n_mapped', 'n_nodes_connected', 'n_edges', 'status']) ==
+                    [n_degs: '11', n_selected: '11', n_mapped: '10', n_nodes_connected: '8', n_edges: '6', status: 'ok'] },
+                // the edge table holds exactly the fixture's pairs at or above 700, each once
+                { assert edges.collect { [it.gene_id_a, it.gene_id_b, it.combined_score] } == expectedEdges },
+                // symbol fallback, with the alphabetically first Ensembl ID of the symbol
+                { assert byId['ENSG99900000104'].matched_by == 'symbol' },
+                { assert byId['ENSG99900000104'].ensembl_gene == 'ENSG99900000004' },
+                // duplicate node: the row with the larger absolute stat was kept
+                { assert byId.containsKey('ENSG99900000005.7') && !byId.containsKey('ENSG99900000005.2') },
+                { assert byId['ENSG99900000005.7'].ensembl_gene == 'ENSG99900000005' },
+                // versioned IDs matched by Ensembl ID
+                { assert byId['ENSG99900000001.3'].matched_by == 'ensembl' && byId['ENSG99900000001.3'].ensembl_gene == 'ENSG99900000001' },
+                { assert byId['ENSG99900000002.1'].matched_by == 'ensembl' },
+                { assert nodes.size() == 9 },
+                { assert !byId.containsKey('ENSG99900000014') },
+                { assert byId['ENSG99900000003'].degree == '3' && nodes[0].gene_id == 'ENSG99900000003' },
+                { assert byId['ENSG99900000002.1'].direction == 'down' && byId['ENSG99900000001.3'].direction == 'up' },
+                { assert Math.abs((m.metrics.mapped_fraction as double) - 10.0d / 11.0d) < 1e-9 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - top_n ranks by padj, absolute log2FoldChange, gene_id") {
+        when {
+            params { module_args = '--species other --top_n 8' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/toy.string_ppi_summary.tsv'))
+            def nodeIds = tsv(art(b, 'tables/toy.contrast_a.string_ppi.nodes.tsv')).collect { it.gene_id }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'toy', 'ok') == [] },
+                { assert m.params.top_n == 8 },
+                { assert summary[0].n_selected == '8' },
+                { assert nodeIds.sort() == ['ENSG99900000001.3', 'ENSG99900000002.1', 'ENSG99900000003', 'ENSG99900000005.7',
+                                            'ENSG99900000011', 'ENSG99900000013', 'ENSG99900000104'] },
+                { assert nodeIds.contains('ENSG99900000013') && nodeIds.contains('ENSG99900000011') },  // A and B
+                { assert !nodeIds.contains('ENSG99900000012') },                                          // C
+                { assert m.metrics.mapped_fraction == 1 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - file name without own prefix") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/PRJ042.string_ppi_summary.tsv'))
+            def perContrast = m.artifacts.findAll { it.contrast_id != null }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'PRJ042', 'ok') == [] },
+                { assert summary.collect { it.contrast_id } == ['toy.contrast_a'] },
+                { assert perContrast.size() == 4 },
+                { assert perContrast.every { it.contrast_id == 'toy.contrast_a' } },
+                { assert perContrast.every { it.path.contains('/PRJ042.toy.contrast_a.string_ppi.') } },
+                { assert new File(art(b, 'tables/PRJ042.toy.contrast_a.string_ppi.nodes.tsv')).isFile() },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - invalid contrast id fails") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast+b.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('STRING_PPI error:') },
+                { assert out.contains('toy.contrast+b.deseq2.results.tsv') }
+            )
+        }
+    }
+
+    test("string_ppi - duplicate contrast id fails") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], [
+                    file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true),
+                    file('${moduleTestDir}/fixtures/contrast_a.deseq2.results.tsv', checkIfExists: true) ] ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('STRING_PPI error:') },
+                { assert out.contains('duplicated contrast ID(s) contrast_a') }
+            )
+        }
+    }
+
+    test("string_ppi - empty results list") {
+        when {
+            params { module_args = '--species mouse' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], [] ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'skipped') == [] },
+                { assert m.status_reason == 'no_contrasts' },
+                { assert m.artifacts == [] },
+                { assert m.metrics.containsKey('mapped_fraction') && m.metrics.mapped_fraction == null },
+                { assert m.params.string_source == 'bundled' },
+                { assert m.params.string_version != null },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - species other without data") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'toy', 'skipped') == [] },
+                { assert m.status_reason == 'no_reference_data' },
+                { assert m.params.string_source == 'none' },
+                { assert m.params.string_version == null },
+                { assert m.artifacts == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - zero DEGs") {
+        when {
+            params { module_args = '--species mouse --lfc_threshold 1000' }
+            process {
+                """
+                def g = params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/'
+                input[0] = [ [ id:'SRP254919' ], [
+                    file(g + 'SRP254919.hND6_vs_mCherry.deseq2.results.tsv', checkIfExists: true),
+                    file(g + 'SRP254919.hND6_vs_mCherry_unadjusted.deseq2.results.tsv', checkIfExists: true),
+                    file(g + 'SRP254919.batch_effect.deseq2.results.tsv', checkIfExists: true) ] ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/SRP254919.string_ppi_summary.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'SRP254919', 'empty') == [] },
+                { assert m.status_reason == 'no_degs' },
+                { assert m.metrics.containsKey('mapped_fraction') && m.metrics.mapped_fraction == null },
+                { assert m.artifacts.collect { it.kind } == ['ppi_summary_table'] },
+                { assert summary.every { it.status == 'no_degs' && it.n_degs == '0' } },
+                { assert summary.collect { it.contrast_id }.sort() == GOLDEN_IDS },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - zero mapped genes") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_nomatch', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/toy.string_ppi_summary.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert common(b, 'toy', 'empty') == [] },
+                { assert m.status_reason == 'no_mapped_genes' },
+                { assert m.metrics.mapped_fraction == 0 },
+                { assert !m.artifacts.any { it.type == 'plot' } },
+                { assert m.artifacts.collect { it.kind } == ['ppi_summary_table'] },
+                { assert summary[0].status == 'no_mapped_genes' && summary[0].n_mapped == '0' },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - incomplete string_db fails") {
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_incomplete', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('STRING_PPI error:') },
+                { assert out.contains('nodes.tsv.gz') }
+            )
+        }
+    }
+
+    test("string_ppi - missing species fails") {
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('STRING_PPI error:') },
+                { assert out.contains('--species') }
+            )
+        }
+    }
+
+    test("string_ppi - stub") {
+        options "-stub"
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString()).isDirectory() },
+                { assert process.out.versions.size() == 1 && new File(process.out.versions[0].toString()).isFile() },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'stub' },
+                { assert m.params == [:] && m.metrics == [:] },
+                { assert m.artifacts == [] && m.warnings == [] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}
