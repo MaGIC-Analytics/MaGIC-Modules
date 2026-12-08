@@ -1,0 +1,111 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "tximport"
+description: |
+  Summarise Salmon transcript-level quantifications to gene level with tximport
+  (`type = "salmon"`, `txOut = FALSE`, `countsFromAbundance = "no"`). Writes gene-level
+  estimated counts (unrounded), TPM and average transcript lengths as tab-separated matrices
+  (`gene_id`, `gene_name`, then one column per sample, sorted by sample ID; rows sorted by
+  `gene_id`) and the tximport list as an RDS file, which `DESEQ2` uses for length offsets.
+  Transcript IDs are matched exactly; only when no ID matches, matching is repeated with a
+  trailing version suffix (`.<digits>`) removed on both sides, which is reported on standard
+  error (an ambiguous match after removal is an error). The module takes no `ext.args` options.
+keywords:
+  - rna-seq
+  - salmon
+  - tximport
+  - gene
+  - quantification
+tools:
+  - "tximport":
+      description: "Import and summarise transcript-level estimates for transcript- and gene-level analysis"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/tximport.html"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/tximport/inst/doc/tximport.html"
+      tool_dev_url: "https://github.com/thelovelab/tximport"
+      doi: "10.12688/f1000research.7563.1"
+      licence: ["LGPL-2.0-or-later"]
+      identifier: biotools:tximport
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - "quants/*":
+        type: directory
+        description: |
+          Salmon quantification directories, each holding `quant.sf`. The directory name
+          is the sample ID.
+  - - meta2:
+        type: map
+        description: |
+          Groovy Map with reference information, e.g. `[ id:'genome' ]`
+    - tx2gene:
+        type: file
+        description: |
+          Tab-separated transcript-to-gene table with a header row, as written by nf-core
+          `custom/tx2gene`. Columns are read by position: transcript ID, gene ID and,
+          optionally, gene name.
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+output:
+  counts:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.counts.tsv":
+          type: file
+          description: Gene-level estimated counts (unrounded, not length-scaled)
+          pattern: "*.counts.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  tpm:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.tpm.tsv":
+          type: file
+          description: Gene-level abundance (TPM), the tximport `abundance` element
+          pattern: "*.tpm.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  lengths:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.lengths.tsv":
+          type: file
+          description: Gene-level average transcript lengths, the tximport `length` element
+          pattern: "*.lengths.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  txi:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.txi.rds":
+          type: file
+          description: |
+            The list returned by tximport (`abundance`, `counts`, `length`,
+            `countsFromAbundance = "no"`); row names are gene IDs, column names sample IDs,
+            in the same order as the three tables
+          pattern: "*.txi.rds"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

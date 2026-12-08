@@ -1,0 +1,1309 @@
+{
+    "mus_musculus - two_factor fixture": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/test.b2_vs_b1.deseq2.results.tsv",
+                    "tables/test.contrasts.resolved.tsv",
+                    "tables/test.de_summary.tsv",
+                    "tables/test.hND6_in_b2.deseq2.results.tsv",
+                    "tables/test.hND6_vs_mCherry.deseq2.results.tsv",
+                    "tables/test.hND6_vs_mCherry_adj.deseq2.results.tsv",
+                    "tables/test.interaction_coef.deseq2.results.tsv",
+                    "tables/test.normalized_counts.tsv",
+                    "tables/test.sample_metadata.tsv",
+                    "tables/test.size_factors.tsv",
+                    "tables/test.vst.tsv",
+                    "tables/test.vst_batch_corrected.tsv",
+                    "test.dds.rds"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/test.b2_vs_b1.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.contrasts.resolved.tsv",
+                        "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                        "rows": 5,
+                        "first_column_md5": "a3dc5ef0cf6c7d1dd004627ed205035b"
+                    },
+                    {
+                        "file": "tables/test.de_summary.tsv",
+                        "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                        "rows": 5,
+                        "first_column_md5": "a3dc5ef0cf6c7d1dd004627ed205035b"
+                    },
+                    {
+                        "file": "tables/test.hND6_in_b2.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.hND6_vs_mCherry.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.hND6_vs_mCherry_adj.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.interaction_coef.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.normalized_counts.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.sample_metadata.tsv",
+                        "header": "sample\tcondition\tbatch",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.size_factors.tsv",
+                        "header": "sample\tsize_factor",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.vst.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.vst_batch_corrected.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "deseq2",
+                    "analysis_id": "test",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "shrink": "ashr",
+                        "batch_col": "batch",
+                        "min_count": 10,
+                        "min_samples": 3,
+                        "min_replicates": 2,
+                        "allow_missing_samples": false,
+                        "input_type": "counts"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "deseq2.de_table.hND6_vs_mCherry",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.hND6_vs_mCherry.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "hND6_vs_mCherry",
+                            "title": "Differential expression: hND6_vs_mCherry",
+                            "caption": "DESeq2 Wald test, hND6 against mCherry (condition), design ~batch + condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.de_table.hND6_vs_mCherry_adj",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.hND6_vs_mCherry_adj.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "hND6_vs_mCherry_adj",
+                            "title": "Differential expression: hND6_vs_mCherry_adj",
+                            "caption": "DESeq2 Wald test, hND6 against mCherry (condition), design ~batch + condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.de_table.b2_vs_b1",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.b2_vs_b1.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "b2_vs_b1",
+                            "title": "Differential expression: b2_vs_b1",
+                            "caption": "DESeq2 Wald test, b2 against b1 (batch), design ~batch + condition; log2FoldChange_shrunk by ashr. 0 up, 1 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.de_table.interaction_coef",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.interaction_coef.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "interaction_coef",
+                            "title": "Differential expression: interaction_coef",
+                            "caption": "DESeq2 Wald test, coefficient batchb2.conditionhND6, design ~batch * condition; log2FoldChange_shrunk by ashr. 119 up, 27 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.de_table.hND6_in_b2",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.hND6_in_b2.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "hND6_in_b2",
+                            "title": "Differential expression: hND6_in_b2",
+                            "caption": "DESeq2 Wald test, contrast conditionhND6 + batchb2.conditionhND6 over model-matrix columns, design ~batch * condition; log2FoldChange_shrunk by ashr. 65 up, 1 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.normalized_counts",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.normalized_counts.tsv",
+                            "section": "eda",
+                            "kind": "normalized_counts",
+                            "contrast_id": null,
+                            "title": "Normalized counts",
+                            "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                        },
+                        {
+                            "id": "deseq2.vst",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.vst.tsv",
+                            "section": "eda",
+                            "kind": "vst",
+                            "contrast_id": null,
+                            "title": "Variance-stabilised expression",
+                            "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~batch + condition."
+                        },
+                        {
+                            "id": "deseq2.vst_batch_corrected",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.vst_batch_corrected.tsv",
+                            "section": "eda",
+                            "kind": "vst_batch_corrected",
+                            "contrast_id": null,
+                            "title": "Batch-corrected VST",
+                            "caption": "limma::removeBatchEffect on the vst table, batch = batch, protected design ~condition. For exploration and plots only; never used for testing."
+                        },
+                        {
+                            "id": "deseq2.sample_metadata",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.sample_metadata.tsv",
+                            "section": "eda",
+                            "kind": "sample_metadata",
+                            "contrast_id": null,
+                            "title": "Sample metadata",
+                            "caption": "Metadata rows used, in matrix column order."
+                        },
+                        {
+                            "id": "deseq2.size_factors",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.size_factors.tsv",
+                            "section": "eda",
+                            "kind": "size_factors",
+                            "contrast_id": null,
+                            "title": "Size factors",
+                            "caption": "DESeq2 median-of-ratios size factors."
+                        },
+                        {
+                            "id": "deseq2.dds",
+                            "type": "data",
+                            "format": "rds",
+                            "path": "test.dds.rds",
+                            "section": "eda",
+                            "kind": "dds",
+                            "contrast_id": null,
+                            "title": "DESeq2 object",
+                            "caption": "DESeqDataSet of the primary fit, design ~batch + condition."
+                        },
+                        {
+                            "id": "deseq2.contrasts_resolved",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.contrasts.resolved.tsv",
+                            "section": "multi_contrast",
+                            "kind": "contrasts_resolved",
+                            "contrast_id": null,
+                            "title": "Resolved contrasts",
+                            "caption": "One row per input contrast row, in input order."
+                        },
+                        {
+                            "id": "deseq2.de_summary",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.de_summary.tsv",
+                            "section": "multi_contrast",
+                            "kind": "de_summary",
+                            "contrast_id": null,
+                            "title": "DE summary",
+                            "caption": "Tested contrasts only."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 1000,
+                        "contrasts": [
+                            {
+                                "contrast_id": "hND6_vs_mCherry",
+                                "n_tested": 691,
+                                "n_up": 4,
+                                "n_down": 0,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            },
+                            {
+                                "contrast_id": "hND6_vs_mCherry_adj",
+                                "n_tested": 691,
+                                "n_up": 4,
+                                "n_down": 0,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            },
+                            {
+                                "contrast_id": "b2_vs_b1",
+                                "n_tested": 691,
+                                "n_up": 0,
+                                "n_down": 1,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            },
+                            {
+                                "contrast_id": "interaction_coef",
+                                "n_tested": 691,
+                                "n_up": 119,
+                                "n_down": 27,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            },
+                            {
+                                "contrast_id": "hND6_in_b2",
+                                "n_tested": 691,
+                                "n_up": 65,
+                                "n_down": 1,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            }
+                        ],
+                        "replicate_correlation": [
+                            {
+                                "group": "hND6",
+                                "n": 3,
+                                "min_spearman": 0.704
+                            },
+                            {
+                                "group": "mCherry",
+                                "n": 3,
+                                "min_spearman": 0.660
+                            }
+                        ]
+                    },
+                    "warnings": [
+                        "vst_small_matrix_fallback"
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+            ]
+        ],
+        "timestamp": "2026-12-08T16:35:50.954591635",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "mus_musculus - counts only": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/test.contrasts.resolved.tsv",
+                    "tables/test.de_summary.tsv",
+                    "tables/test.hND6_vs_mCherry.deseq2.results.tsv",
+                    "tables/test.mCherry_vs_hND6.deseq2.results.tsv",
+                    "tables/test.normalized_counts.tsv",
+                    "tables/test.sample_metadata.tsv",
+                    "tables/test.size_factors.tsv",
+                    "tables/test.vst.tsv",
+                    "test.dds.rds"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/test.contrasts.resolved.tsv",
+                        "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                        "rows": 2,
+                        "first_column_md5": "1b4b33baf4e06fe301ec790f328e2b78"
+                    },
+                    {
+                        "file": "tables/test.de_summary.tsv",
+                        "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                        "rows": 2,
+                        "first_column_md5": "1b4b33baf4e06fe301ec790f328e2b78"
+                    },
+                    {
+                        "file": "tables/test.hND6_vs_mCherry.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.mCherry_vs_hND6.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.normalized_counts.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.sample_metadata.tsv",
+                        "header": "sample\tcondition\tsample_number",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.size_factors.tsv",
+                        "header": "sample\tsize_factor",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.vst.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "deseq2",
+                    "analysis_id": "test",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "shrink": "ashr",
+                        "batch_col": null,
+                        "min_count": 10,
+                        "min_samples": 3,
+                        "min_replicates": 2,
+                        "allow_missing_samples": false,
+                        "input_type": "counts"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "deseq2.de_table.hND6_vs_mCherry",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.hND6_vs_mCherry.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "hND6_vs_mCherry",
+                            "title": "Differential expression: hND6_vs_mCherry",
+                            "caption": "DESeq2 Wald test, hND6 against mCherry (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.de_table.mCherry_vs_hND6",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.mCherry_vs_hND6.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "mCherry_vs_hND6",
+                            "title": "Differential expression: mCherry_vs_hND6",
+                            "caption": "DESeq2 Wald test, mCherry against hND6 (condition), design ~condition; log2FoldChange_shrunk by ashr. 0 up, 4 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.normalized_counts",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.normalized_counts.tsv",
+                            "section": "eda",
+                            "kind": "normalized_counts",
+                            "contrast_id": null,
+                            "title": "Normalized counts",
+                            "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                        },
+                        {
+                            "id": "deseq2.vst",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.vst.tsv",
+                            "section": "eda",
+                            "kind": "vst",
+                            "contrast_id": null,
+                            "title": "Variance-stabilised expression",
+                            "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                        },
+                        {
+                            "id": "deseq2.sample_metadata",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.sample_metadata.tsv",
+                            "section": "eda",
+                            "kind": "sample_metadata",
+                            "contrast_id": null,
+                            "title": "Sample metadata",
+                            "caption": "Metadata rows used, in matrix column order."
+                        },
+                        {
+                            "id": "deseq2.size_factors",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.size_factors.tsv",
+                            "section": "eda",
+                            "kind": "size_factors",
+                            "contrast_id": null,
+                            "title": "Size factors",
+                            "caption": "DESeq2 median-of-ratios size factors."
+                        },
+                        {
+                            "id": "deseq2.dds",
+                            "type": "data",
+                            "format": "rds",
+                            "path": "test.dds.rds",
+                            "section": "eda",
+                            "kind": "dds",
+                            "contrast_id": null,
+                            "title": "DESeq2 object",
+                            "caption": "DESeqDataSet of the primary fit, design ~condition."
+                        },
+                        {
+                            "id": "deseq2.contrasts_resolved",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.contrasts.resolved.tsv",
+                            "section": "multi_contrast",
+                            "kind": "contrasts_resolved",
+                            "contrast_id": null,
+                            "title": "Resolved contrasts",
+                            "caption": "One row per input contrast row, in input order."
+                        },
+                        {
+                            "id": "deseq2.de_summary",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.de_summary.tsv",
+                            "section": "multi_contrast",
+                            "kind": "de_summary",
+                            "contrast_id": null,
+                            "title": "DE summary",
+                            "caption": "Tested contrasts only."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 1000,
+                        "contrasts": [
+                            {
+                                "contrast_id": "hND6_vs_mCherry",
+                                "n_tested": 691,
+                                "n_up": 4,
+                                "n_down": 0,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            },
+                            {
+                                "contrast_id": "mCherry_vs_hND6",
+                                "n_tested": 691,
+                                "n_up": 0,
+                                "n_down": 4,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            }
+                        ],
+                        "replicate_correlation": [
+                            {
+                                "group": "hND6",
+                                "n": 3,
+                                "min_spearman": 0.704
+                            },
+                            {
+                                "group": "mCherry",
+                                "n": 3,
+                                "min_spearman": 0.660
+                            }
+                        ]
+                    },
+                    "warnings": [
+                        "vst_small_matrix_fallback"
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+            ]
+        ],
+        "timestamp": "2026-12-08T15:32:38.863289142",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "mus_musculus - no contrast testable": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/test.contrasts.resolved.tsv",
+                    "tables/test.de_summary.tsv",
+                    "tables/test.normalized_counts.tsv",
+                    "tables/test.sample_metadata.tsv",
+                    "tables/test.size_factors.tsv",
+                    "tables/test.vst.tsv",
+                    "test.dds.rds"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/test.contrasts.resolved.tsv",
+                        "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                        "rows": 1,
+                        "first_column_md5": "ead3aef07bb8608ca26dce162561b8e9"
+                    },
+                    {
+                        "file": "tables/test.de_summary.tsv",
+                        "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                        "rows": 0,
+                        "first_column_md5": null
+                    },
+                    {
+                        "file": "tables/test.normalized_counts.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    },
+                    {
+                        "file": "tables/test.sample_metadata.tsv",
+                        "header": "sample\tcondition\tsample_number",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.size_factors.tsv",
+                        "header": "sample\tsize_factor",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.vst.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 691,
+                        "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "deseq2",
+                    "analysis_id": "test",
+                    "status": "empty",
+                    "status_reason": "no_contrasts_testable",
+                    "params": {
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "shrink": "ashr",
+                        "batch_col": null,
+                        "min_count": 10,
+                        "min_samples": 3,
+                        "min_replicates": 4,
+                        "allow_missing_samples": false,
+                        "input_type": "counts"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "deseq2.normalized_counts",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.normalized_counts.tsv",
+                            "section": "eda",
+                            "kind": "normalized_counts",
+                            "contrast_id": null,
+                            "title": "Normalized counts",
+                            "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                        },
+                        {
+                            "id": "deseq2.vst",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.vst.tsv",
+                            "section": "eda",
+                            "kind": "vst",
+                            "contrast_id": null,
+                            "title": "Variance-stabilised expression",
+                            "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                        },
+                        {
+                            "id": "deseq2.sample_metadata",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.sample_metadata.tsv",
+                            "section": "eda",
+                            "kind": "sample_metadata",
+                            "contrast_id": null,
+                            "title": "Sample metadata",
+                            "caption": "Metadata rows used, in matrix column order."
+                        },
+                        {
+                            "id": "deseq2.size_factors",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.size_factors.tsv",
+                            "section": "eda",
+                            "kind": "size_factors",
+                            "contrast_id": null,
+                            "title": "Size factors",
+                            "caption": "DESeq2 median-of-ratios size factors."
+                        },
+                        {
+                            "id": "deseq2.dds",
+                            "type": "data",
+                            "format": "rds",
+                            "path": "test.dds.rds",
+                            "section": "eda",
+                            "kind": "dds",
+                            "contrast_id": null,
+                            "title": "DESeq2 object",
+                            "caption": "DESeqDataSet of the primary fit, design ~condition."
+                        },
+                        {
+                            "id": "deseq2.contrasts_resolved",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.contrasts.resolved.tsv",
+                            "section": "multi_contrast",
+                            "kind": "contrasts_resolved",
+                            "contrast_id": null,
+                            "title": "Resolved contrasts",
+                            "caption": "One row per input contrast row, in input order."
+                        },
+                        {
+                            "id": "deseq2.de_summary",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.de_summary.tsv",
+                            "section": "multi_contrast",
+                            "kind": "de_summary",
+                            "contrast_id": null,
+                            "title": "DE summary",
+                            "caption": "Tested contrasts only."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 1000,
+                        "contrasts": [
+                            
+                        ],
+                        "replicate_correlation": [
+                            {
+                                "group": "hND6",
+                                "n": 3,
+                                "min_spearman": 0.704
+                            },
+                            {
+                                "group": "mCherry",
+                                "n": 3,
+                                "min_spearman": 0.660
+                            }
+                        ]
+                    },
+                    "warnings": [
+                        "contrast_skipped_low_replicates:hND6_vs_mCherry",
+                        "vst_small_matrix_fallback"
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+            ]
+        ],
+        "timestamp": "2026-12-08T16:34:27.885827103",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "saccharomyces_cerevisiae - txi": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/test.RAP1_UNINDUCED_vs_WT.deseq2.results.tsv",
+                    "tables/test.contrasts.resolved.tsv",
+                    "tables/test.de_summary.tsv",
+                    "tables/test.normalized_counts.tsv",
+                    "tables/test.sample_metadata.tsv",
+                    "tables/test.size_factors.tsv",
+                    "tables/test.vst.tsv",
+                    "test.dds.rds"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/test.RAP1_UNINDUCED_vs_WT.deseq2.results.tsv",
+                        "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                        "rows": 76,
+                        "first_column_md5": "9e062e7d993d9ecb692dced49867a4ed"
+                    },
+                    {
+                        "file": "tables/test.contrasts.resolved.tsv",
+                        "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                        "rows": 1,
+                        "first_column_md5": "7c59af5acd6b0e236146b6869aed8367"
+                    },
+                    {
+                        "file": "tables/test.de_summary.tsv",
+                        "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                        "rows": 1,
+                        "first_column_md5": "7c59af5acd6b0e236146b6869aed8367"
+                    },
+                    {
+                        "file": "tables/test.normalized_counts.tsv",
+                        "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                        "rows": 76,
+                        "first_column_md5": "9e062e7d993d9ecb692dced49867a4ed"
+                    },
+                    {
+                        "file": "tables/test.sample_metadata.tsv",
+                        "header": "sample\tcondition",
+                        "rows": 5,
+                        "first_column_md5": "3e04f02c7a07f64f45577ef58f59cf21"
+                    },
+                    {
+                        "file": "tables/test.size_factors.tsv",
+                        "header": "sample\tsize_factor",
+                        "rows": 5,
+                        "first_column_md5": "3e04f02c7a07f64f45577ef58f59cf21"
+                    },
+                    {
+                        "file": "tables/test.vst.tsv",
+                        "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                        "rows": 76,
+                        "first_column_md5": "9e062e7d993d9ecb692dced49867a4ed"
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "deseq2",
+                    "analysis_id": "test",
+                    "status": "ok",
+                    "status_reason": null,
+                    "params": {
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "shrink": "ashr",
+                        "batch_col": null,
+                        "min_count": 10,
+                        "min_samples": 1,
+                        "min_replicates": 2,
+                        "allow_missing_samples": false,
+                        "input_type": "txi"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "deseq2.de_table.RAP1_UNINDUCED_vs_WT",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.RAP1_UNINDUCED_vs_WT.deseq2.results.tsv",
+                            "section": "contrast",
+                            "kind": "de_table",
+                            "contrast_id": "RAP1_UNINDUCED_vs_WT",
+                            "title": "Differential expression: RAP1_UNINDUCED_vs_WT",
+                            "caption": "DESeq2 Wald test, RAP1_UNINDUCED against WT (condition), design ~condition; log2FoldChange_shrunk by ashr. 0 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                        },
+                        {
+                            "id": "deseq2.normalized_counts",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.normalized_counts.tsv",
+                            "section": "eda",
+                            "kind": "normalized_counts",
+                            "contrast_id": null,
+                            "title": "Normalized counts",
+                            "caption": "Counts divided by DESeq2 normalization factors (tximport length offsets); genes passing the filter."
+                        },
+                        {
+                            "id": "deseq2.vst",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.vst.tsv",
+                            "section": "eda",
+                            "kind": "vst",
+                            "contrast_id": null,
+                            "title": "Variance-stabilised expression",
+                            "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                        },
+                        {
+                            "id": "deseq2.sample_metadata",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.sample_metadata.tsv",
+                            "section": "eda",
+                            "kind": "sample_metadata",
+                            "contrast_id": null,
+                            "title": "Sample metadata",
+                            "caption": "Metadata rows used, in matrix column order."
+                        },
+                        {
+                            "id": "deseq2.size_factors",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.size_factors.tsv",
+                            "section": "eda",
+                            "kind": "size_factors",
+                            "contrast_id": null,
+                            "title": "Size factors",
+                            "caption": "Median-of-ratios size factors of counts divided by average transcript length."
+                        },
+                        {
+                            "id": "deseq2.dds",
+                            "type": "data",
+                            "format": "rds",
+                            "path": "test.dds.rds",
+                            "section": "eda",
+                            "kind": "dds",
+                            "contrast_id": null,
+                            "title": "DESeq2 object",
+                            "caption": "DESeqDataSet of the primary fit, design ~condition."
+                        },
+                        {
+                            "id": "deseq2.contrasts_resolved",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.contrasts.resolved.tsv",
+                            "section": "multi_contrast",
+                            "kind": "contrasts_resolved",
+                            "contrast_id": null,
+                            "title": "Resolved contrasts",
+                            "caption": "One row per input contrast row, in input order."
+                        },
+                        {
+                            "id": "deseq2.de_summary",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.de_summary.tsv",
+                            "section": "multi_contrast",
+                            "kind": "de_summary",
+                            "contrast_id": null,
+                            "title": "DE summary",
+                            "caption": "Tested contrasts only."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 5,
+                        "n_genes": 125,
+                        "contrasts": [
+                            {
+                                "contrast_id": "RAP1_UNINDUCED_vs_WT",
+                                "n_tested": 76,
+                                "n_up": 0,
+                                "n_down": 0,
+                                "alpha": 0.05,
+                                "lfc_threshold": 1
+                            }
+                        ],
+                        "replicate_correlation": [
+                            {
+                                "group": "RAP1_IAA_30M",
+                                "n": 1,
+                                "min_spearman": null
+                            },
+                            {
+                                "group": "RAP1_UNINDUCED",
+                                "n": 2,
+                                "min_spearman": 0.962
+                            },
+                            {
+                                "group": "WT",
+                                "n": 2,
+                                "min_spearman": 0.969
+                            }
+                        ]
+                    },
+                    "warnings": [
+                        "low_replication:RAP1_UNINDUCED_vs_WT",
+                        "vst_small_matrix_fallback",
+                        "no_degs:RAP1_UNINDUCED_vs_WT"
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+            ]
+        ],
+        "timestamp": "2026-12-08T15:32:47.899961549",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "mus_musculus - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        [
+                            "manifest.json:md5,b2450368cba9aac8f6473d4d93695134",
+                            [
+                                "test.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                            ],
+                            "test.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "4": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "5": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "6": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "7": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "8": [
+                    "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+                ],
+                "bundle": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        [
+                            "manifest.json:md5,b2450368cba9aac8f6473d4d93695134",
+                            [
+                                "test.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "test.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                            ],
+                            "test.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "contrasts": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "dds": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "normalized_counts": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "results": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "sample_metadata": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+                ],
+                "vst": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "vst_batch_corrected": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T15:35:41.556893553",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "mus_musculus - no genes pass filter": {
+        "content": [
+            {
+                "files": [
+                    "manifest.json",
+                    "tables/test.contrasts.resolved.tsv",
+                    "tables/test.de_summary.tsv",
+                    "tables/test.normalized_counts.tsv",
+                    "tables/test.sample_metadata.tsv",
+                    "tables/test.size_factors.tsv",
+                    "tables/test.vst.tsv",
+                    "test.dds.rds"
+                ],
+                "tables": [
+                    {
+                        "file": "tables/test.contrasts.resolved.tsv",
+                        "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                        "rows": 1,
+                        "first_column_md5": "ead3aef07bb8608ca26dce162561b8e9"
+                    },
+                    {
+                        "file": "tables/test.de_summary.tsv",
+                        "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                        "rows": 0,
+                        "first_column_md5": null
+                    },
+                    {
+                        "file": "tables/test.normalized_counts.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 0,
+                        "first_column_md5": null
+                    },
+                    {
+                        "file": "tables/test.sample_metadata.tsv",
+                        "header": "sample\tcondition\tsample_number",
+                        "rows": 6,
+                        "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                    },
+                    {
+                        "file": "tables/test.size_factors.tsv",
+                        "header": "sample\tsize_factor",
+                        "rows": 0,
+                        "first_column_md5": null
+                    },
+                    {
+                        "file": "tables/test.vst.tsv",
+                        "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                        "rows": 0,
+                        "first_column_md5": null
+                    }
+                ],
+                "manifest": {
+                    "schema_version": "1.0",
+                    "module": "deseq2",
+                    "analysis_id": "test",
+                    "status": "empty",
+                    "status_reason": "no_genes_pass_filter",
+                    "params": {
+                        "alpha": 0.05,
+                        "lfc_threshold": 1,
+                        "shrink": "ashr",
+                        "batch_col": null,
+                        "min_count": 100000000,
+                        "min_samples": 3,
+                        "min_replicates": 2,
+                        "allow_missing_samples": false,
+                        "input_type": "counts"
+                    },
+                    "artifacts": [
+                        {
+                            "id": "deseq2.normalized_counts",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.normalized_counts.tsv",
+                            "section": "eda",
+                            "kind": "normalized_counts",
+                            "contrast_id": null,
+                            "title": "Normalized counts",
+                            "caption": "No gene passed the expression filter."
+                        },
+                        {
+                            "id": "deseq2.vst",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.vst.tsv",
+                            "section": "eda",
+                            "kind": "vst",
+                            "contrast_id": null,
+                            "title": "Variance-stabilised expression",
+                            "caption": "No gene passed the expression filter."
+                        },
+                        {
+                            "id": "deseq2.sample_metadata",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.sample_metadata.tsv",
+                            "section": "eda",
+                            "kind": "sample_metadata",
+                            "contrast_id": null,
+                            "title": "Sample metadata",
+                            "caption": "Metadata rows used, in matrix column order. No gene passed the expression filter; no fit was made."
+                        },
+                        {
+                            "id": "deseq2.size_factors",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.size_factors.tsv",
+                            "section": "eda",
+                            "kind": "size_factors",
+                            "contrast_id": null,
+                            "title": "Size factors",
+                            "caption": "No gene passed the expression filter; no fit was made."
+                        },
+                        {
+                            "id": "deseq2.dds",
+                            "type": "data",
+                            "format": "rds",
+                            "path": "test.dds.rds",
+                            "section": "eda",
+                            "kind": "dds",
+                            "contrast_id": null,
+                            "title": "DESeq2 object",
+                            "caption": "Placeholder (NULL): no gene passed the expression filter, so no model was fitted."
+                        },
+                        {
+                            "id": "deseq2.contrasts_resolved",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.contrasts.resolved.tsv",
+                            "section": "multi_contrast",
+                            "kind": "contrasts_resolved",
+                            "contrast_id": null,
+                            "title": "Resolved contrasts",
+                            "caption": "One row per input contrast row, in input order; every contrast is skipped because no gene passed the expression filter."
+                        },
+                        {
+                            "id": "deseq2.de_summary",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "tables/test.de_summary.tsv",
+                            "section": "multi_contrast",
+                            "kind": "de_summary",
+                            "contrast_id": null,
+                            "title": "DE summary",
+                            "caption": "No contrast was tested."
+                        }
+                    ],
+                    "metrics": {
+                        "n_samples": 6,
+                        "n_genes": 1000,
+                        "contrasts": [
+                            
+                        ],
+                        "replicate_correlation": [
+                            {
+                                "group": "hND6",
+                                "n": 3,
+                                "min_spearman": null
+                            },
+                            {
+                                "group": "mCherry",
+                                "n": 3,
+                                "min_spearman": null
+                            }
+                        ]
+                    },
+                    "warnings": [
+                        
+                    ]
+                }
+            },
+            [
+                "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
+            ]
+        ],
+        "timestamp": "2026-12-08T16:35:26.522483559",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

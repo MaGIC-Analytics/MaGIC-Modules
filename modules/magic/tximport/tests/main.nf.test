@@ -1,0 +1,384 @@
+nextflow_process {
+
+    name "Test Process TXIMPORT"
+    script "../main.nf"
+    process "TXIMPORT"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "tximport"
+
+    // Upstream yeast Salmon 1.10.1 results (nf-core/test-datasets): five sample directories.
+    // params are null in setup and then, so the base URL comes from the environment.
+    def testdata_base = System.getenv('NXF_MODULES_TESTDATA_BASE') ?: 'https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/'
+    def salmon_url    = testdata_base + 'genomics/eukaryotes/saccharomyces_cerevisiae/salmon_results.tar.gz'
+    def yeast_samples = ['RAP1_IAA_30M_REP1', 'RAP1_UNINDUCED_REP1', 'RAP1_UNINDUCED_REP2', 'WT_REP1', 'WT_REP2']
+
+    // Name column and NumReads column of one quant.sf, as [ name: reads ]
+    def numReads = { String quant ->
+        def reads = [:]
+        new File(quant).readLines().drop(1).each { line ->
+            def f = line.split('\t')
+            reads[f[0]] = new BigDecimal(f[4])
+        }
+        reads
+    }
+
+    // Rows of a PLAN 6.1 matrix as maps keyed by column name
+    def readMatrix = { Object path ->
+        def lines = new File(path.toString()).readLines()
+        def header = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { line ->
+            def f = line.split('\t', -1) as List
+            [header, f].transpose().collectEntries { kv -> [(kv[0]): kv[1]] }
+        }
+    }
+
+    // Structure of one output table: name, header, row count, md5 of the sorted gene IDs
+    def structureOf = { Object path ->
+        def f = new File(path.toString())
+        def lines = f.readLines()
+        def ids = lines.drop(1).collect { it.split('\t', -1)[0] }.sort()
+        [
+            name    : f.name,
+            header  : lines[0],
+            rows    : lines.size() - 1,
+            gene_md5: java.security.MessageDigest.getInstance('MD5').digest(ids.join('\n').getBytes('UTF-8')).encodeHex().toString()
+        ]
+    }
+
+    // Rewrite every quant.sf under an extracted copy so each transcript ID carries the suffix ".1"
+    def versionQuants = { Object dir ->
+        new File(dir.toString()).listFiles().findAll { it.isDirectory() }.each { sampleDir ->
+            def quant = new File(sampleDir, 'quant.sf')
+            def lines = quant.readLines()
+            quant.text = ([lines[0]] + lines.drop(1).collect { line ->
+                def f = line.split('\t', -1) as List
+                f[0] = f[0] + '.1'
+                f.join('\t')
+            }).join('\n') + '\n'
+        }
+    }
+
+    // Name -> [NumReads, TPM, EffectiveLength] of one quant.sf
+    def quantValues = { String quant ->
+        new File(quant).readLines().drop(1).collectEntries { line ->
+            def f = line.split('\t')
+            [(f[0]): [reads: new BigDecimal(f[4]), tpm: new BigDecimal(f[3]), efflen: new BigDecimal(f[2])]]
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon") {
+
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            def ids = new File("${salmon}/WT_REP1/quant.sf").readLines().drop(1).collect { it.split('\t')[0] }
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.identity.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + ids.collect { "${it}\t${it}\t${it}" }.join('\n') + '\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def counts = process.out.counts[0][1]
+            def rows = readMatrix(counts)
+            def header = new File(counts.toString()).readLines()[0].split('\t') as List
+            def sumsOk = yeast_samples.every { s ->
+                def expected = numReads("${salmon}/${s}/quant.sf").values().sum()
+                def observed = rows.collect { new BigDecimal(it[s]) }.sum()
+                ((observed - expected).abs() / expected) < 1e-6
+            }
+            assertAll(
+                { assert process.success },
+                { assert file(process.out.counts[0][1]).name == 'test.counts.tsv' },
+                { assert file(process.out.tpm[0][1]).name == 'test.tpm.tsv' },
+                { assert file(process.out.lengths[0][1]).name == 'test.lengths.tsv' },
+                { assert file(process.out.txi[0][1]).name == 'test.txi.rds' },
+                { assert header == ['gene_id', 'gene_name'] + yeast_samples },
+                { assert rows.size() == 125 },
+                { assert sumsOk },
+                { assert file(process.out.txi[0][1]).size() > 0 },
+                { assert snapshot(
+                    structureOf(process.out.counts[0][1]),
+                    structureOf(process.out.tpm[0][1]),
+                    structureOf(process.out.lengths[0][1]),
+                    process.out.versions
+                ).match() }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - two transcripts one gene") {
+
+        def salmon
+        def tx2gene
+        def pairTx
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            def reads = numReads("${salmon}/WT_REP1/quant.sf")
+            // the two transcripts with the most reads in WT_REP1 (ties by name) become GENE_AB
+            pairTx = reads.entrySet().sort { a, b -> b.value <=> a.value ?: a.key <=> b.key }.take(2).collect { it.key }
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.pair.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + reads.keySet().collect { id ->
+                pairTx.contains(id) ? "${id}\tGENE_AB\tgeneAB" : "${id}\t${id}\t${id}"
+            }.join('\n') + '\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def rows = readMatrix(process.out.counts[0][1])
+            def ab = rows.find { it.gene_id == 'GENE_AB' }
+            def abOk = yeast_samples.every { s ->
+                def reads = numReads("${salmon}/${s}/quant.sf")
+                def expected = reads[pairTx[0]] + reads[pairTx[1]]
+                (new BigDecimal(ab[s]) - expected).abs() <= 1e-6 * (expected.abs() + 1)
+            }
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 124 },
+                { assert ab != null },
+                { assert ab.gene_name == 'geneAB' },
+                { assert abOk }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - two column tx2gene") {
+
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            def ids = new File("${salmon}/WT_REP1/quant.sf").readLines().drop(1).collect { it.split('\t')[0] }
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.two_column.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\n" + ids.collect { "${it}\t${it}" }.join('\n') + '\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def rows = readMatrix(process.out.counts[0][1])
+            assertAll(
+                { assert process.success },
+                { assert rows.size() == 125 },
+                { assert rows.every { it.gene_name == it.gene_id } },
+                { assert readMatrix(process.out.tpm[0][1]).every { it.gene_name == it.gene_id } }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - no matching transcripts") {
+
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.nomatch.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + (1..5).collect { "NOPE_TX${it}\tNOPE_G${it}\tnope${it}" }.join('\n') + '\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr + [process.errorReport ?: '']).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains('TXIMPORT input error:') }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - versioned quant IDs, unversioned tx2gene") {
+
+        def salmon
+        def original
+        def tx2gene
+        setup {
+            original = extract(salmon_url, extractDir: "${launchDir}/salmon_original")
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_versioned")
+            versionQuants(salmon)
+            def ids = new File("${original}/WT_REP1/quant.sf").readLines().drop(1).collect { it.split('\t')[0] }
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.unversioned.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + ids.collect { "${it}\t${it}\t${it}" }.join('\n') + '\n'
+            // the matching fixture: the same quantifications without versions, matched exactly
+            run("TXIMPORT", alias: "TXIMPORT_EXACT") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], files('${original}/*', type: 'dir') ]
+                    input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def counts = readMatrix(process.out.counts[0][1])
+            def taskDir = new File(process.out.counts[0][1].toString()).parentFile
+            def err = new File(taskDir, '.command.err').text
+            // the TXIMPORT_EXACT task ran in the same work directory; find its three tables
+            def exactDir = null
+            taskDir.parentFile.parentFile.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                if (f.name == 'test.counts.tsv' && f.parentFile.canonicalPath != taskDir.canonicalPath) exactDir = f.parentFile
+            }
+            def sameTables = exactDir != null && ['counts', 'tpm', 'lengths'].every { t ->
+                new File(exactDir, "test.${t}.tsv").text == new File(taskDir, "test.${t}.tsv").text
+            }
+            def sameAsUnversioned = yeast_samples.every { s ->
+                def q = quantValues("${original}/${s}/quant.sf")
+                counts.every { r -> q[r.gene_id] != null && (new BigDecimal(r[s]) - q[r.gene_id].reads).abs() <= 1e-6 * (q[r.gene_id].reads.abs() + 1) }
+            }
+            assertAll(
+                { assert process.success },
+                { assert counts.size() == 125 },
+                { assert counts.collect { it.gene_id } as Set == quantValues("${original}/WT_REP1/quant.sf").keySet() },
+                { assert counts.every { it.gene_name == it.gene_id } },
+                { assert sameAsUnversioned },
+                { assert exactDir != null },
+                { assert sameTables },
+                { assert err.contains('TXIMPORT WARNING: transcript_version_suffixes_removed - no transcript ID of the quantification files matched the tx2gene table exactly (0 of 125 matched)') },
+                { assert err.contains('removed from the transcript IDs of both the quantification files and the tx2gene table: 125 of 125 matched') },
+                { assert err.contains('[tximport] 0 of 125 transcripts in the quantification files have no tx2gene entry and are dropped') }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - versioned quant IDs, no match after stripping") {
+
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_versioned")
+            versionQuants(salmon)
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.nomatch_versioned.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + (1..5).collect { "NOPE_TX${it}.1\tNOPE_G${it}\tnope${it}" }.join('\n') + '\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr + [process.errorReport ?: '']).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains('TXIMPORT input error:') },
+                { assert output.contains('also not after removing version suffixes') }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - version stripping collision") {
+
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_versioned")
+            versionQuants(salmon)
+            def ids = new File("${salmon}/WT_REP1/quant.sf").readLines().drop(1).collect { it.split('\t')[0].replaceAll(/\.1\z/, '') }
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.collision.tsv"
+            // every ID carries ".2" (no exact match), and YAL001C appears again as YAL001C.3
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + ids.collect { "${it}.2\t${it}\t${it}" }.join('\n') + '\nYAL001C.3\tYAL001C\tYAL001C\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr + [process.errorReport ?: '']).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains('TXIMPORT input error:') },
+                { assert output.contains("'YAL001C.2' and 'YAL001C.3'") }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - stub") {
+
+        options "-stub"
+
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.stub.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\nYAL069W\tYAL069W\tYAL069W\n"
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

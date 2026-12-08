@@ -1,0 +1,1177 @@
+nextflow_process {
+
+    name "Test Process DESEQ2"
+    script "../main.nf"
+    process "DESEQ2"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "deseq2"
+    tag "tximport"
+
+    // ---------------------------------------------------------------------------------------
+    // Fixture text. Small design tables are written by each test into ${launchDir}/designs/.
+    // ---------------------------------------------------------------------------------------
+    def testdata_base = System.getenv('NXF_MODULES_TESTDATA_BASE') ?: 'https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/'
+    def salmon_url    = testdata_base + 'genomics/eukaryotes/saccharomyces_cerevisiae/salmon_results.tar.gz'
+    def magic_base    = System.getenv('MAGIC_TESTDATA_BASE')
+    def CONTRASTS_HEADER = 'contrast_id,variable,reference,target,formula,comparison'
+    def SRP = ['SRX8042381', 'SRX8042382', 'SRX8042383', 'SRX8042384', 'SRX8042385', 'SRX8042386']
+    def COND = ['mCherry', 'mCherry', 'mCherry', 'hND6', 'hND6', 'hND6']
+    def RESULTS_HEADER  = ['gene_id', 'gene_name', 'baseMean', 'log2FoldChange', 'lfcSE', 'stat', 'pvalue', 'padj', 'log2FoldChange_shrunk']
+    def RESOLVED_HEADER = ['contrast_id', 'variable', 'reference', 'target', 'formula', 'comparison', 'resolved_formula', 'resolved_as', 'shrinkage_used', 'note']
+    def SUMMARY_HEADER  = ['contrast_id', 'n_tested', 'n_up', 'n_down', 'alpha', 'lfc_threshold']
+
+    // metadata CSV text from a header and a list of rows (lists of values)
+    def csv = { List header, List rows -> ([header.join(',')] + rows.collect { it.join(',') }).join('\n') + '\n' }
+    def writeDesign = { Object launch, String name, String text ->
+        def dir = new File("${launch}/designs")
+        dir.mkdirs()
+        def f = new File(dir, name)
+        f.text = text
+        f.toString()
+    }
+    def metaBatch = { List batches -> csv(['sample', 'condition', 'batch'], (0..5).collect { [SRP[it], COND[it], batches[it]] }) }
+    def metaPlain = { csv(['sample', 'condition'], (0..5).collect { [SRP[it], COND[it]] }) }
+
+    // ---------------------------------------------------------------------------------------
+    // Readers
+    // ---------------------------------------------------------------------------------------
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l ->
+            def f = l.split('\t', -1) as List
+            [h, f].transpose().collectEntries { kv -> [(kv[0]): kv[1]] }
+        }
+    }
+    def headerOf = { Object p -> new File(p.toString()).readLines()[0].split('\t', -1) as List }
+    def table = { Object bundle, String name -> "${bundle}/tables/test.${name}".toString() }
+    def taskText = { Object bundle, String name -> new File(new File(bundle.toString()).parentFile, name).text }
+    def fitLines = { Object bundle -> taskText(bundle, '.command.out').readLines().findAll { it.startsWith('[deseq2] fit ') } }
+    def errLines = { Object bundle -> taskText(bundle, '.command.err').readLines() }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def resultFiles = { Object bundle -> new File("${bundle}/tables").list().findAll { it.endsWith('.deseq2.results.tsv') }.sort() }
+    def num = { String s -> s == 'NA' ? null : Double.parseDouble(s) }
+    def degCounts = { Object p, double alpha, double lfc ->
+        def up = 0; def down = 0
+        tsv(p).each { r ->
+            def padj = num(r.padj); def l = num(r.log2FoldChange)
+            if (padj != null && l != null && padj < alpha && Math.abs(l) >= lfc) { if (l > 0) up++ else if (l < 0) down++ }
+        }
+        [up, down]
+    }
+
+    // Spearman correlation with average ranks for ties
+    def ranks = { List<Double> x ->
+        def idx = (0..<x.size()).toList().sort { a, b -> x[a] <=> x[b] }
+        def r = new double[x.size()]
+        int i = 0
+        while (i < idx.size()) {
+            int j = i
+            while (j + 1 < idx.size() && x[idx[j + 1]] == x[idx[i]]) j++
+            double avg = (i + j) / 2.0d + 1.0d
+            for (int k = i; k <= j; k++) r[idx[k]] = avg
+            i = j + 1
+        }
+        r as List
+    }
+    def pearson = { List a, List b ->
+        int n = a.size()
+        double ma = a.sum() / n; double mb = b.sum() / n
+        double sab = 0, saa = 0, sbb = 0
+        for (int k = 0; k < n; k++) { sab += (a[k] - ma) * (b[k] - mb); saa += (a[k] - ma) ** 2; sbb += (b[k] - mb) ** 2 }
+        sab / Math.sqrt(saa * sbb)
+    }
+    def minSpearman = { Object normPath, List samples ->
+        def rows = tsv(normPath)
+        def cols = samples.collect { s -> rows.collect { Double.parseDouble(it[s]) } }
+        def values = []
+        for (int a = 0; a < cols.size(); a++) for (int b = a + 1; b < cols.size(); b++) values << pearson(ranks(cols[a]), ranks(cols[b]))
+        values.min()
+    }
+
+    // Structure snapshot of a bundle: no checksum of numeric content (PLAN 14.6; brief 5 item 16)
+    def md5 = { String s -> java.security.MessageDigest.getInstance('MD5').digest(s.getBytes('UTF-8')).encodeHex().toString() }
+    def structure = { Object bundle ->
+        def root = new File(bundle.toString())
+        def files = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { files << root.toPath().relativize(it.toPath()).toString() }
+        files = files.sort()
+        def tables = files.findAll { it.endsWith('.tsv') }.collect { rel ->
+            def lines = new File(root, rel).readLines()
+            [file: rel, header: lines[0], rows: lines.size() - 1, first_column_md5: lines.size() > 1 ? md5(lines.drop(1).collect { it.split('\t', -1)[0] }.sort().join('\n')) : null]
+        }
+        def manifest = MagicManifest.read(root)
+        manifest.metrics?.replicate_correlation?.each { g ->
+            if (g.min_spearman != null) g.min_spearman = (g.min_spearman as BigDecimal).setScale(3, java.math.RoundingMode.HALF_UP)
+        }
+        [files: files, tables: tables, manifest: manifest]
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("mus_musculus - counts only") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'mCherry_vs_hND6,condition,hND6,mCherry,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [],
+                    file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true),
+                    file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def fwd = tsv(table(b, 'hND6_vs_mCherry.deseq2.results.tsv')).collectEntries { [(it.gene_id): it] }
+            def rev = tsv(table(b, 'mCherry_vs_hND6.deseq2.results.tsv')).collectEntries { [(it.gene_id): it] }
+            def norm = tsv(table(b, 'normalized_counts.tsv'))
+            def ids = norm.collect { it.gene_id } as Set
+            def summary = tsv(table(b, 'de_summary.tsv')).collectEntries { [(it.contrast_id): it] }
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            def sampleHeader = ['gene_id', 'gene_name'] + SRP
+            def rc = m.metrics.replicate_correlation
+            assertAll(
+                { assert process.success },
+                { assert new File(b.toString()).name == 'test.deseq2' },
+                { assert resultFiles(b) == ['test.hND6_vs_mCherry.deseq2.results.tsv', 'test.mCherry_vs_hND6.deseq2.results.tsv'] },
+                { assert headerOf(table(b, 'hND6_vs_mCherry.deseq2.results.tsv')) == RESULTS_HEADER },
+                { assert headerOf(table(b, 'mCherry_vs_hND6.deseq2.results.tsv')) == RESULTS_HEADER },
+                { assert headerOf(table(b, 'contrasts.resolved.tsv')) == RESOLVED_HEADER },
+                { assert headerOf(table(b, 'de_summary.tsv')) == SUMMARY_HEADER },
+                { assert headerOf(table(b, 'size_factors.tsv')) == ['sample', 'size_factor'] },
+                { assert headerOf(table(b, 'normalized_counts.tsv')) == sampleHeader },
+                { assert headerOf(table(b, 'vst.tsv')) == sampleHeader },
+                { assert headerOf(table(b, 'sample_metadata.tsv')) == ['sample', 'condition', 'sample_number'] },
+                { assert tsv(table(b, 'sample_metadata.tsv')).collect { it.sample } == SRP },
+                { assert tsv(table(b, 'vst.tsv')).collect { it.gene_id } as Set == ids },
+                { assert fwd.keySet() == ids && rev.keySet() == ids },
+                { assert fitLines(b).size() == 1 },
+                { assert resolved.every { it.resolved_formula == '~condition' } },
+                { assert ids.every { g -> Math.abs(num(fwd[g].log2FoldChange) + num(rev[g].log2FoldChange)) < 1e-8 } },
+                { assert ids.every { g -> fwd[g].padj == rev[g].padj } },
+                { assert ['hND6_vs_mCherry', 'mCherry_vs_hND6'].every { c ->
+                    def counts = degCounts(table(b, "${c}.deseq2.results.tsv"), 0.05d, 1.0d)
+                    def mc = m.metrics.contrasts.find { it.contrast_id == c }
+                    counts == [summary[c].n_up as int, summary[c].n_down as int] && counts == [mc.n_up, mc.n_down]
+                } },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' && m.status_reason == null },
+                { assert m.params.input_type == 'counts' },
+                { assert m.params.min_replicates == 2 },
+                { assert m.params.allow_missing_samples == false },
+                { assert process.out.vst_batch_corrected == [] },
+                { assert !new File(table(b, 'vst_batch_corrected.tsv')).exists() },
+                { assert ids.size() >= 1000 || m.warnings.contains('vst_small_matrix_fallback') },
+                { assert !m.warnings.any { it.startsWith('contrast_skipped_') || it.startsWith('low_replication') || it.startsWith('design_unfittable_after_drop') || it.startsWith('samples_missing_from_matrix') } },
+                { assert !new File(table(b, 'samples_removed.tsv')).exists() },
+                { assert rc.collect { it.group } == ['hND6', 'mCherry'] },
+                { assert rc.every { it.n == 3 } },
+                { assert rc.every { g -> Math.abs(g.min_spearman - minSpearman(table(b, 'normalized_counts.tsv'), SRP.findAll { s -> COND[SRP.indexOf(s)] == g.group })) < 1e-6 } },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - txi") {
+        def metaFile
+        def con
+        def salmon
+        def tx2gene
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            def ids = new File("${salmon}/WT_REP1/quant.sf").readLines().drop(1).collect { it.split('\t')[0] }
+            tx2gene = writeDesign(launchDir, 'tx2gene.tsv', "transcript_id\tgene_id\tgene_name\n" + ids.collect { "${it}\t${it}\t${it}" }.join('\n') + '\n')
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition'], [
+                ['RAP1_IAA_30M_REP1', 'RAP1_IAA_30M'], ['RAP1_UNINDUCED_REP1', 'RAP1_UNINDUCED'], ['RAP1_UNINDUCED_REP2', 'RAP1_UNINDUCED'],
+                ['WT_REP1', 'WT'], ['WT_REP2', 'WT']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'RAP1_UNINDUCED_vs_WT,condition,WT,RAP1_UNINDUCED,,'].join('\n') + '\n')
+            run("TXIMPORT") {
+                script "../../tximport/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                    input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = TXIMPORT.out.counts.join(TXIMPORT.out.txi).map { meta, counts, txi ->
+                    [ meta, counts, txi, file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                }
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def sf = tsv(table(b, 'size_factors.tsv'))
+            def rc = m.metrics.replicate_correlation
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.params.input_type == 'txi' },
+                { assert m.warnings.contains('vst_small_matrix_fallback') },
+                { assert m.warnings.contains('low_replication:RAP1_UNINDUCED_vs_WT') },
+                { assert sf.size() == 5 && sf.every { r -> def v = num(r.size_factor); v != null && !v.isNaN() && !v.isInfinite() && v > 0 } },
+                { assert rc.collect { it.group } == ['RAP1_IAA_30M', 'RAP1_UNINDUCED', 'WT'] },
+                { assert rc.find { it.group == 'RAP1_IAA_30M' }.n == 1 },
+                { assert rc.find { it.group == 'RAP1_IAA_30M' }.min_spearman == null },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - batch_col") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaBatch(['b1', 'b2', 'b1', 'b1', 'b2', 'b2']))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def vst = tsv(table(b, 'vst.tsv'))
+            def corrected = tsv(table(b, 'vst_batch_corrected.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert tsv(table(b, 'contrasts.resolved.tsv'))[0].resolved_formula == '~batch + condition' },
+                { assert process.out.vst_batch_corrected.size() == 1 },
+                { assert headerOf(table(b, 'vst_batch_corrected.tsv')) == headerOf(table(b, 'vst.tsv')) },
+                { assert corrected.collect { it.gene_id } == vst.collect { it.gene_id } },
+                { assert (0..<vst.size()).any { i -> SRP.any { s -> Math.abs(num(vst[i][s]) - num(corrected[i][s])) > 1e-9 } } }
+            )
+        }
+    }
+
+    test("mus_musculus - batch_col column absent") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert tsv(table(b, 'contrasts.resolved.tsv'))[0].resolved_formula == '~condition' },
+                { assert m.warnings.contains('batch_col_missing') },
+                { assert process.out.vst_batch_corrected == [] }
+            )
+        }
+    }
+
+    test("mus_musculus - formula override") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaBatch(['b1', 'b2', 'b1', 'b1', 'b2', 'b2']))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'adj,condition,mCherry,hND6,,',
+                'unadj,condition,mCherry,hND6,~ condition,',
+                'batch_b2_vs_b1,batch,b1,b2,~ batch + condition,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv')).collectEntries { [(it.contrast_id): it] }
+            def adj = tsv(table(b, 'adj.deseq2.results.tsv')).collectEntries { [(it.gene_id): it.pvalue] }
+            def unadj = tsv(table(b, 'unadj.deseq2.results.tsv')).collectEntries { [(it.gene_id): it.pvalue] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert fitLines(b).size() == 2 },
+                { assert fitLines(b)[0].endsWith(': ~batch + condition') },
+                { assert resolved.adj.resolved_formula == resolved.batch_b2_vs_b1.resolved_formula },
+                { assert resolved.unadj.resolved_formula == '~condition' },
+                { assert adj.keySet().any { g -> adj[g] != unadj[g] } },
+                { assert MagicManifest.read(b).artifacts.find { it.kind == 'vst' }.caption.contains('~batch + condition') }
+            )
+        }
+    }
+
+    test("mus_musculus - interaction - apeglm") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaBatch(['b1', 'b2', 'b1', 'b1', 'b2', 'b2']))
+            def F_INT = '~ batch + condition + batch:condition'
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                "interaction,condition,mCherry,hND6,${F_INT},batchb2.conditionhND6",
+                "hND6_in_b2,condition,mCherry,hND6,${F_INT},conditionhND6 + batchb2.conditionhND6",
+                "hND6_in_b1,condition,mCherry,hND6,${F_INT},"].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--shrink apeglm' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            def b1Note = resolved.find { it.contrast_id == 'hND6_in_b1' }.note
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert resolved.collect { it.resolved_as } == ['coefficient', 'numeric_contrast', 'contrast'] },
+                { assert resolved.collect { it.shrinkage_used } == ['apeglm', 'ashr', 'apeglm'] },
+                { assert m.warnings.contains('apeglm_fallback_ashr:hND6_in_b2') },
+                { assert m.warnings.count { it.startsWith('apeglm_fallback_ashr:') } == 1 },
+                { assert b1Note.contains('batch') && b1Note.contains('b1') },
+                { assert fitLines(b).size() == 1 }
+            )
+        }
+    }
+
+    test("mus_musculus - shrink none") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--shrink none' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def rows = tsv(table(b, 'hND6_vs_mCherry.deseq2.results.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert rows.every { it.log2FoldChange_shrunk == it.log2FoldChange } },
+                { assert tsv(table(b, 'contrasts.resolved.tsv'))[0].shrinkage_used == 'none' }
+            )
+        }
+    }
+
+    test("mus_musculus - zero DEGs") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--lfc_threshold 1000' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def mc = m.metrics.contrasts[0]
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert mc.n_up == 0 && mc.n_down == 0 },
+                { assert m.warnings.contains('no_degs:hND6_vs_mCherry') },
+                { assert tsv(table(b, 'hND6_vs_mCherry.deseq2.results.tsv')).size() == mc.n_tested },
+                { assert mc.n_tested == tsv(table(b, 'normalized_counts.tsv')).size() }
+            )
+        }
+    }
+
+    test("mus_musculus - confounded batch - correction skipped") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaBatch(['c1', 'c1', 'c1', 'c2', 'c2', 'c2']))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,~ condition,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert MagicManifest.read(b).warnings.contains('batch_correction_skipped_confounded') },
+                { assert process.out.vst_batch_corrected == [] },
+                { assert process.out.vst.size() == 1 }
+            )
+        }
+    }
+
+    test("mus_musculus - confounded batch - default design fails") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaBatch(['c1', 'c1', 'c1', 'c2', 'c2', 'c2']))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('full rank') }
+            )
+        }
+    }
+
+    test("mus_musculus - unknown level fails") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'bad_level,condition,mCherry,notalevel,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('bad_level') },
+                { assert out.contains('notalevel') }
+            )
+        }
+    }
+
+    test("mus_musculus - matrix sample missing from metadata fails") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition'], (0..4).collect { [SRP[it], COND[it]] }))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('SRX8042386') }
+            )
+        }
+    }
+
+    test("mus_musculus - metadata sample missing from matrix fails") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaPlain() + 'SRX8042398,ghost\nSRX8042399,ghost\n')
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('SRX8042398') },
+                { assert out.contains('SRX8042399') }
+            )
+        }
+    }
+
+    test("mus_musculus - allow missing samples") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaPlain() + 'SRX8042398,ghost\nSRX8042399,ghost\n')
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'ghost_vs_mCherry,condition,mCherry,ghost,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def removedArtifact = m.artifacts.find { it.id == 'deseq2.samples_removed' }
+            def ghost = tsv(table(b, 'contrasts.resolved.tsv')).find { it.contrast_id == 'ghost_vs_mCherry' }
+            def missingLine = errLines(b).find { it.startsWith('DESEQ2 WARNING: samples_missing_from_matrix') }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert m.warnings.take(2) == ['samples_missing_from_matrix:2', 'contrast_skipped_low_replicates:ghost_vs_mCherry'] },
+                { assert !m.warnings.contains('design_unfittable_after_drop') },
+                { assert new File(table(b, 'samples_removed.tsv')).text == 'sample\nSRX8042398\nSRX8042399\n' },
+                { assert removedArtifact != null },
+                { assert removedArtifact.type == 'table' && removedArtifact.section == 'eda' && removedArtifact.kind == 'samples_removed' && removedArtifact.contrast_id == null },
+                { assert removedArtifact.path == 'tables/test.samples_removed.tsv' },
+                { assert missingLine != null && missingLine.contains('SRX8042398') && missingLine.contains('SRX8042399') },
+                { assert resultFiles(b) == ['test.hND6_vs_mCherry.deseq2.results.tsv'] },
+                { assert ghost.resolved_as == 'skipped' && ghost.shrinkage_used == 'NA' },
+                { assert tsv(table(b, 'sample_metadata.tsv')).size() == 6 },
+                { assert m.metrics.n_samples == 6 },
+                { assert m.metrics.contrasts.collect { it.contrast_id } == ['hND6_vs_mCherry'] },
+                { assert tsv(table(b, 'de_summary.tsv')).size() == 1 },
+                { assert m.metrics.replicate_correlation.find { it.group == 'ghost' } == [group: 'ghost', n: 0, min_spearman: null] },
+                { assert m.params.allow_missing_samples == true },
+                { assert fitLines(b).size() == 1 }
+            )
+        }
+    }
+
+    test("mus_musculus - low replicates - skip, low_replication and comparison rows") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition'],
+                (0..5).collect { [SRP[it], ['mCherry', 'mCherry', 'mCherry', 'hND6', 'hND6', 'solo'][it]] }))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'solo_vs_mCherry,condition,mCherry,solo,,',
+                'solo_coef,condition,mCherry,solo,~ condition,condition_solo_vs_mCherry'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            def rc = m.metrics.replicate_correlation
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert resolved.collect { it.resolved_as } == ['contrast', 'skipped', 'coefficient'] },
+                { assert m.warnings.take(2) == ['low_replication:hND6_vs_mCherry', 'contrast_skipped_low_replicates:solo_vs_mCherry'] },
+                { assert !m.warnings.any { (it.startsWith('contrast_skipped_low_replicates') || it.startsWith('low_replication')) && it.contains('solo_coef') } },
+                { assert resolved[2].note.contains('not group-checked') },
+                { assert resultFiles(b) == ['test.hND6_vs_mCherry.deseq2.results.tsv', 'test.solo_coef.deseq2.results.tsv'] },
+                { assert rc.collect { it.group } == ['hND6', 'mCherry', 'solo'] },
+                { assert rc.collect { it.n } == [2, 3, 1] },
+                { assert rc[2].min_spearman == null },
+                { assert fitLines(b).size() == 1 }
+            )
+        }
+    }
+
+    test("mus_musculus - no contrast testable") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--min_replicates 4' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'empty' && m.status_reason == 'no_contrasts_testable' },
+                { assert process.out.results == [] },
+                { assert ['bundle', 'vst', 'normalized_counts', 'sample_metadata', 'contrasts', 'dds'].every { process.out[it].size() == 1 } },
+                { assert resultFiles(b) == [] },
+                { assert tsv(table(b, 'contrasts.resolved.tsv'))[0].resolved_as == 'skipped' },
+                { assert m.warnings.contains('contrast_skipped_low_replicates:hND6_vs_mCherry') },
+                { assert new File(table(b, 'de_summary.tsv')).readLines() == [SUMMARY_HEADER.join('\t')] },
+                { assert m.metrics.contrasts == [] },
+                { assert fitLines(b).size() == 1 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - design unfittable after removal") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition', 'lane'],
+                (0..5).collect { [SRP[it], COND[it], 'L1'] } + [['SRX8042398', 'mCherry', 'L2'], ['SRX8042399', 'hND6', 'L2']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'lane_adj,condition,mCherry,hND6,~ lane + condition,',
+                'L2_vs_L1,lane,L1,L2,~ lane + condition,',
+                'plain,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            def dropLine = errLines(b).find { it.startsWith('DESEQ2 WARNING: design_unfittable_after_drop') }
+            def rowCodes = m.warnings.drop(4).findAll { it.startsWith('contrast_skipped_') || it.startsWith('low_replication') }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert m.warnings.take(4) == ['samples_missing_from_matrix:2', 'design_unfittable_after_drop',
+                                                'contrast_skipped_unfittable_design:lane_adj', 'contrast_skipped_unfittable_design:L2_vs_L1'] },
+                { assert rowCodes == [] },
+                { assert resolved.collect { it.resolved_as } == ['skipped', 'skipped', 'contrast'] },
+                { assert resolved.take(2).every { it.resolved_formula == '~lane + condition' && it.shrinkage_used == 'NA' } },
+                { assert resultFiles(b) == ['test.plain.deseq2.results.tsv'] },
+                { assert fitLines(b).size() == 2 },
+                { assert fitLines(b).any { it.endsWith(': ~1') } },
+                { assert headerOf(table(b, 'normalized_counts.tsv')).drop(2) == SRP },
+                { assert headerOf(table(b, 'vst.tsv')).drop(2) == SRP },
+                { assert tsv(table(b, 'size_factors.tsv')).collect { it.sample } == SRP },
+                { assert new File(table(b, 'samples_removed.tsv')).readLines().drop(1) == ['SRX8042398', 'SRX8042399'] },
+                { assert m.metrics.replicate_correlation.collect { [it.group, it.n] } == [['hND6', 3], ['mCherry', 3]] },
+                { assert dropLine != null && dropLine.contains('~lane + condition') && dropLine.contains('lane') }
+            )
+        }
+    }
+
+    test("mus_musculus - design unfittable after removal - nothing testable") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition', 'lane'],
+                (0..5).collect { [SRP[it], COND[it], 'L1'] } + [['SRX8042398', 'mCherry', 'L2'], ['SRX8042399', 'hND6', 'L2']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'lane_adj,condition,mCherry,hND6,~ lane + condition,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'empty' && m.status_reason == 'no_contrasts_testable' },
+                { assert process.out.results == [] },
+                { assert m.warnings.take(3) == ['samples_missing_from_matrix:2', 'design_unfittable_after_drop', 'contrast_skipped_unfittable_design:lane_adj'] },
+                { assert ['vst', 'normalized_counts', 'sample_metadata', 'dds'].every { process.out[it].size() == 1 } },
+                { assert new File(table(b, 'size_factors.tsv')).exists() },
+                { assert fitLines(b) == ['[deseq2] fit 1/1: ~1'] },
+                { assert new File(table(b, 'de_summary.tsv')).readLines() == [SUMMARY_HEADER.join('\t')] },
+                { assert m.metrics.contrasts == [] }
+            )
+        }
+    }
+
+    test("mus_musculus - rank-deficient before removal fails") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition', 'lane'],
+                (0..5).collect { [SRP[it], COND[it], 'L1'] } + [['SRX8042398', 'ghost', 'L2'], ['SRX8042399', 'ghost', 'L2']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'lane_adj,condition,mCherry,hND6,~ lane + condition,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('full rank') }
+            )
+        }
+    }
+
+    test("mus_musculus - no residual df after removal") {
+        def metaFile
+        def con
+        setup {
+            // ~ subject + condition has 6 coefficients: fittable on the 8 metadata rows, no residual df on the 6 matrix samples
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition', 'subject'],
+                (0..5).collect { [SRP[it], COND[it], ['s1', 's2', 's3', 's4', 's5', 's1'][it]] } +
+                [['SRX8042398', 'mCherry', 's4'], ['SRX8042399', 'hND6', 's2']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'paired,condition,mCherry,hND6,~ subject + condition,',
+                'plain,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert m.warnings.take(3) == ['samples_missing_from_matrix:2', 'design_unfittable_after_drop', 'contrast_skipped_unfittable_design:paired'] },
+                { assert !m.warnings.any { it.contains(':plain') && (it.startsWith('contrast_skipped_') || it.startsWith('low_replication')) } },
+                { assert resolved.collect { it.resolved_as } == ['skipped', 'contrast'] },
+                { assert resolved[0].resolved_formula == '~subject + condition' && resolved[0].shrinkage_used == 'NA' },
+                { assert resolved[0].note.contains('no residual degrees of freedom') },
+                { assert fitLines(b) == ['[deseq2] fit 1/2: ~1', '[deseq2] fit 2/2: ~condition'] },
+                { assert resultFiles(b) == ['test.plain.deseq2.results.tsv'] },
+                { assert headerOf(table(b, 'normalized_counts.tsv')).drop(2) == SRP },
+                { assert headerOf(table(b, 'vst.tsv')).drop(2) == SRP },
+                { assert tsv(table(b, 'size_factors.tsv')).collect { it.sample } == SRP },
+                { assert MagicManifest.read(b).artifacts.find { it.kind == 'vst' }.caption.contains('~1 (stand-in') }
+            )
+        }
+    }
+
+    test("mus_musculus - no residual df on the full metadata fails") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition', 'subject'],
+                (0..5).collect { [SRP[it], COND[it], ['s1', 's2', 's3', 's4', 's5', 's1'][it]] }))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'paired,condition,mCherry,hND6,~ subject + condition,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('~subject + condition') },
+                { assert out.contains('no residual degrees of freedom') }
+            )
+        }
+    }
+
+    test("mus_musculus - base level when the first reference has no samples") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaPlain() + 'SRX8042398,ghost\nSRX8042399,ghost\n')
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'mCherry_vs_ghost,condition,ghost,mCherry,,',
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'mCherry_vs_hND6,condition,hND6,mCherry,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples --shrink apeglm' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv')).collectEntries { [(it.contrast_id): it] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert resolved.mCherry_vs_ghost.resolved_as == 'skipped' },
+                { assert resolved.mCherry_vs_ghost.note.contains('reference level ghost of condition has no remaining samples') },
+                { assert resolved.mCherry_vs_ghost.note.contains('base level of condition is mCherry, set by row hND6_vs_mCherry') },
+                { assert resolved.hND6_vs_mCherry.note.contains('set by this row because the reference of earlier row(s) mCherry_vs_ghost has no remaining samples') },
+                { assert resolved.hND6_vs_mCherry.shrinkage_used == 'apeglm' },
+                { assert resolved.mCherry_vs_hND6.shrinkage_used == 'ashr' },
+                { assert resolved.mCherry_vs_hND6.note.contains('(set by row hND6_vs_mCherry)') },
+                { assert m.warnings.contains('apeglm_fallback_ashr:mCherry_vs_hND6') },
+                { assert fitLines(b).size() == 1 }
+            )
+        }
+    }
+
+    test("mus_musculus - numeric-coded batch is a factor") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', metaBatch(['1', '2', '3', '1', '2', '3']))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'b3_vs_b1,batch,1,3,~ batch + condition,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert resolved.every { it.resolved_formula == '~batch + condition' } },
+                { assert fitLines(b).size() == 1 },
+                { assert resolved[1].resolved_as == 'contrast' },
+                { assert resultFiles(b).contains('test.b3_vs_b1.deseq2.results.tsv') },
+                { assert m.warnings.contains('low_replication:b3_vs_b1') },
+                { assert m.params.min_samples == 2 },
+                { assert process.out.vst_batch_corrected.size() == 1 },
+                { assert tsv(table(b, 'sample_metadata.tsv')).collect { it.batch } == ['1', '2', '3', '1', '2', '3'] }
+            )
+        }
+    }
+
+    test("mus_musculus - no genes pass filter") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--min_count 100000000' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def header = (['gene_id', 'gene_name'] + SRP).join('\t')
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'empty' && m.status_reason == 'no_genes_pass_filter' },
+                { assert process.out.results == [] },
+                { assert resultFiles(b) == [] },
+                { assert new File(table(b, 'normalized_counts.tsv')).readLines() == [header] },
+                { assert new File(table(b, 'vst.tsv')).readLines() == [header] },
+                { assert fitLines(b) == [] },
+                { assert m.metrics.replicate_correlation == [[group: 'hND6', n: 3, min_spearman: null], [group: 'mCherry', n: 3, min_spearman: null]] },
+                { assert tsv(table(b, 'sample_metadata.tsv')).collect { it.sample } == SRP },
+                { assert tsv(table(b, 'contrasts.resolved.tsv')).collect { [it.contrast_id, it.resolved_as, it.shrinkage_used] } == [['hND6_vs_mCherry', 'skipped', 'NA']] },
+                { assert tsv(table(b, 'contrasts.resolved.tsv'))[0].note.startsWith('skipped: no gene passed the expression filter') },
+                { assert new File(table(b, 'de_summary.tsv')).readLines() == [SUMMARY_HEADER.join('\t')] },
+                { assert !m.warnings.any { it.startsWith('contrast_skipped_') } },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - no genes pass filter - earlier conditions are recorded") {
+        def metaFile
+        def con
+        setup {
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition'],
+                (0..5).collect { [SRP[it], ['mCherry', 'mCherry', 'mCherry', 'hND6', 'hND6', 'solo'][it]] } + [['SRX8042398', 'ghost']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'solo_vs_mCherry,condition,mCherry,solo,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--allow_missing_samples --min_count 100000000' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'empty' && m.status_reason == 'no_genes_pass_filter' },
+                { assert m.warnings == ['samples_missing_from_matrix:1', 'low_replication:hND6_vs_mCherry', 'contrast_skipped_low_replicates:solo_vs_mCherry'] },
+                { assert process.out.results == [] },
+                { assert resolved.collect { [it.contrast_id, it.resolved_as] } == [['hND6_vs_mCherry', 'skipped'], ['solo_vs_mCherry', 'skipped']] },
+                { assert resolved.every { it.note.startsWith('skipped: no gene passed the expression filter') } },
+                { assert resolved[1].note.contains('solo has 1') },
+                { assert new File(table(b, 'samples_removed.tsv')).readLines() == ['sample', 'SRX8042398'] },
+                { assert tsv(table(b, 'sample_metadata.tsv')).collect { it.sample } == SRP },
+                { assert fitLines(b) == [] }
+            )
+        }
+    }
+
+    test("mus_musculus - bad option fails") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--min_replicates 0' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('min_replicates') }
+            )
+        }
+    }
+
+    test("synthetic - dispersion and vst fallbacks") {
+        def countsFile
+        def metaFile
+        def con
+        setup {
+            // SYN_FLAT: 40 genes, identical replicates; genes 31 to 40 four times higher in B
+            def rows = ["gene_id\tgene_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04"]
+            (1..40).each { i ->
+                def a = 20 + 5 * i
+                def bb = i > 30 ? 4 * a : a
+                def g = String.format('GENE%02d', i)
+                rows << [g, g, a, a, bb, bb].join('\t')
+            }
+            countsFile = writeDesign(launchDir, 'syn_flat.counts.tsv', rows.join('\n') + '\n')
+            metaFile = writeDesign(launchDir, 'syn_flat.metadata.csv', 'sample,condition\nPRJ042_S01,A\nPRJ042_S02,A\nPRJ042_S03,B\nPRJ042_S04,B\n')
+            con = writeDesign(launchDir, 'syn_flat.contrasts.csv', [CONTRASTS_HEADER, 'B_vs_A,condition,A,B,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ], file('${countsFile}', checkIfExists: true), [],
+                    file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def expected = ['low_replication:B_vs_A', 'dispersion_fit_fallback', 'vst_small_matrix_fallback', 'vst_log2_fallback']
+            def err = errLines(b)
+            def explained = { String code ->
+                def i = err.findIndexOf { it.startsWith("DESEQ2 WARNING: ${code}") }
+                i >= 0 && err.size() > i + 2 && err[i + 1].startsWith('    ') && err[i + 2].startsWith('    ')
+            }
+            def norm = tsv(table(b, 'normalized_counts.tsv')).collectEntries { [(it.gene_id): it] }
+            def vst = tsv(table(b, 'vst.tsv'))
+            def samples = ['PRJ042_S01', 'PRJ042_S02', 'PRJ042_S03', 'PRJ042_S04']
+            def res = tsv(table(b, 'B_vs_A.deseq2.results.tsv'))
+            def noDegs = m.metrics.contrasts[0].n_up + m.metrics.contrasts[0].n_down == 0
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert m.warnings == (noDegs ? expected + ['no_degs:B_vs_A'] : expected) },
+                { assert explained('dispersion_fit_fallback') },
+                { assert explained('vst_log2_fallback') },
+                { assert vst.every { r -> samples.every { s -> Math.abs(num(r[s]) - Math.log(num(norm[r.gene_id][s]) + 1) / Math.log(2)) < 1e-6 } } },
+                { assert res.every { r -> def p = num(r.pvalue); p != null && !p.isNaN() && !p.isInfinite() } }
+            )
+        }
+    }
+
+    test("mus_musculus - two_factor fixture") {
+        when {
+            params { module_args = '--batch_col batch' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.metadata.csv', checkIfExists: true),
+                    file(params.magic_testdata_base + '/rnaseq/de/inputs/two_factor.contrasts.csv', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def resolved = tsv(table(b, 'contrasts.resolved.tsv'))
+            def byId = resolved.collectEntries { [(it.contrast_id): it] }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert resolved.collect { it.contrast_id } == ['hND6_vs_mCherry', 'hND6_vs_mCherry_adj', 'b2_vs_b1', 'interaction_coef', 'hND6_in_b2'] },
+                { assert resolved.collect { it.resolved_formula }.unique().size() >= 2 },
+                { assert byId.interaction_coef.resolved_as == 'coefficient' },
+                { assert byId.hND6_in_b2.resolved_as == 'numeric_contrast' },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - stub") {
+        options "-stub"
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'skipped' && m.status_reason == 'stub' },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

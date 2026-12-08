@@ -1,0 +1,113 @@
+{
+    "saccharomyces_cerevisiae - salmon": {
+        "content": [
+            {
+                "name": "test.counts.tsv",
+                "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            {
+                "name": "test.tpm.tsv",
+                "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            {
+                "name": "test.lengths.tsv",
+                "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            [
+                "versions.yml:md5,346c80d8ac5cec10b08c881fbaa7f4e3"
+            ]
+        ],
+        "timestamp": "2026-12-08T13:54:06.57631777",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "saccharomyces_cerevisiae - salmon - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.lengths.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.txi.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "4": [
+                    "versions.yml:md5,346c80d8ac5cec10b08c881fbaa7f4e3"
+                ],
+                "counts": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "lengths": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.lengths.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "tpm": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "txi": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.txi.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,346c80d8ac5cec10b08c881fbaa7f4e3"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T13:54:21.819262262",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

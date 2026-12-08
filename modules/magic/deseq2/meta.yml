@@ -1,0 +1,194 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "deseq2"
+description: |
+  Differential expression with DESeq2 for one analysis: a count matrix (with or without the
+  tximport list for length offsets), a sample metadata table and a contrasts table become one
+  bundle directory `<prefix>.deseq2/` with per-contrast DE tables, normalized counts, VST
+  (and, with `--batch_col`, a batch-corrected VST for exploration only), resolved contrasts,
+  a DE summary, size factors, the fitted DESeqDataSet and a `manifest.json` (schema 1.0).
+  Designs are resolved per contrast row and fitted once per distinct formula; every design
+  variable is categorical. `ext.args`: `--batch_col` (unset), `--alpha` (0.05),
+  `--lfc_threshold` (1.0), `--shrink` (`ashr`, `apeglm` or `none`; default `ashr`),
+  `--min_count` (10), `--min_samples` (default: smallest group of any contrast variable),
+  `--min_replicates` (2) and the flag `--allow_missing_samples` (remove metadata rows without
+  a matrix column instead of failing). Contrasts with too few replicates or whose design is no
+  longer fittable after removal are skipped and reported in the manifest warnings.
+keywords:
+  - rna-seq
+  - differential expression
+  - deseq2
+  - contrasts
+tools:
+  - "deseq2":
+      description: "Differential gene expression analysis based on the negative binomial distribution"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/DESeq2.html"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/DESeq2/inst/doc/DESeq2.html"
+      tool_dev_url: "https://github.com/thelovelab/DESeq2"
+      doi: "10.1186/s13059-014-0550-8"
+      licence: ["LGPL-3.0-or-later"]
+      identifier: biotools:deseq2
+  - "limma":
+      description: "Linear models for microarray and RNA-seq data (makeContrasts, removeBatchEffect)"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/limma.html"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/limma/inst/doc/usersguide.pdf"
+      doi: "10.1093/nar/gkv007"
+      licence: ["GPL-2.0-or-later"]
+      identifier: biotools:limma
+  - "apeglm":
+      description: "Approximate posterior estimation for GLM coefficients (log fold change shrinkage)"
+      homepage: "https://bioconductor.org/packages/release/bioc/html/apeglm.html"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/apeglm/inst/doc/apeglm.html"
+      doi: "10.1093/bioinformatics/bty895"
+      licence: ["GPL-2.0"]
+      identifier: biotools:apeglm
+  - "ashr":
+      description: "Adaptive shrinkage of effect estimates (log fold change shrinkage)"
+      homepage: "https://cran.r-project.org/package=ashr"
+      documentation: "https://cran.r-project.org/web/packages/ashr/ashr.pdf"
+      doi: "10.1093/biostatistics/kxw041"
+      licence: ["GPL-3.0-or-later"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - counts:
+        type: file
+        description: |
+          Gene count matrix: tab-separated, columns `gene_id`, `gene_name`, then one column
+          per sample (estimated counts, possibly fractional; rounded for the counts branch)
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - txi:
+        type: file
+        description: |
+          Optional (`[]`): the tximport list written by `TXIMPORT` (`countsFromAbundance = "no"`);
+          when given, the fit uses `DESeqDataSetFromTximport` with length offsets
+        pattern: "*.rds"
+    - metadata:
+        type: file
+        description: |
+          Sample metadata (`.csv` or `.tsv`) with columns `sample`, `condition` and any further
+          covariates
+        pattern: "*.{csv,tsv}"
+        ontologies:
+          - edam: http://edamontology.org/format_3752 # CSV
+          - edam: http://edamontology.org/format_3475 # TSV
+    - contrasts:
+        type: file
+        description: |
+          Contrasts table (`.csv` or `.tsv`) with columns `contrast_id`, `variable`,
+          `reference`, `target` and the optional `formula` and `comparison`
+        pattern: "*.{csv,tsv}"
+        ontologies:
+          - edam: http://edamontology.org/format_3752 # CSV
+          - edam: http://edamontology.org/format_3475 # TSV
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2":
+          type: directory
+          description: Bundle directory with `manifest.json`, `tables/` and `<prefix>.dds.rds`
+          pattern: "*.deseq2"
+  normalized_counts:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/tables/${prefix}.normalized_counts.tsv":
+          type: file
+          description: Normalized counts of the genes passing the filter (primary fit)
+          pattern: "*.normalized_counts.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  vst:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/tables/${prefix}.vst.tsv":
+          type: file
+          description: |
+            Variance-stabilised expression (blind = FALSE; `log2(normalized + 1)` when no
+            variance-stabilising transformation can be computed, flagged in the manifest)
+          pattern: "*.vst.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  vst_batch_corrected:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/tables/${prefix}.vst_batch_corrected.tsv":
+          type: file
+          description: |
+            Optional: VST with the batch effect removed by limma::removeBatchEffect (only with
+            `--batch_col`; exploration and plots only)
+          pattern: "*.vst_batch_corrected.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  results:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/tables/*.deseq2.results.tsv":
+          type: file
+          description: |
+            Optional: one table per tested contrast, `<prefix>.<contrast_id>.deseq2.results.tsv`;
+            absent when the status is `empty`
+          pattern: "*.deseq2.results.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  sample_metadata:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/tables/${prefix}.sample_metadata.tsv":
+          type: file
+          description: The metadata rows used, `sample` first, in matrix column order
+          pattern: "*.sample_metadata.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  contrasts:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/tables/${prefix}.contrasts.resolved.tsv":
+          type: file
+          description: One row per input contrast with its resolved formula, resolution, shrinkage and note
+          pattern: "*.contrasts.resolved.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  dds:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "${prefix}.deseq2/${prefix}.dds.rds":
+          type: file
+          description: The DESeqDataSet of the primary fit
+          pattern: "*.dds.rds"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"
