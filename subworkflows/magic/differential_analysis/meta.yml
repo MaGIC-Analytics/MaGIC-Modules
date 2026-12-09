@@ -1,0 +1,161 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/subworkflows/yaml-schema.json
+name: "differential_analysis"
+description: |
+  Downstream differential-expression analysis from a count matrix, a sample metadata table and
+  a contrasts table: DESEQ2, then DE_PLOTS and PATHWAY, the optional GSVA, WGCNA and STRING_PPI,
+  and a self-contained Quarto report (QUARTO_REPORT). Each module writes one bundle directory
+  `<prefix>.<module_key>/` with a `manifest.json` (schema 1.0); the report is driven only by
+  those manifests. The entry point for bulk RNA-seq (after tximport) and for pseudobulk
+  pipelines (counts only).
+
+  Several analyses can share one run: every join inside the subworkflow is keyed by the full
+  meta map, and bundles are gathered per meta map with `groupTuple`. No positional or pooling
+  operator is used and no field of the meta map is read, so two analyses never mix, even when
+  they share an `id` and differ in another key. Every module receives the meta map unchanged.
+  The five reference inputs are value channels and are the only inputs shared across analyses.
+
+  Call convention:
+  - The five reference inputs (`ch_geneset_db`, `ch_extra_gmt`, `ch_string_db`,
+    `ch_genes_of_interest`, `ch_report_qmd`) are value channels, built with
+    `channel.value(file(...))` or `channel.value([])`.
+  - The four flags (`run_gsva`, `run_wgcna`, `run_string_ppi`, `make_report`) are plain
+    booleans, not channels. A module whose flag is false is not run and writes no bundle.
+  - `ch_matrix` and `ch_design` must hold the same set of meta maps, each once. A matrix without
+    a design (or the reverse), or a meta map given twice, stops the run with an error
+    (`join` with `failOnMismatch` and `failOnDuplicate`).
+  - `ext.prefix`: the modules derive contrast IDs from result file names by removing their own
+    `<prefix>.`, so a caller that sets `ext.prefix` sets the same value for `DESEQ2`,
+    `DE_PLOTS`, `PATHWAY` and `STRING_PPI` (best: set none; the prefix is then `meta.id`).
+  - `PATHWAY`, `GSVA` and `STRING_PPI` always need `--species` in their `ext.args`, also when a
+    custom gene-set or STRING directory is given. Every other option reaches the modules through
+    the caller's `ext.args`; the subworkflow hardcodes none.
+  - A caller's report template must declare the three knitr parameters `title`, `subtitle` and
+    `bundles_dir`, because `QUARTO_REPORT` always passes all three.
+
+  No testable contrast: when `DESEQ2` can test no contrast (too few replicates, or a design that
+  cannot be fitted after samples were removed) it ends `empty` / `no_contrasts_testable` and
+  writes no results table. The analysis still goes through every step: its `results` item is
+  `[ meta, [] ]`, `DE_PLOTS` draws the exploratory figures, `PATHWAY` and `STRING_PPI` write
+  `skipped` / `no_contrasts` bundles, and the report is rendered with a warning box. Samples that
+  `DESEQ2` removed reach the report through the `deseq2` bundle's `samples_removed` table; there
+  is no separate input for them.
+
+  Versions: every module emits `versions.yml` on the `versions` topic; the subworkflow has no
+  `versions` emit.
+keywords:
+  - rna-seq
+  - differential expression
+  - deseq2
+  - pathway enrichment
+  - pseudobulk
+  - report
+components:
+  - deseq2
+  - de/plots
+  - pathway
+  - gsva
+  - wgcna
+  - string/ppi
+  - quarto/report
+input:
+  - ch_matrix:
+      type: file
+      description: |
+        Expression input per analysis. `counts` is a gene count matrix (tab-separated:
+        `gene_id`, `gene_name`, one column per sample); `txi` is the tximport list written by
+        `TXIMPORT` (`*.txi.rds`), or `[]` for a counts-only run (pseudobulk).
+        Structure: [ val(meta), path(counts), path(txi) ]
+      pattern: "*.{tsv,rds}"
+  - ch_design:
+      type: file
+      description: |
+        Design per analysis, with the same meta maps as `ch_matrix`: a sample metadata table
+        (`sample`, `condition`, further covariates) and a contrasts table (`contrast_id`,
+        `variable`, `reference`, `target`, optional `formula` and `comparison`).
+        Structure: [ val(meta), path(metadata), path(contrasts) ]
+      pattern: "*.{csv,tsv}"
+  - ch_geneset_db:
+      type: directory
+      description: |
+        Value channel: a directory holding `genesets.tsv.gz` for `PATHWAY` and `GSVA`, or `[]`
+        for the gene sets bundled in the `magic-r-enrich` image.
+        Structure: path(geneset_db) or []
+  - ch_extra_gmt:
+      type: file
+      description: |
+        Value channel: extra GMT file(s) added to `PATHWAY` and `GSVA` as database `custom`,
+        or `[]`.
+        Structure: path(gmt) or [ path(gmt), ... ] or []
+      pattern: "*.gmt"
+  - ch_string_db:
+      type: directory
+      description: |
+        Value channel: a directory with STRING `edges.tsv.gz` and `nodes.tsv.gz` for
+        `STRING_PPI`, or `[]` for the tables bundled in the `magic-r-enrich` image.
+        Structure: path(string_db) or []
+  - ch_genes_of_interest:
+      type: file
+      description: |
+        Value channel: genes to plot in `DE_PLOTS`, one per line (`gene_id`, unversioned
+        `gene_id` or `gene_name`), or `[]`.
+        Structure: path(genes) or []
+      pattern: "*.txt"
+  - ch_report_qmd:
+      type: file
+      description: |
+        Value channel: the Quarto report template, or `[]` for the default template
+        `modules/magic/quarto/report/assets/magic_de_report.qmd`, resolved relative to this
+        subworkflow (the layout its include statements use, in `magic-modules` and in a
+        pipeline that installed it). A caller's template must declare the knitr parameters
+        `title`, `subtitle` and `bundles_dir`.
+        Structure: path(qmd) or []
+      pattern: "*.qmd"
+  - run_gsva:
+      type: boolean
+      description: |
+        Plain boolean (not a channel): run `GSVA` on the VST.
+  - run_wgcna:
+      type: boolean
+      description: |
+        Plain boolean (not a channel): run `WGCNA` on the VST.
+  - run_string_ppi:
+      type: boolean
+      description: |
+        Plain boolean (not a channel): run `STRING_PPI` on the per-contrast results.
+  - make_report:
+      type: boolean
+      description: |
+        Plain boolean (not a channel): render the Quarto report with `QUARTO_REPORT`.
+output:
+  - bundles:
+      type: directory
+      description: |
+        Bundle directories of one analysis, sorted by name: `<prefix>.deseq2`,
+        `<prefix>.de_plots`, `<prefix>.pathway`, plus `<prefix>.gsva`, `<prefix>.wgcna` and
+        `<prefix>.string_ppi` when enabled. Each holds `manifest.json`, `tables/` and `plots/`.
+        The `deseq2` manifest is the `manifest.json` of the directory named `<prefix>.deseq2`.
+        Structure: [ val(meta), [ path(bundle_dir), ... ] ]
+  - report:
+      type: file
+      description: |
+        Self-contained HTML report of one analysis. Empty channel when `make_report` is false.
+        Structure: [ val(meta), path(html) ]
+      pattern: "*.html"
+  - results:
+      type: file
+      description: |
+        Per-contrast DE tables of one analysis (`<prefix>.<contrast_id>.deseq2.results.tsv`),
+        always a list sorted by file name, also for a single contrast; `[]` when no contrast
+        could be tested. Exactly one item per analysis.
+        Structure: [ val(meta), [ path(results), ... ] ]
+      pattern: "*.deseq2.results.tsv"
+  - vst:
+      type: file
+      description: |
+        Variance-stabilised expression matrix of one analysis, written by `DESEQ2`.
+        Structure: [ val(meta), path(vst) ]
+      pattern: "*.vst.tsv"
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

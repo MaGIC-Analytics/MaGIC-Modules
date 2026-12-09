@@ -1,0 +1,2450 @@
+{
+    "two cohorts, all on - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        [
+                            [
+                                "manifest.json:md5,c41f1eda9733ea2e1abc3029f597da53"
+                            ],
+                            [
+                                "cohort_A.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "manifest.json:md5,adaaeacf69a13666ae7ca43a82d409b6",
+                                [
+                                    "cohort_A.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
+                            ],
+                            [
+                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177",
+                                [
+                                    
+                                ],
+                                [
+                                    
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,006f43358f494ced398b39a695ef5478"
+                            ],
+                            [
+                                "manifest.json:md5,21c906abfcbde9e4347173ae0b46e8c7"
+                            ]
+                        ]
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        [
+                            [
+                                "manifest.json:md5,244a477624363a02ebaffae7505b40d8"
+                            ],
+                            [
+                                "cohort_B.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "manifest.json:md5,ee124948871423339e620cd7b19055e9",
+                                [
+                                    "cohort_B.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
+                            ],
+                            [
+                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505",
+                                [
+                                    
+                                ],
+                                [
+                                    
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
+                            ],
+                            [
+                                "manifest.json:md5,6d227c6a7964e716de4e9522f94ea790"
+                            ]
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        "cohort_A.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        "cohort_B.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        [
+                            "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        [
+                            "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "bundles": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        [
+                            [
+                                "manifest.json:md5,c41f1eda9733ea2e1abc3029f597da53"
+                            ],
+                            [
+                                "cohort_A.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "manifest.json:md5,adaaeacf69a13666ae7ca43a82d409b6",
+                                [
+                                    "cohort_A.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_A.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
+                            ],
+                            [
+                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177",
+                                [
+                                    
+                                ],
+                                [
+                                    
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,006f43358f494ced398b39a695ef5478"
+                            ],
+                            [
+                                "manifest.json:md5,21c906abfcbde9e4347173ae0b46e8c7"
+                            ]
+                        ]
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        [
+                            [
+                                "manifest.json:md5,244a477624363a02ebaffae7505b40d8"
+                            ],
+                            [
+                                "cohort_B.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "manifest.json:md5,ee124948871423339e620cd7b19055e9",
+                                [
+                                    "cohort_B.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                    "cohort_B.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
+                            ],
+                            [
+                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505",
+                                [
+                                    
+                                ],
+                                [
+                                    
+                                ]
+                            ],
+                            [
+                                "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
+                            ],
+                            [
+                                "manifest.json:md5,6d227c6a7964e716de4e9522f94ea790"
+                            ]
+                        ]
+                    ]
+                ],
+                "report": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        "cohort_A.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        "cohort_B.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "results": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        [
+                            "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        [
+                            "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "vst": [
+                    [
+                        {
+                            "id": "cohort_A",
+                            "subset": "alpha"
+                        },
+                        "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ],
+                    [
+                        {
+                            "id": "cohort_B",
+                            "subset": "beta"
+                        },
+                        "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-08T20:19:18.645605335",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "counts only, optional modules off": {
+        "content": [
+            {
+                "SRP254919.de_plots": {
+                    "files": [
+                        "manifest.json",
+                        "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf",
+                        "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png",
+                        "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf",
+                        "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.png",
+                        "plots/SRP254919.hND6_vs_mCherry.volcano.pdf",
+                        "plots/SRP254919.hND6_vs_mCherry.volcano.png",
+                        "plots/SRP254919.pca.pdf",
+                        "plots/SRP254919.pca.png",
+                        "plots/SRP254919.sample_distance.pdf",
+                        "plots/SRP254919.sample_distance.png"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "de_plots",
+                        "analysis_id": "SRP254919",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "top_n": 20,
+                            "color_by": "condition",
+                            "n_requested_genes": 0
+                        },
+                        "artifacts": [
+                            {
+                                "id": "de_plots.pca.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.pca.png",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.pca.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.pca.pdf",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.sample_distance.png",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.sample_distance.pdf",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.volcano.hND6_vs_mCherry.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.hND6_vs_mCherry.volcano.png",
+                                "section": "contrast",
+                                "kind": "volcano",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Volcano plot",
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                            },
+                            {
+                                "id": "de_plots.volcano.hND6_vs_mCherry.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.hND6_vs_mCherry.volcano.pdf",
+                                "section": "contrast",
+                                "kind": "volcano",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Volcano plot",
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                            },
+                            {
+                                "id": "de_plots.top_deg_heatmap.hND6_vs_mCherry.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.png",
+                                "section": "contrast",
+                                "kind": "top_deg_heatmap",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Top DEGs",
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "de_plots.top_deg_heatmap.hND6_vs_mCherry.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf",
+                                "section": "contrast",
+                                "kind": "top_deg_heatmap",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Top DEGs",
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "de_plots.gene_expression.hND6_vs_mCherry.top_p1.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png",
+                                "section": "contrast",
+                                "kind": "gene_expression",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Top DEG expression",
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of hND6_vs_mCherry (hND6 over mCherry, condition), one point per sample, grouped by condition; page 1 of 1."
+                            },
+                            {
+                                "id": "de_plots.gene_expression.hND6_vs_mCherry.top_p1.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf",
+                                "section": "contrast",
+                                "kind": "gene_expression",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Top DEG expression",
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of hND6_vs_mCherry (hND6 over mCherry, condition), one point per sample, grouped by condition; page 1 of 1."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 691
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "SRP254919.deseq2": {
+                    "files": [
+                        "SRP254919.dds.rds",
+                        "manifest.json",
+                        "tables/SRP254919.contrasts.resolved.tsv",
+                        "tables/SRP254919.de_summary.tsv",
+                        "tables/SRP254919.hND6_vs_mCherry.deseq2.results.tsv",
+                        "tables/SRP254919.normalized_counts.tsv",
+                        "tables/SRP254919.sample_metadata.tsv",
+                        "tables/SRP254919.size_factors.tsv",
+                        "tables/SRP254919.vst.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/SRP254919.contrasts.resolved.tsv",
+                            "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                            "rows": 1,
+                            "first_column_md5": "ead3aef07bb8608ca26dce162561b8e9"
+                        },
+                        {
+                            "file": "tables/SRP254919.de_summary.tsv",
+                            "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                            "rows": 1,
+                            "first_column_md5": "ead3aef07bb8608ca26dce162561b8e9"
+                        },
+                        {
+                            "file": "tables/SRP254919.hND6_vs_mCherry.deseq2.results.tsv",
+                            "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                            "rows": 691,
+                            "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                        },
+                        {
+                            "file": "tables/SRP254919.normalized_counts.tsv",
+                            "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                            "rows": 691,
+                            "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                        },
+                        {
+                            "file": "tables/SRP254919.sample_metadata.tsv",
+                            "header": "sample\tcondition\tsample_number",
+                            "rows": 6,
+                            "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                        },
+                        {
+                            "file": "tables/SRP254919.size_factors.tsv",
+                            "header": "sample\tsize_factor",
+                            "rows": 6,
+                            "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                        },
+                        {
+                            "file": "tables/SRP254919.vst.tsv",
+                            "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                            "rows": 691,
+                            "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "deseq2",
+                        "analysis_id": "SRP254919",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "shrink": "ashr",
+                            "batch_col": null,
+                            "min_count": 10,
+                            "min_samples": 3,
+                            "min_replicates": 2,
+                            "allow_missing_samples": false,
+                            "input_type": "counts"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "deseq2.de_table.hND6_vs_mCherry",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.hND6_vs_mCherry.deseq2.results.tsv",
+                                "section": "contrast",
+                                "kind": "de_table",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "Differential expression: hND6_vs_mCherry",
+                                "caption": "DESeq2 Wald test, hND6 against mCherry (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "deseq2.normalized_counts",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.normalized_counts.tsv",
+                                "section": "eda",
+                                "kind": "normalized_counts",
+                                "contrast_id": null,
+                                "title": "Normalized counts",
+                                "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                            },
+                            {
+                                "id": "deseq2.vst",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.vst.tsv",
+                                "section": "eda",
+                                "kind": "vst",
+                                "contrast_id": null,
+                                "title": "Variance-stabilised expression",
+                                "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.sample_metadata",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.sample_metadata.tsv",
+                                "section": "eda",
+                                "kind": "sample_metadata",
+                                "contrast_id": null,
+                                "title": "Sample metadata",
+                                "caption": "Metadata rows used, in matrix column order."
+                            },
+                            {
+                                "id": "deseq2.size_factors",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.size_factors.tsv",
+                                "section": "eda",
+                                "kind": "size_factors",
+                                "contrast_id": null,
+                                "title": "Size factors",
+                                "caption": "DESeq2 median-of-ratios size factors."
+                            },
+                            {
+                                "id": "deseq2.dds",
+                                "type": "data",
+                                "format": "rds",
+                                "path": "SRP254919.dds.rds",
+                                "section": "eda",
+                                "kind": "dds",
+                                "contrast_id": null,
+                                "title": "DESeq2 object",
+                                "caption": "DESeqDataSet of the primary fit, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.contrasts_resolved",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.contrasts.resolved.tsv",
+                                "section": "multi_contrast",
+                                "kind": "contrasts_resolved",
+                                "contrast_id": null,
+                                "title": "Resolved contrasts",
+                                "caption": "One row per input contrast row, in input order."
+                            },
+                            {
+                                "id": "deseq2.de_summary",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.de_summary.tsv",
+                                "section": "multi_contrast",
+                                "kind": "de_summary",
+                                "contrast_id": null,
+                                "title": "DE summary",
+                                "caption": "Tested contrasts only."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 1000,
+                            "contrasts": [
+                                {
+                                    "contrast_id": "hND6_vs_mCherry",
+                                    "n_tested": 691,
+                                    "n_up": 4,
+                                    "n_down": 0,
+                                    "alpha": 0.05,
+                                    "lfc_threshold": 1
+                                }
+                            ],
+                            "replicate_correlation": [
+                                {
+                                    "group": "hND6",
+                                    "n": 3,
+                                    "min_spearman": 0.704
+                                },
+                                {
+                                    "group": "mCherry",
+                                    "n": 3,
+                                    "min_spearman": 0.660
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "vst_small_matrix_fallback"
+                        ]
+                    }
+                },
+                "SRP254919.pathway": {
+                    "files": [
+                        "manifest.json",
+                        "tables/SRP254919.hND6_vs_mCherry.gsea.tsv",
+                        "tables/SRP254919.hND6_vs_mCherry.ora.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/SRP254919.hND6_vs_mCherry.gsea.tsv",
+                            "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
+                            "rows": 3,
+                            "first_column_md5": "892855c085bc9f0b712cd4dd4f4c7b0b"
+                        },
+                        {
+                            "file": "tables/SRP254919.hND6_vs_mCherry.ora.tsv",
+                            "header": "contrast_id\tdb\tdirection\tgs_name\tn_overlap\tn_query\tset_size\tn_universe\tfold_enrichment\tpvalue\tpadj\tgenes",
+                            "rows": 0,
+                            "first_column_md5": null
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "pathway",
+                        "analysis_id": "SRP254919",
+                        "status": "empty",
+                        "status_reason": "no_enriched_sets",
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "rank": "stat",
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "min_size": 10,
+                            "max_size": 500,
+                            "top_n": 20,
+                            "ora_min_degs": 25,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "pathway.gsea_table.hND6_vs_mCherry",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.hND6_vs_mCherry.gsea.tsv",
+                                "section": "pathway",
+                                "kind": "gsea_table",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "GSEA results",
+                                "caption": "hND6_vs_mCherry: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
+                            },
+                            {
+                                "id": "pathway.ora_table.hND6_vs_mCherry",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.hND6_vs_mCherry.ora.tsv",
+                                "section": "pathway",
+                                "kind": "ora_table",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "ORA results",
+                                "caption": "hND6_vs_mCherry: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05 and |log2FoldChange| >= 1) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                            }
+                        ],
+                        "metrics": {
+                            "mapped_fraction": 0.836468885672938,
+                            "contrasts": [
+                                {
+                                    "contrast_id": "hND6_vs_mCherry",
+                                    "top_pathways": [
+                                        
+                                    ]
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "ora_skipped_few_degs:hND6_vs_mCherry:hallmark:up",
+                            "ora_skipped_few_degs:hND6_vs_mCherry:hallmark:down",
+                            "ora_skipped_few_degs:hND6_vs_mCherry:hallmark:all"
+                        ]
+                    }
+                }
+            }
+        ],
+        "timestamp": "2026-12-08T20:18:32.880231632",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "cohort_A_with_cohort_B": {
+        "content": [
+            {
+                "cohort_A.de_plots": {
+                    "files": [
+                        "manifest.json",
+                        "plots/cohort_A.pca.pdf",
+                        "plots/cohort_A.pca.png",
+                        "plots/cohort_A.sample_distance.pdf",
+                        "plots/cohort_A.sample_distance.png",
+                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                        "plots/cohort_A.treated_vs_control.volcano.pdf",
+                        "plots/cohort_A.treated_vs_control.volcano.png"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "de_plots",
+                        "analysis_id": "cohort_A",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "top_n": 20,
+                            "color_by": "condition",
+                            "n_requested_genes": 0
+                        },
+                        "artifacts": [
+                            {
+                                "id": "de_plots.pca.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.pca.png",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.pca.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.pca.pdf",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.sample_distance.png",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 530 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.sample_distance.pdf",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 530 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.volcano.treated_vs_control.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.treated_vs_control.volcano.png",
+                                "section": "contrast",
+                                "kind": "volcano",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Volcano plot",
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                            },
+                            {
+                                "id": "de_plots.volcano.treated_vs_control.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.treated_vs_control.volcano.pdf",
+                                "section": "contrast",
+                                "kind": "volcano",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Volcano plot",
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                            },
+                            {
+                                "id": "de_plots.top_deg_heatmap.treated_vs_control.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                                "section": "contrast",
+                                "kind": "top_deg_heatmap",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEGs",
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "de_plots.top_deg_heatmap.treated_vs_control.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                                "section": "contrast",
+                                "kind": "top_deg_heatmap",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEGs",
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "de_plots.gene_expression.treated_vs_control.top_p1.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                                "section": "contrast",
+                                "kind": "gene_expression",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEG expression",
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                            },
+                            {
+                                "id": "de_plots.gene_expression.treated_vs_control.top_p1.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                                "section": "contrast",
+                                "kind": "gene_expression",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEG expression",
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 530
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "cohort_A.deseq2": {
+                    "files": [
+                        "cohort_A.dds.rds",
+                        "manifest.json",
+                        "tables/cohort_A.contrasts.resolved.tsv",
+                        "tables/cohort_A.de_summary.tsv",
+                        "tables/cohort_A.normalized_counts.tsv",
+                        "tables/cohort_A.sample_metadata.tsv",
+                        "tables/cohort_A.size_factors.tsv",
+                        "tables/cohort_A.treated_vs_control.deseq2.results.tsv",
+                        "tables/cohort_A.vst.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.contrasts.resolved.tsv",
+                            "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.de_summary.tsv",
+                            "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.normalized_counts.tsv",
+                            "header": "gene_id\tgene_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04\tPRJ042_S05\tPRJ042_S06",
+                            "rows": 530,
+                            "first_column_md5": "5a9879a2d3e76edaaffedbb149ea8f9e"
+                        },
+                        {
+                            "file": "tables/cohort_A.sample_metadata.tsv",
+                            "header": "sample\tcondition",
+                            "rows": 6,
+                            "first_column_md5": "4621e215be315109d10248cfe47b0a19"
+                        },
+                        {
+                            "file": "tables/cohort_A.size_factors.tsv",
+                            "header": "sample\tsize_factor",
+                            "rows": 6,
+                            "first_column_md5": "4621e215be315109d10248cfe47b0a19"
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.deseq2.results.tsv",
+                            "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                            "rows": 530,
+                            "first_column_md5": "5a9879a2d3e76edaaffedbb149ea8f9e"
+                        },
+                        {
+                            "file": "tables/cohort_A.vst.tsv",
+                            "header": "gene_id\tgene_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04\tPRJ042_S05\tPRJ042_S06",
+                            "rows": 530,
+                            "first_column_md5": "5a9879a2d3e76edaaffedbb149ea8f9e"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "deseq2",
+                        "analysis_id": "cohort_A",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "shrink": "ashr",
+                            "batch_col": null,
+                            "min_count": 10,
+                            "min_samples": 3,
+                            "min_replicates": 2,
+                            "allow_missing_samples": false,
+                            "input_type": "counts"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "deseq2.de_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.deseq2.results.tsv",
+                                "section": "contrast",
+                                "kind": "de_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Differential expression: treated_vs_control",
+                                "caption": "DESeq2 Wald test, treated against control (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "deseq2.normalized_counts",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.normalized_counts.tsv",
+                                "section": "eda",
+                                "kind": "normalized_counts",
+                                "contrast_id": null,
+                                "title": "Normalized counts",
+                                "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                            },
+                            {
+                                "id": "deseq2.vst",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.vst.tsv",
+                                "section": "eda",
+                                "kind": "vst",
+                                "contrast_id": null,
+                                "title": "Variance-stabilised expression",
+                                "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.sample_metadata",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.sample_metadata.tsv",
+                                "section": "eda",
+                                "kind": "sample_metadata",
+                                "contrast_id": null,
+                                "title": "Sample metadata",
+                                "caption": "Metadata rows used, in matrix column order."
+                            },
+                            {
+                                "id": "deseq2.size_factors",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.size_factors.tsv",
+                                "section": "eda",
+                                "kind": "size_factors",
+                                "contrast_id": null,
+                                "title": "Size factors",
+                                "caption": "DESeq2 median-of-ratios size factors."
+                            },
+                            {
+                                "id": "deseq2.dds",
+                                "type": "data",
+                                "format": "rds",
+                                "path": "cohort_A.dds.rds",
+                                "section": "eda",
+                                "kind": "dds",
+                                "contrast_id": null,
+                                "title": "DESeq2 object",
+                                "caption": "DESeqDataSet of the primary fit, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.contrasts_resolved",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.contrasts.resolved.tsv",
+                                "section": "multi_contrast",
+                                "kind": "contrasts_resolved",
+                                "contrast_id": null,
+                                "title": "Resolved contrasts",
+                                "caption": "One row per input contrast row, in input order."
+                            },
+                            {
+                                "id": "deseq2.de_summary",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.de_summary.tsv",
+                                "section": "multi_contrast",
+                                "kind": "de_summary",
+                                "contrast_id": null,
+                                "title": "DE summary",
+                                "caption": "Tested contrasts only."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 700,
+                            "contrasts": [
+                                {
+                                    "contrast_id": "treated_vs_control",
+                                    "n_tested": 530,
+                                    "n_up": 4,
+                                    "n_down": 0,
+                                    "alpha": 0.05,
+                                    "lfc_threshold": 1
+                                }
+                            ],
+                            "replicate_correlation": [
+                                {
+                                    "group": "control",
+                                    "n": 3,
+                                    "min_spearman": 0.658
+                                },
+                                {
+                                    "group": "treated",
+                                    "n": 3,
+                                    "min_spearman": 0.674
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "vst_small_matrix_fallback"
+                        ]
+                    }
+                },
+                "cohort_A.gsva": {
+                    "files": [
+                        "manifest.json",
+                        "tables/cohort_A.gsva_summary.tsv",
+                        "tables/cohort_A.hallmark.gsva_scores.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.gsva_summary.tsv",
+                            "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                            "rows": 1,
+                            "first_column_md5": "7fb73930c48246aae2442283b0402a01"
+                        },
+                        {
+                            "file": "tables/cohort_A.hallmark.gsva_scores.tsv",
+                            "header": "gs_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04\tPRJ042_S05\tPRJ042_S06",
+                            "rows": 1,
+                            "first_column_md5": "aad90aafa67473eb7adb005825c0e14c"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "gsva",
+                        "analysis_id": "cohort_A",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "method": "gsva",
+                            "kcdf": "Gaussian",
+                            "min_size": 10,
+                            "max_size": 500,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "gsva.gsva_table.hallmark",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.hallmark.gsva_scores.tsv",
+                                "section": "gsva",
+                                "kind": "gsva_table",
+                                "contrast_id": null,
+                                "title": "GSVA scores (hallmark)",
+                                "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of hallmark with 10 to 500 genes in the matrix."
+                            },
+                            {
+                                "id": "gsva.gsva_summary_table",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.gsva_summary.tsv",
+                                "section": "gsva",
+                                "kind": "gsva_summary_table",
+                                "contrast_id": null,
+                                "title": "GSVA summary",
+                                "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 530,
+                            "mapped_fraction": 0.881132075471698
+                        },
+                        "warnings": [
+                            "heatmap_skipped:hallmark"
+                        ]
+                    }
+                },
+                "cohort_A.pathway": {
+                    "files": [
+                        "manifest.json",
+                        "tables/cohort_A.treated_vs_control.gsea.tsv",
+                        "tables/cohort_A.treated_vs_control.ora.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                            "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.ora.tsv",
+                            "header": "contrast_id\tdb\tdirection\tgs_name\tn_overlap\tn_query\tset_size\tn_universe\tfold_enrichment\tpvalue\tpadj\tgenes",
+                            "rows": 0,
+                            "first_column_md5": null
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "pathway",
+                        "analysis_id": "cohort_A",
+                        "status": "empty",
+                        "status_reason": "no_enriched_sets",
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "rank": "stat",
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "min_size": 10,
+                            "max_size": 500,
+                            "top_n": 20,
+                            "ora_min_degs": 25,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "pathway.gsea_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                                "section": "pathway",
+                                "kind": "gsea_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "GSEA results",
+                                "caption": "treated_vs_control: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
+                            },
+                            {
+                                "id": "pathway.ora_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.ora.tsv",
+                                "section": "pathway",
+                                "kind": "ora_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "ORA results",
+                                "caption": "treated_vs_control: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05 and |log2FoldChange| >= 1) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                            }
+                        ],
+                        "metrics": {
+                            "mapped_fraction": 0.881132075471698,
+                            "contrasts": [
+                                {
+                                    "contrast_id": "treated_vs_control",
+                                    "top_pathways": [
+                                        
+                                    ]
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "ora_skipped_few_degs:treated_vs_control:hallmark:up",
+                            "ora_skipped_few_degs:treated_vs_control:hallmark:down",
+                            "ora_skipped_few_degs:treated_vs_control:hallmark:all"
+                        ]
+                    }
+                },
+                "cohort_A.string_ppi": {
+                    "files": [
+                        "manifest.json",
+                        "tables/cohort_A.string_ppi_summary.tsv",
+                        "tables/cohort_A.treated_vs_control.string_ppi.edges.tsv",
+                        "tables/cohort_A.treated_vs_control.string_ppi.nodes.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.string_ppi_summary.tsv",
+                            "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.string_ppi.edges.tsv",
+                            "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                            "rows": 0,
+                            "first_column_md5": null
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.string_ppi.nodes.tsv",
+                            "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                            "rows": 1,
+                            "first_column_md5": "e11e51b9b9fd413fccd941ea4a2bc439"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "string_ppi",
+                        "analysis_id": "cohort_A",
+                        "status": "empty",
+                        "status_reason": "no_edges",
+                        "params": {
+                            "species": "mouse",
+                            "score": 700,
+                            "top_n": 100,
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "string_source": "bundled",
+                            "string_version": "12.0"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "string_ppi.ppi_node_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.string_ppi.nodes.tsv",
+                                "section": "string_ppi",
+                                "kind": "ppi_node_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "PPI nodes: treated_vs_control",
+                                "caption": "Top DEGs of treated_vs_control (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                            },
+                            {
+                                "id": "string_ppi.ppi_edge_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.string_ppi.edges.tsv",
+                                "section": "string_ppi",
+                                "kind": "ppi_edge_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "PPI edges: treated_vs_control",
+                                "caption": "STRING edges between the mapped top DEGs of treated_vs_control with combined score >= 700, each pair once."
+                            },
+                            {
+                                "id": "string_ppi.ppi_summary_table",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.string_ppi_summary.tsv",
+                                "section": "string_ppi",
+                                "kind": "ppi_summary_table",
+                                "contrast_id": null,
+                                "title": "PPI summary",
+                                "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            }
+                        ],
+                        "metrics": {
+                            "mapped_fraction": 0.25
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "cohort_A.wgcna": {
+                    "files": [
+                        "manifest.json"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "wgcna",
+                        "analysis_id": "cohort_A",
+                        "status": "skipped",
+                        "status_reason": "too_few_samples",
+                        "params": {
+                            "min_samples": 12,
+                            "top_var_genes": 5000,
+                            "traits": null,
+                            "network_type": "signed hybrid",
+                            "min_module_size": 30,
+                            "merge_cut_height": 0.25,
+                            "rsquared_cut": 0.85
+                        },
+                        "artifacts": [
+                            
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 530
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                }
+            }
+        ],
+        "timestamp": "2026-12-08T20:17:58.113171143",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "cohort_A_alone": {
+        "content": [
+            {
+                "cohort_A.de_plots": {
+                    "files": [
+                        "manifest.json",
+                        "plots/cohort_A.pca.pdf",
+                        "plots/cohort_A.pca.png",
+                        "plots/cohort_A.sample_distance.pdf",
+                        "plots/cohort_A.sample_distance.png",
+                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                        "plots/cohort_A.treated_vs_control.volcano.pdf",
+                        "plots/cohort_A.treated_vs_control.volcano.png"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "de_plots",
+                        "analysis_id": "cohort_A",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "top_n": 20,
+                            "color_by": "condition",
+                            "n_requested_genes": 0
+                        },
+                        "artifacts": [
+                            {
+                                "id": "de_plots.pca.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.pca.png",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.pca.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.pca.pdf",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.sample_distance.png",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 530 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.sample_distance.pdf",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 530 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.volcano.treated_vs_control.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.treated_vs_control.volcano.png",
+                                "section": "contrast",
+                                "kind": "volcano",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Volcano plot",
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                            },
+                            {
+                                "id": "de_plots.volcano.treated_vs_control.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.treated_vs_control.volcano.pdf",
+                                "section": "contrast",
+                                "kind": "volcano",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Volcano plot",
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                            },
+                            {
+                                "id": "de_plots.top_deg_heatmap.treated_vs_control.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                                "section": "contrast",
+                                "kind": "top_deg_heatmap",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEGs",
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "de_plots.top_deg_heatmap.treated_vs_control.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                                "section": "contrast",
+                                "kind": "top_deg_heatmap",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEGs",
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "de_plots.gene_expression.treated_vs_control.top_p1.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                                "section": "contrast",
+                                "kind": "gene_expression",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEG expression",
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                            },
+                            {
+                                "id": "de_plots.gene_expression.treated_vs_control.top_p1.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                                "section": "contrast",
+                                "kind": "gene_expression",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Top DEG expression",
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 530
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "cohort_A.deseq2": {
+                    "files": [
+                        "cohort_A.dds.rds",
+                        "manifest.json",
+                        "tables/cohort_A.contrasts.resolved.tsv",
+                        "tables/cohort_A.de_summary.tsv",
+                        "tables/cohort_A.normalized_counts.tsv",
+                        "tables/cohort_A.sample_metadata.tsv",
+                        "tables/cohort_A.size_factors.tsv",
+                        "tables/cohort_A.treated_vs_control.deseq2.results.tsv",
+                        "tables/cohort_A.vst.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.contrasts.resolved.tsv",
+                            "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.de_summary.tsv",
+                            "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.normalized_counts.tsv",
+                            "header": "gene_id\tgene_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04\tPRJ042_S05\tPRJ042_S06",
+                            "rows": 530,
+                            "first_column_md5": "5a9879a2d3e76edaaffedbb149ea8f9e"
+                        },
+                        {
+                            "file": "tables/cohort_A.sample_metadata.tsv",
+                            "header": "sample\tcondition",
+                            "rows": 6,
+                            "first_column_md5": "4621e215be315109d10248cfe47b0a19"
+                        },
+                        {
+                            "file": "tables/cohort_A.size_factors.tsv",
+                            "header": "sample\tsize_factor",
+                            "rows": 6,
+                            "first_column_md5": "4621e215be315109d10248cfe47b0a19"
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.deseq2.results.tsv",
+                            "header": "gene_id\tgene_name\tbaseMean\tlog2FoldChange\tlfcSE\tstat\tpvalue\tpadj\tlog2FoldChange_shrunk",
+                            "rows": 530,
+                            "first_column_md5": "5a9879a2d3e76edaaffedbb149ea8f9e"
+                        },
+                        {
+                            "file": "tables/cohort_A.vst.tsv",
+                            "header": "gene_id\tgene_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04\tPRJ042_S05\tPRJ042_S06",
+                            "rows": 530,
+                            "first_column_md5": "5a9879a2d3e76edaaffedbb149ea8f9e"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "deseq2",
+                        "analysis_id": "cohort_A",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "shrink": "ashr",
+                            "batch_col": null,
+                            "min_count": 10,
+                            "min_samples": 3,
+                            "min_replicates": 2,
+                            "allow_missing_samples": false,
+                            "input_type": "counts"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "deseq2.de_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.deseq2.results.tsv",
+                                "section": "contrast",
+                                "kind": "de_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "Differential expression: treated_vs_control",
+                                "caption": "DESeq2 Wald test, treated against control (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                            },
+                            {
+                                "id": "deseq2.normalized_counts",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.normalized_counts.tsv",
+                                "section": "eda",
+                                "kind": "normalized_counts",
+                                "contrast_id": null,
+                                "title": "Normalized counts",
+                                "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                            },
+                            {
+                                "id": "deseq2.vst",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.vst.tsv",
+                                "section": "eda",
+                                "kind": "vst",
+                                "contrast_id": null,
+                                "title": "Variance-stabilised expression",
+                                "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.sample_metadata",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.sample_metadata.tsv",
+                                "section": "eda",
+                                "kind": "sample_metadata",
+                                "contrast_id": null,
+                                "title": "Sample metadata",
+                                "caption": "Metadata rows used, in matrix column order."
+                            },
+                            {
+                                "id": "deseq2.size_factors",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.size_factors.tsv",
+                                "section": "eda",
+                                "kind": "size_factors",
+                                "contrast_id": null,
+                                "title": "Size factors",
+                                "caption": "DESeq2 median-of-ratios size factors."
+                            },
+                            {
+                                "id": "deseq2.dds",
+                                "type": "data",
+                                "format": "rds",
+                                "path": "cohort_A.dds.rds",
+                                "section": "eda",
+                                "kind": "dds",
+                                "contrast_id": null,
+                                "title": "DESeq2 object",
+                                "caption": "DESeqDataSet of the primary fit, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.contrasts_resolved",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.contrasts.resolved.tsv",
+                                "section": "multi_contrast",
+                                "kind": "contrasts_resolved",
+                                "contrast_id": null,
+                                "title": "Resolved contrasts",
+                                "caption": "One row per input contrast row, in input order."
+                            },
+                            {
+                                "id": "deseq2.de_summary",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.de_summary.tsv",
+                                "section": "multi_contrast",
+                                "kind": "de_summary",
+                                "contrast_id": null,
+                                "title": "DE summary",
+                                "caption": "Tested contrasts only."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 700,
+                            "contrasts": [
+                                {
+                                    "contrast_id": "treated_vs_control",
+                                    "n_tested": 530,
+                                    "n_up": 4,
+                                    "n_down": 0,
+                                    "alpha": 0.05,
+                                    "lfc_threshold": 1
+                                }
+                            ],
+                            "replicate_correlation": [
+                                {
+                                    "group": "control",
+                                    "n": 3,
+                                    "min_spearman": 0.658
+                                },
+                                {
+                                    "group": "treated",
+                                    "n": 3,
+                                    "min_spearman": 0.674
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "vst_small_matrix_fallback"
+                        ]
+                    }
+                },
+                "cohort_A.gsva": {
+                    "files": [
+                        "manifest.json",
+                        "tables/cohort_A.gsva_summary.tsv",
+                        "tables/cohort_A.hallmark.gsva_scores.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.gsva_summary.tsv",
+                            "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                            "rows": 1,
+                            "first_column_md5": "7fb73930c48246aae2442283b0402a01"
+                        },
+                        {
+                            "file": "tables/cohort_A.hallmark.gsva_scores.tsv",
+                            "header": "gs_name\tPRJ042_S01\tPRJ042_S02\tPRJ042_S03\tPRJ042_S04\tPRJ042_S05\tPRJ042_S06",
+                            "rows": 1,
+                            "first_column_md5": "aad90aafa67473eb7adb005825c0e14c"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "gsva",
+                        "analysis_id": "cohort_A",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "method": "gsva",
+                            "kcdf": "Gaussian",
+                            "min_size": 10,
+                            "max_size": 500,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "gsva.gsva_table.hallmark",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.hallmark.gsva_scores.tsv",
+                                "section": "gsva",
+                                "kind": "gsva_table",
+                                "contrast_id": null,
+                                "title": "GSVA scores (hallmark)",
+                                "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of hallmark with 10 to 500 genes in the matrix."
+                            },
+                            {
+                                "id": "gsva.gsva_summary_table",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.gsva_summary.tsv",
+                                "section": "gsva",
+                                "kind": "gsva_summary_table",
+                                "contrast_id": null,
+                                "title": "GSVA summary",
+                                "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 530,
+                            "mapped_fraction": 0.881132075471698
+                        },
+                        "warnings": [
+                            "heatmap_skipped:hallmark"
+                        ]
+                    }
+                },
+                "cohort_A.pathway": {
+                    "files": [
+                        "manifest.json",
+                        "tables/cohort_A.treated_vs_control.gsea.tsv",
+                        "tables/cohort_A.treated_vs_control.ora.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                            "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.ora.tsv",
+                            "header": "contrast_id\tdb\tdirection\tgs_name\tn_overlap\tn_query\tset_size\tn_universe\tfold_enrichment\tpvalue\tpadj\tgenes",
+                            "rows": 0,
+                            "first_column_md5": null
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "pathway",
+                        "analysis_id": "cohort_A",
+                        "status": "empty",
+                        "status_reason": "no_enriched_sets",
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "rank": "stat",
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "min_size": 10,
+                            "max_size": 500,
+                            "top_n": 20,
+                            "ora_min_degs": 25,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "pathway.gsea_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                                "section": "pathway",
+                                "kind": "gsea_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "GSEA results",
+                                "caption": "treated_vs_control: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
+                            },
+                            {
+                                "id": "pathway.ora_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.ora.tsv",
+                                "section": "pathway",
+                                "kind": "ora_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "ORA results",
+                                "caption": "treated_vs_control: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05 and |log2FoldChange| >= 1) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                            }
+                        ],
+                        "metrics": {
+                            "mapped_fraction": 0.881132075471698,
+                            "contrasts": [
+                                {
+                                    "contrast_id": "treated_vs_control",
+                                    "top_pathways": [
+                                        
+                                    ]
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "ora_skipped_few_degs:treated_vs_control:hallmark:up",
+                            "ora_skipped_few_degs:treated_vs_control:hallmark:down",
+                            "ora_skipped_few_degs:treated_vs_control:hallmark:all"
+                        ]
+                    }
+                },
+                "cohort_A.string_ppi": {
+                    "files": [
+                        "manifest.json",
+                        "tables/cohort_A.string_ppi_summary.tsv",
+                        "tables/cohort_A.treated_vs_control.string_ppi.edges.tsv",
+                        "tables/cohort_A.treated_vs_control.string_ppi.nodes.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/cohort_A.string_ppi_summary.tsv",
+                            "header": "contrast_id\tn_degs\tn_selected\tn_mapped\tn_nodes_connected\tn_edges\tstatus",
+                            "rows": 1,
+                            "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.string_ppi.edges.tsv",
+                            "header": "gene_id_a\tgene_id_b\tgene_name_a\tgene_name_b\tcombined_score",
+                            "rows": 0,
+                            "first_column_md5": null
+                        },
+                        {
+                            "file": "tables/cohort_A.treated_vs_control.string_ppi.nodes.tsv",
+                            "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
+                            "rows": 1,
+                            "first_column_md5": "e11e51b9b9fd413fccd941ea4a2bc439"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "string_ppi",
+                        "analysis_id": "cohort_A",
+                        "status": "empty",
+                        "status_reason": "no_edges",
+                        "params": {
+                            "species": "mouse",
+                            "score": 700,
+                            "top_n": 100,
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "string_source": "bundled",
+                            "string_version": "12.0"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "string_ppi.ppi_node_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.string_ppi.nodes.tsv",
+                                "section": "string_ppi",
+                                "kind": "ppi_node_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "PPI nodes: treated_vs_control",
+                                "caption": "Top DEGs of treated_vs_control (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                            },
+                            {
+                                "id": "string_ppi.ppi_edge_table.treated_vs_control",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.treated_vs_control.string_ppi.edges.tsv",
+                                "section": "string_ppi",
+                                "kind": "ppi_edge_table",
+                                "contrast_id": "treated_vs_control",
+                                "title": "PPI edges: treated_vs_control",
+                                "caption": "STRING edges between the mapped top DEGs of treated_vs_control with combined score >= 700, each pair once."
+                            },
+                            {
+                                "id": "string_ppi.ppi_summary_table",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/cohort_A.string_ppi_summary.tsv",
+                                "section": "string_ppi",
+                                "kind": "ppi_summary_table",
+                                "contrast_id": null,
+                                "title": "PPI summary",
+                                "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            }
+                        ],
+                        "metrics": {
+                            "mapped_fraction": 0.25
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "cohort_A.wgcna": {
+                    "files": [
+                        "manifest.json"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "wgcna",
+                        "analysis_id": "cohort_A",
+                        "status": "skipped",
+                        "status_reason": "too_few_samples",
+                        "params": {
+                            "min_samples": 12,
+                            "top_var_genes": 5000,
+                            "traits": null,
+                            "network_type": "signed hybrid",
+                            "min_module_size": 30,
+                            "merge_cut_height": 0.25,
+                            "rsquared_cut": 0.85
+                        },
+                        "artifacts": [
+                            
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 530
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                }
+            }
+        ],
+        "timestamp": "2026-12-08T20:18:16.200890456",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "no testable contrast": {
+        "content": [
+            {
+                "SRP254919.de_plots": {
+                    "files": [
+                        "manifest.json",
+                        "plots/SRP254919.pca.pdf",
+                        "plots/SRP254919.pca.png",
+                        "plots/SRP254919.sample_distance.pdf",
+                        "plots/SRP254919.sample_distance.png"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "de_plots",
+                        "analysis_id": "SRP254919",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "top_n": 20,
+                            "color_by": "condition",
+                            "n_requested_genes": 0
+                        },
+                        "artifacts": [
+                            {
+                                "id": "de_plots.pca.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.pca.png",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.pca.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.pca.pdf",
+                                "section": "eda",
+                                "kind": "pca",
+                                "contrast_id": null,
+                                "title": "PCA",
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.sample_distance.png",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition."
+                            },
+                            {
+                                "id": "de_plots.sample_distance.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.sample_distance.pdf",
+                                "section": "eda",
+                                "kind": "sample_distance",
+                                "contrast_id": null,
+                                "title": "Sample distances",
+                                "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 691
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "SRP254919.deseq2": {
+                    "files": [
+                        "SRP254919.dds.rds",
+                        "manifest.json",
+                        "tables/SRP254919.contrasts.resolved.tsv",
+                        "tables/SRP254919.de_summary.tsv",
+                        "tables/SRP254919.normalized_counts.tsv",
+                        "tables/SRP254919.sample_metadata.tsv",
+                        "tables/SRP254919.size_factors.tsv",
+                        "tables/SRP254919.vst.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/SRP254919.contrasts.resolved.tsv",
+                            "header": "contrast_id\tvariable\treference\ttarget\tformula\tcomparison\tresolved_formula\tresolved_as\tshrinkage_used\tnote",
+                            "rows": 1,
+                            "first_column_md5": "ead3aef07bb8608ca26dce162561b8e9"
+                        },
+                        {
+                            "file": "tables/SRP254919.de_summary.tsv",
+                            "header": "contrast_id\tn_tested\tn_up\tn_down\talpha\tlfc_threshold",
+                            "rows": 0,
+                            "first_column_md5": null
+                        },
+                        {
+                            "file": "tables/SRP254919.normalized_counts.tsv",
+                            "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                            "rows": 691,
+                            "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                        },
+                        {
+                            "file": "tables/SRP254919.sample_metadata.tsv",
+                            "header": "sample\tcondition\tsample_number",
+                            "rows": 6,
+                            "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                        },
+                        {
+                            "file": "tables/SRP254919.size_factors.tsv",
+                            "header": "sample\tsize_factor",
+                            "rows": 6,
+                            "first_column_md5": "cc1e5b74caa16ca0bdf73b696926ef49"
+                        },
+                        {
+                            "file": "tables/SRP254919.vst.tsv",
+                            "header": "gene_id\tgene_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                            "rows": 691,
+                            "first_column_md5": "29c9f8ffd28982cbec023b4573305d09"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "deseq2",
+                        "analysis_id": "SRP254919",
+                        "status": "empty",
+                        "status_reason": "no_contrasts_testable",
+                        "params": {
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "shrink": "ashr",
+                            "batch_col": null,
+                            "min_count": 10,
+                            "min_samples": 3,
+                            "min_replicates": 4,
+                            "allow_missing_samples": false,
+                            "input_type": "counts"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "deseq2.normalized_counts",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.normalized_counts.tsv",
+                                "section": "eda",
+                                "kind": "normalized_counts",
+                                "contrast_id": null,
+                                "title": "Normalized counts",
+                                "caption": "Counts divided by DESeq2 size factors; genes passing the filter."
+                            },
+                            {
+                                "id": "deseq2.vst",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.vst.tsv",
+                                "section": "eda",
+                                "kind": "vst",
+                                "contrast_id": null,
+                                "title": "Variance-stabilised expression",
+                                "caption": "varianceStabilizingTransformation (fewer than 1000 genes with mean normalized count above 5), blind = FALSE, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.sample_metadata",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.sample_metadata.tsv",
+                                "section": "eda",
+                                "kind": "sample_metadata",
+                                "contrast_id": null,
+                                "title": "Sample metadata",
+                                "caption": "Metadata rows used, in matrix column order."
+                            },
+                            {
+                                "id": "deseq2.size_factors",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.size_factors.tsv",
+                                "section": "eda",
+                                "kind": "size_factors",
+                                "contrast_id": null,
+                                "title": "Size factors",
+                                "caption": "DESeq2 median-of-ratios size factors."
+                            },
+                            {
+                                "id": "deseq2.dds",
+                                "type": "data",
+                                "format": "rds",
+                                "path": "SRP254919.dds.rds",
+                                "section": "eda",
+                                "kind": "dds",
+                                "contrast_id": null,
+                                "title": "DESeq2 object",
+                                "caption": "DESeqDataSet of the primary fit, design ~condition."
+                            },
+                            {
+                                "id": "deseq2.contrasts_resolved",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.contrasts.resolved.tsv",
+                                "section": "multi_contrast",
+                                "kind": "contrasts_resolved",
+                                "contrast_id": null,
+                                "title": "Resolved contrasts",
+                                "caption": "One row per input contrast row, in input order."
+                            },
+                            {
+                                "id": "deseq2.de_summary",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.de_summary.tsv",
+                                "section": "multi_contrast",
+                                "kind": "de_summary",
+                                "contrast_id": null,
+                                "title": "DE summary",
+                                "caption": "Tested contrasts only."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 1000,
+                            "contrasts": [
+                                
+                            ],
+                            "replicate_correlation": [
+                                {
+                                    "group": "hND6",
+                                    "n": 3,
+                                    "min_spearman": 0.704
+                                },
+                                {
+                                    "group": "mCherry",
+                                    "n": 3,
+                                    "min_spearman": 0.660
+                                }
+                            ]
+                        },
+                        "warnings": [
+                            "contrast_skipped_low_replicates:hND6_vs_mCherry",
+                            "vst_small_matrix_fallback"
+                        ]
+                    }
+                },
+                "SRP254919.gsva": {
+                    "files": [
+                        "manifest.json",
+                        "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                        "plots/SRP254919.hallmark.gsva_heatmap.png",
+                        "tables/SRP254919.gsva_summary.tsv",
+                        "tables/SRP254919.hallmark.gsva_scores.tsv"
+                    ],
+                    "tables": [
+                        {
+                            "file": "tables/SRP254919.gsva_summary.tsv",
+                            "header": "db_key\tn_sets_available\tn_sets_scored\tstatus",
+                            "rows": 1,
+                            "first_column_md5": "7fb73930c48246aae2442283b0402a01"
+                        },
+                        {
+                            "file": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                            "header": "gs_name\tSRX8042381\tSRX8042382\tSRX8042383\tSRX8042384\tSRX8042385\tSRX8042386",
+                            "rows": 3,
+                            "first_column_md5": "a0d1e60f69bbe1454598f13aad9d008a"
+                        }
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "gsva",
+                        "analysis_id": "SRP254919",
+                        "status": "ok",
+                        "status_reason": null,
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "method": "gsva",
+                            "kcdf": "Gaussian",
+                            "min_size": 10,
+                            "max_size": 500,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            {
+                                "id": "gsva.gsva_table.hallmark",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.hallmark.gsva_scores.tsv",
+                                "section": "gsva",
+                                "kind": "gsva_table",
+                                "contrast_id": null,
+                                "title": "GSVA scores (hallmark)",
+                                "caption": "GSVA (kcdf Gaussian) enrichment scores per sample on the VST matrix, one row per gene set of hallmark with 10 to 500 genes in the matrix."
+                            },
+                            {
+                                "id": "gsva.gsva_summary_table",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "tables/SRP254919.gsva_summary.tsv",
+                                "section": "gsva",
+                                "kind": "gsva_summary_table",
+                                "contrast_id": null,
+                                "title": "GSVA summary",
+                                "caption": "Gene-set databases scored: sets available, sets scored (size bounds applied) and status per database."
+                            },
+                            {
+                                "id": "gsva.gsva_heatmap.hallmark.png",
+                                "type": "plot",
+                                "format": "png",
+                                "path": "plots/SRP254919.hallmark.gsva_heatmap.png",
+                                "section": "gsva",
+                                "kind": "gsva_heatmap",
+                                "contrast_id": null,
+                                "title": "GSVA heatmap (hallmark)",
+                                "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                            },
+                            {
+                                "id": "gsva.gsva_heatmap.hallmark.pdf",
+                                "type": "plot",
+                                "format": "pdf",
+                                "path": "plots/SRP254919.hallmark.gsva_heatmap.pdf",
+                                "section": "gsva",
+                                "kind": "gsva_heatmap",
+                                "contrast_id": null,
+                                "title": "GSVA heatmap (hallmark)",
+                                "caption": "Row-scaled GSVA (kcdf Gaussian) scores of the 3 most variable gene sets of hallmark; columns are samples, annotated with metadata columns."
+                            }
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 691,
+                            "mapped_fraction": 0.836468885672938
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "SRP254919.pathway": {
+                    "files": [
+                        "manifest.json"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "pathway",
+                        "analysis_id": "SRP254919",
+                        "status": "skipped",
+                        "status_reason": "no_contrasts",
+                        "params": {
+                            "species": "mouse",
+                            "dbs": "hallmark",
+                            "rank": "stat",
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "min_size": 10,
+                            "max_size": 500,
+                            "top_n": 20,
+                            "ora_min_degs": 25,
+                            "gmt_id_type": "symbol",
+                            "geneset_source": "bundled",
+                            "msigdb_release": "2026.1.Hs"
+                        },
+                        "artifacts": [
+                            
+                        ],
+                        "metrics": {
+                            "mapped_fraction": null,
+                            "contrasts": [
+                                
+                            ]
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "SRP254919.string_ppi": {
+                    "files": [
+                        "manifest.json"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "string_ppi",
+                        "analysis_id": "SRP254919",
+                        "status": "skipped",
+                        "status_reason": "no_contrasts",
+                        "params": {
+                            "species": "mouse",
+                            "score": 700,
+                            "top_n": 100,
+                            "alpha": 0.05,
+                            "lfc_threshold": 1,
+                            "string_source": "bundled",
+                            "string_version": "12.0"
+                        },
+                        "artifacts": [
+                            
+                        ],
+                        "metrics": {
+                            "mapped_fraction": null
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                },
+                "SRP254919.wgcna": {
+                    "files": [
+                        "manifest.json"
+                    ],
+                    "tables": [
+                        
+                    ],
+                    "manifest": {
+                        "schema_version": "1.0",
+                        "module": "wgcna",
+                        "analysis_id": "SRP254919",
+                        "status": "skipped",
+                        "status_reason": "too_few_samples",
+                        "params": {
+                            "min_samples": 12,
+                            "top_var_genes": 5000,
+                            "traits": null,
+                            "network_type": "signed hybrid",
+                            "min_module_size": 30,
+                            "merge_cut_height": 0.25,
+                            "rsquared_cut": 0.85
+                        },
+                        "artifacts": [
+                            
+                        ],
+                        "metrics": {
+                            "n_samples": 6,
+                            "n_genes": 691
+                        },
+                        "warnings": [
+                            
+                        ]
+                    }
+                }
+            }
+        ],
+        "timestamp": "2026-12-08T20:19:38.303910014",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

@@ -1,0 +1,271 @@
+nextflow_workflow {
+
+    name "Test Subworkflow DIFFERENTIAL_ANALYSIS - contract"
+    script "../main.nf"
+    workflow "DIFFERENTIAL_ANALYSIS"
+
+    tag "subworkflows"
+    tag "subworkflows_magic"
+    tag "subworkflows/differential_analysis"
+    tag "deseq2"
+    tag "de/plots"
+    tag "pathway"
+    tag "gsva"
+    tag "wgcna"
+    tag "string/ppi"
+    tag "quarto/report"
+
+    // ---------------------------------------------------------------------------------------
+    // Shared helpers (identical in main.nf.test and contract.nf.test)
+    // ---------------------------------------------------------------------------------------
+    def MAGIC = System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de'
+    def MODULE_KEYS = ['deseq2', 'de_plots', 'pathway', 'gsva', 'wgcna', 'string_ppi']
+    def DEFAULT_KEYS = ['deseq2', 'de_plots', 'pathway']
+    // The seven warning codes the default report template boxes (PLAN.md 14.11 items 7 and 15)
+    def BOXED = ['samples_missing_from_matrix', 'design_unfittable_after_drop', 'contrast_skipped_low_replicates',
+                 'contrast_skipped_unfittable_design', 'low_replication', 'dispersion_fit_fallback', 'vst_log2_fallback']
+    def ID_CHARS = 'A-Za-z0-9_.-'
+
+    def json = { Object p -> new groovy.json.JsonSlurper().parse(new File(p.toString())) }
+    def manifestOf = { Object dir -> MagicManifest.read(dir.toString()) }
+    def tsv = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def h = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [h, l.split('\t', -1) as List].transpose().collectEntries { kv -> [(kv[0]): kv[1]] } }
+    }
+    def headerOf = { Object p -> new File(p.toString()).readLines()[0].split('\t', -1) as List }
+    def csvColumn = { Object p, String col ->
+        def lines = new File(p.toString()).readLines().findAll { it }
+        def h = lines[0].split(',', -1) as List
+        lines.drop(1).collect { l -> (l.split(',', -1) as List)[h.indexOf(col)] }
+    }
+    def relFiles = { Object dir ->
+        def root = new File(dir.toString())
+        def out = []
+        root.eachFileRecurse(groovy.io.FileType.FILES) { f -> out << root.toPath().relativize(f.toPath()).toString() }
+        out.sort()
+    }
+    def keyOf = { Object dir -> new File(dir.toString()).name.tokenize('.').last() }
+    def byKey = { List dirs -> dirs.collectEntries { d -> [(keyOf(d)): d.toString()] } }
+    // the emitted item of one meta map (each emit item is [ meta, value ])
+    def itemOf = { List items, Map meta -> items.findAll { it[0] == meta } }
+
+    // ID matching with boundaries: no letter, digit, '_', '.' or '-' on either side
+    def hasId = { String text, String id ->
+        (text =~ ('(?<![' + ID_CHARS + '])' + java.util.regex.Pattern.quote(id) + '(?![' + ID_CHARS + '])')).find()
+    }
+    // HTML: data: URIs stripped before any search (base64 can hold any short string by chance)
+    def stripData = { String h -> h.replaceAll(/data:[^"'\s)]*/, 'data:') }
+    def plain = { String fragment ->
+        fragment.replaceAll(/<[^>]+>/, ' ').replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"')
+            .replace('&#39;', "'").replace('&amp;', '&').replaceAll(/\s+/, ' ').trim()
+    }
+    def moduleHooks = { String s ->
+        (s =~ /<[^>]*\sdata-magic-module="([^"]*)"[^>]*>/).collect { m ->
+            def st = (m[0] =~ /\sdata-magic-status="([^"]*)"/)
+            [m[1], st.find() ? st.group(1) : null]
+        }
+    }
+    def artifactHooks = { String s -> (s =~ /data-magic-artifact="([^"]*)"/).collect { m -> m[1] } }
+    def warningHooks = { String s -> (s =~ /data-magic-warning="([^"]*)"/).collect { m -> m[1] } }
+    // visible text of one warning box: from its hook to the next box or the first module hook
+    def boxText = { String s, String code ->
+        int start = s.indexOf('data-magic-warning="' + code + '"')
+        if (start < 0) return null
+        int next = s.indexOf('data-magic-warning="', start + 10)
+        int module = s.indexOf('data-magic-module="')
+        int end = [next, module, s.length()].findAll { it > start }.min()
+        plain(s.substring(start, end))
+    }
+    // embeddable artifact ids of the ok bundles: PNG plots, and TSV tables of 1 to 30 header fields
+    def embeddable = { List dirs ->
+        dirs.collectMany { d ->
+            def m = manifestOf(d)
+            if (m.status != 'ok') return []
+            m.artifacts.findAll { a ->
+                if (a.type == 'plot' && a.format == 'png') return true
+                if (a.type == 'table' && a.format == 'tsv') {
+                    def lines = new File(d.toString(), a.path).readLines()
+                    return lines && lines[0].split('\t', -1).size() <= 30
+                }
+                false
+            }.collect { it.id }
+        }
+    }
+
+    // Hook check of the brief (section 6) for one analysis: [] when every rule holds
+    def hookProblems = { Object html, List dirs ->
+        def s = stripData(new File(html.toString()).getText('UTF-8'))
+        def problems = []
+        def man = dirs.collectEntries { d -> def m = manifestOf(d); [(m.module): m] }
+        def mods = moduleHooks(s)
+        if (mods.collect { it[0] }.sort() != man.keySet().toList().sort()) problems << "module hooks ${mods.collect { it[0] }} != bundles ${man.keySet()}".toString()
+        mods.each { k, st -> if (man[k] == null || man[k].status != st) problems << "status hook ${k}=${st}".toString() }
+        def arts = artifactHooks(s)
+        def allIds = man.values().collectMany { m -> m.artifacts.collect { it.id } } as Set
+        arts.findAll { !allIds.contains(it) }.each { problems << "unknown artifact hook ${it}".toString() }
+        man.each { k, m ->
+            if (m.status == 'ok' && !arts.any { a -> m.artifacts.any { it.id == a } }) problems << "no artifact hook for ok bundle ${k}".toString()
+        }
+        def expected = embeddable(dirs).sort()
+        if (arts.sort(false) != expected) problems << "artifact hooks ${arts.size()} != embeddable ${expected.size()}: missing ${expected - arts}, extra ${arts - expected}".toString()
+        def warnings = (man['deseq2']?.warnings ?: []) as List
+        def boxedWarnings = warnings.findAll { w -> BOXED.contains(w.tokenize(':')[0]) }
+        def codes = boxedWarnings.collect { it.tokenize(':')[0] }.unique().sort()
+        def hooks = warningHooks(s)
+        if (hooks.sort(false) != codes) problems << "warning hooks ${hooks} != boxed codes ${codes}".toString()
+        if (hooks.size() != hooks.unique(false).size()) problems << "a warning hook occurs twice: ${hooks}".toString()
+        int firstModule = s.indexOf('data-magic-module="')
+        if (hooks && s.lastIndexOf('data-magic-warning="') > firstModule) problems << 'a warning box follows a module element'
+        boxedWarnings.findAll { w -> w.contains(':') && !w.startsWith('samples_missing_from_matrix:') }.each { w ->
+            def code = w.substring(0, w.indexOf(':'))
+            def id = w.substring(w.indexOf(':') + 1)
+            def text = boxText(s, code)
+            if (text == null || !hasId(text, id)) problems << "box ${code} does not name ${id}".toString()
+        }
+        problems
+    }
+
+    // Snapshot structure of a bundle (task 03 convention: no checksum of numeric content):
+    // sorted file list, per table its header, row count and md5 of the sorted first column,
+    // the parsed manifest with replicate correlations rounded to 3 decimals
+    def md5 = { String t -> java.security.MessageDigest.getInstance('MD5').digest(t.getBytes('UTF-8')).encodeHex().toString() }
+    def structure = { Object dir ->
+        def root = new File(dir.toString())
+        def files = relFiles(root)
+        def tables = files.findAll { it.endsWith('.tsv') }.collect { rel ->
+            def lines = new File(root, rel).readLines()
+            [file: rel, header: lines ? lines[0] : null, rows: lines ? lines.size() - 1 : 0,
+             first_column_md5: lines.size() > 1 ? md5(lines.drop(1).collect { it.split('\t', -1)[0] }.sort().join('\n')) : null]
+        }
+        def manifest = manifestOf(root)
+        manifest.metrics?.replicate_correlation?.each { g ->
+            if (g.min_spearman != null) g.min_spearman = (g.min_spearman as BigDecimal).setScale(3, java.math.RoundingMode.HALF_UP)
+        }
+        [files: files, tables: tables, manifest: manifest]
+    }
+    def stable = { List dirs -> dirs.collect { it.toString() }.sort { new File(it).name }.collectEntries { d -> [(new File(d).name): structure(d)] } }
+    def failureText = { wf -> (wf.stdout + wf.stderr + [wf.errorReport ?: '']).join('\n') }
+
+    // ---------------------------------------------------------------------------------------
+    // Contract check (brief work item 14): DIFFERENTIAL_ANALYSIS from ../main directly, real
+    // bundles written by the module code through the report. Re-run alone after a module fix:
+    //   nf-test test subworkflows/magic/differential_analysis/tests/contract.nf.test --profile docker
+    // ---------------------------------------------------------------------------------------
+    def META_SRP = "[ id:'SRP254919' ]"
+    def MSRP = [id: 'SRP254919']
+    def SRP_COUNTS = "file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true)"
+    def inputFile = { String name -> "file(params.magic_testdata_base + '/rnaseq/de/inputs/${name}', checkIfExists: true)".toString() }
+    def contrastIds = { String name -> csvColumn(MAGIC + '/inputs/' + name, 'contrast_id') }
+    // C-locale order of strings: byte order of UTF-8
+    def cSorted = { List xs -> xs.sort(false) { a, b ->
+        byte[] x = a.getBytes('UTF-8'); byte[] y = b.getBytes('UTF-8')
+        int n = Math.min(x.length, y.length)
+        for (int i = 0; i < n; i++) { int d = (x[i] & 0xff) - (y[i] & 0xff); if (d != 0) return d }
+        x.length - y.length
+    } }
+
+    // 9
+    test("contract: real bundles through the report") {
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ ${META_SRP}, ${SRP_COUNTS}, [] ])
+                input[1] = channel.of([ ${META_SRP}, ${inputFile('two_factor.metadata.csv')}, ${inputFile('two_factor.contrasts.csv')} ])
+                input[2] = channel.value([])
+                input[3] = channel.value([])
+                input[4] = channel.value([])
+                input[5] = channel.value(file('${moduleTestDir}/fixtures/genes_of_interest.txt', checkIfExists: true))
+                input[6] = channel.value([])
+                input[7] = true
+                input[8] = true
+                input[9] = true
+                input[10] = true
+                """
+            }
+            config "./nextflow.contract.config"
+        }
+        then {
+            def items = itemOf(workflow.out.bundles, MSRP)
+            def dirs = items ? items[0][1] as List : []
+            def bk = byKey(dirs)
+            def man = bk.collectEntries { k, d -> [(k): manifestOf(d)] }
+            def de = man['deseq2'] ?: [:]
+            def groups = (de.metrics?.replicate_correlation ?: []) as List
+            def cids = contrastIds('two_factor.contrasts.csv')
+            def rep = itemOf(workflow.out.report, MSRP)
+            def raw = rep ? new File(rep[0][1].toString()).getText('UTF-8') : ''
+            def html = stripData(raw)
+            assertAll(
+                { assert workflow.success : failureText(workflow) },
+                { assert dirs.size() == 6 && bk.keySet().toList().sort() == MODULE_KEYS.sort(false) },
+                { assert dirs.collectEntries { d -> [(keyOf(d)): MagicManifest.validate(d)] } == MODULE_KEYS.collectEntries { [(it): []] } },
+                // ok, except where the data honestly gives empty (recorded in the report of task 11)
+                { assert man.findAll { k, m -> !(m.status in ['ok', 'empty']) } == [:] },
+                { assert man['deseq2'].status == 'ok' && man['de_plots'].status == 'ok' },
+                { assert man['wgcna'].status == 'ok' },
+                { assert new File("${bk['deseq2']}/tables/SRP254919.vst_batch_corrected.tsv").isFile() },
+                { assert de.artifacts.any { it.id == 'deseq2.vst_batch_corrected' } },
+                { assert de.metrics.contrasts.collect { it.contrast_id }.sort() == cids.sort(false) },
+                { assert groups.size() == 2 },
+                { assert groups.collect { it.group } == cSorted(groups.collect { it.group }) },
+                { assert groups.findAll { it.n < 2 }.every { it.min_spearman == null } },
+                // DE_PLOTS received the genes of interest file
+                { assert man['de_plots'].artifacts.any { it.id == 'de_plots.requested_genes' } },
+                { assert tsv("${bk['de_plots']}/" + man['de_plots'].artifacts.find { it.id == 'de_plots.requested_genes' }.path).size() >= 2 },
+                // report: self-contained, every contrast ID, hook check with six modules
+                { assert rep.size() == 1 },
+                { assert raw.contains('data:image/png;base64,') },
+                { assert !(raw =~ /<(?:script|link|img)\b[^>]*?\s(?:src|href)\s*=\s*["'](?:https?:|file:)/).find() },
+                { assert cids.every { hasId(html, it) } },
+                { assert hookProblems(rep[0][1], dirs) == [] }
+            )
+        }
+    }
+
+    // 11
+    test("contract: no testable contrast through the report") {
+        when {
+            workflow {
+                """
+                input[0] = channel.of([ ${META_SRP}, ${SRP_COUNTS}, [] ])
+                input[1] = channel.of([ ${META_SRP}, ${inputFile('SRP254919.metadata.csv')}, ${inputFile('SRP254919.contrasts.csv')} ])
+                input[2] = channel.value([])
+                input[3] = channel.value([])
+                input[4] = channel.value([])
+                input[5] = channel.value([])
+                input[6] = channel.value([])
+                input[7] = false
+                input[8] = false
+                input[9] = false
+                input[10] = true
+                """
+            }
+            config "./nextflow.contract_no_testable.config"
+        }
+        then {
+            def items = itemOf(workflow.out.bundles, MSRP)
+            def dirs = items ? items[0][1] as List : []
+            def bk = byKey(dirs)
+            def man = bk.collectEntries { k, d -> [(k): manifestOf(d)] }
+            def rep = itemOf(workflow.out.report, MSRP)
+            def html = rep ? stripData(new File(rep[0][1].toString()).getText('UTF-8')) : ''
+            def box = boxText(html, 'contrast_skipped_low_replicates')
+            assertAll(
+                { assert workflow.success : failureText(workflow) },
+                { assert dirs.size() == 3 && bk.keySet().toList().sort() == DEFAULT_KEYS.sort(false) },
+                { assert dirs.every { d -> MagicManifest.validate(d) == [] } },
+                { assert man['deseq2'].status == 'empty' && man['deseq2'].status_reason == 'no_contrasts_testable' },
+                { assert man['deseq2'].warnings[0] == 'contrast_skipped_low_replicates:hND6_vs_mCherry' },
+                { assert man['de_plots'].status == 'ok' },
+                { assert man['pathway'].status == 'skipped' && man['pathway'].status_reason == 'no_contrasts' },
+                { assert workflow.out.results == [[MSRP, []]] },
+                { assert rep.size() == 1 },
+                { assert hookProblems(rep[0][1], dirs) == [] },
+                { assert warningHooks(html).count('contrast_skipped_low_replicates') == 1 },
+                { assert html.indexOf('data-magic-warning="contrast_skipped_low_replicates"') < html.indexOf('data-magic-module="') },
+                { assert box != null && hasId(box, 'hND6_vs_mCherry') && box.contains('No contrast could be tested.') }
+            )
+        }
+    }
+}
