@@ -10,11 +10,15 @@ process TXIMPORT {
     tuple val(meta2), path(tx2gene)
 
     output:
-    tuple val(meta), path("${prefix}.counts.tsv") , emit: counts
-    tuple val(meta), path("${prefix}.tpm.tsv")    , emit: tpm
-    tuple val(meta), path("${prefix}.lengths.tsv"), emit: lengths
-    tuple val(meta), path("${prefix}.txi.rds")    , emit: txi
-    path "versions.yml"                           , emit: versions, topic: versions
+    tuple val(meta), path("${prefix}.gene_counts.tsv")              , emit: counts
+    tuple val(meta), path("${prefix}.gene_tpm.tsv")                 , emit: tpm
+    tuple val(meta), path("${prefix}.gene_lengths.tsv")             , emit: lengths
+    tuple val(meta), path("${prefix}.gene_counts_scaled.tsv")       , emit: counts_scaled
+    tuple val(meta), path("${prefix}.gene_counts_length_scaled.tsv"), emit: counts_length_scaled
+    tuple val(meta), path("${prefix}.transcript_counts.tsv")        , emit: transcript_counts
+    tuple val(meta), path("${prefix}.transcript_tpm.tsv")           , emit: transcript_tpm
+    tuple val(meta), path("${prefix}.txi.rds")                      , emit: txi
+    path "versions.yml"                                             , emit: versions, topic: versions
 
     when:
     task.ext.when == null || task.ext.when
@@ -26,9 +30,13 @@ process TXIMPORT {
     stub:
     prefix = task.ext.prefix ?: "${meta.id}"
     """
-    touch ${prefix}.counts.tsv
-    touch ${prefix}.tpm.tsv
-    touch ${prefix}.lengths.tsv
+    touch ${prefix}.gene_counts.tsv
+    touch ${prefix}.gene_tpm.tsv
+    touch ${prefix}.gene_lengths.tsv
+    touch ${prefix}.gene_counts_scaled.tsv
+    touch ${prefix}.gene_counts_length_scaled.tsv
+    touch ${prefix}.transcript_counts.tsv
+    touch ${prefix}.transcript_tpm.tsv
     touch ${prefix}.txi.rds
 
     cat <<-END_VERSIONS > versions.yml

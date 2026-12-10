@@ -2,20 +2,44 @@
     "saccharomyces_cerevisiae - salmon": {
         "content": [
             {
-                "name": "test.counts.tsv",
+                "name": "test.gene_counts.tsv",
                 "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
                 "rows": 125,
                 "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
             },
             {
-                "name": "test.tpm.tsv",
+                "name": "test.gene_tpm.tsv",
                 "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
                 "rows": 125,
                 "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
             },
             {
-                "name": "test.lengths.tsv",
+                "name": "test.gene_lengths.tsv",
                 "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            {
+                "name": "test.gene_counts_scaled.tsv",
+                "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            {
+                "name": "test.gene_counts_length_scaled.tsv",
+                "header": "gene_id\tgene_name\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            {
+                "name": "test.transcript_counts.tsv",
+                "header": "tx\tgene_id\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
+                "rows": 125,
+                "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
+            },
+            {
+                "name": "test.transcript_tpm.tsv",
+                "header": "tx\tgene_id\tRAP1_IAA_30M_REP1\tRAP1_UNINDUCED_REP1\tRAP1_UNINDUCED_REP2\tWT_REP1\tWT_REP2",
                 "rows": 125,
                 "gene_md5": "a3e0f8fb7b768707578bb7d50901e31e"
             },
@@ -23,7 +47,7 @@
                 "versions.yml:md5,346c80d8ac5cec10b08c881fbaa7f4e3"
             ]
         ],
-        "timestamp": "2026-12-08T13:54:06.57631777",
+        "timestamp": "2026-12-09T19:57:02.21935102",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -37,7 +61,7 @@
                         {
                             "id": "test"
                         },
-                        "test.counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "1": [
@@ -45,7 +69,7 @@
                         {
                             "id": "test"
                         },
-                        "test.tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "2": [
@@ -53,7 +77,7 @@
                         {
                             "id": "test"
                         },
-                        "test.lengths.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_lengths.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "3": [
@@ -61,10 +85,42 @@
                         {
                             "id": "test"
                         },
-                        "test.txi.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_counts_scaled.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "4": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.gene_counts_length_scaled.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "5": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.transcript_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "6": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.transcript_tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "7": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.txi.rds:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "8": [
                     "versions.yml:md5,346c80d8ac5cec10b08c881fbaa7f4e3"
                 ],
                 "counts": [
@@ -72,7 +128,23 @@
                         {
                             "id": "test"
                         },
-                        "test.counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "counts_length_scaled": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.gene_counts_length_scaled.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "counts_scaled": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.gene_counts_scaled.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "lengths": [
@@ -80,7 +152,7 @@
                         {
                             "id": "test"
                         },
-                        "test.lengths.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_lengths.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "tpm": [
@@ -88,7 +160,23 @@
                         {
                             "id": "test"
                         },
-                        "test.tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "test.gene_tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "transcript_counts": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.transcript_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "transcript_tpm": [
+                    [
+                        {
+                            "id": "test"
+                        },
+                        "test.transcript_tpm.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "txi": [
@@ -104,7 +192,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-12-08T13:54:21.819262262",
+        "timestamp": "2026-12-09T19:57:32.248647338",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

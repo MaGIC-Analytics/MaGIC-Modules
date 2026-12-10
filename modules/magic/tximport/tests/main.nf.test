@@ -68,6 +68,33 @@ nextflow_process {
         }
     }
 
+    // Transcript names of one quant.sf, in file order
+    def quantNames = { String quant ->
+        new File(quant).readLines().drop(1).collect { it.split('\t')[0] }
+    }
+
+    // |observed - expected| within a relative tolerance
+    def near = { Object observed, Object expected, double tol ->
+        def o = new BigDecimal(observed.toString())
+        def e = new BigDecimal(expected.toString())
+        (o - e).abs() <= tol * (e.abs() + 1)
+    }
+
+    // A transcript table equals the given quant.sf column (reads or tpm) of every sample, for every transcript
+    def transcriptTableMatches = { Object path, String salmonDir, List samples, String column, Closure idOf ->
+        def rows = readMatrix(path)
+        samples.every { s ->
+            def q = quantValues("${salmonDir}/${s}/quant.sf")
+            rows.size() == q.size() && rows.every { r -> q[idOf(r.tx)] != null && near(r[s], q[idOf(r.tx)][column], 1e-9) }
+        }
+    }
+
+    // Column sums of a gene table, by sample
+    def columnSums = { Object path, List samples ->
+        def rows = readMatrix(path)
+        samples.collectEntries { s -> [(s): rows.collect { new BigDecimal(it[s]) }.sum()] }
+    }
+
     test("saccharomyces_cerevisiae - salmon") {
 
         def salmon
@@ -98,13 +125,36 @@ nextflow_process {
                 def observed = rows.collect { new BigDecimal(it[s]) }.sum()
                 ((observed - expected).abs() / expected) < 1e-6
             }
+            def geneTables = ['counts', 'tpm', 'lengths', 'counts_scaled', 'counts_length_scaled']
+            def txTables = ['transcript_counts', 'transcript_tpm']
+            def headerOf = { Object path -> new File(path.toString()).readLines()[0].split('\t', -1) as List }
+            // tximport scales both scaled tables to the library size: same column sums as gene_counts
+            def countSums = columnSums(counts, yeast_samples)
+            def scaledSumsOk = ['counts_scaled', 'counts_length_scaled'].every { t ->
+                def sums = columnSums(process.out[t][0][1], yeast_samples)
+                yeast_samples.every { s -> near(sums[s], countSums[s], 1e-6) }
+            }
+            def txRows = readMatrix(process.out.transcript_counts[0][1])
             assertAll(
                 { assert process.success },
-                { assert file(process.out.counts[0][1]).name == 'test.counts.tsv' },
-                { assert file(process.out.tpm[0][1]).name == 'test.tpm.tsv' },
-                { assert file(process.out.lengths[0][1]).name == 'test.lengths.tsv' },
+                { assert file(process.out.counts[0][1]).name == 'test.gene_counts.tsv' },
+                { assert file(process.out.tpm[0][1]).name == 'test.gene_tpm.tsv' },
+                { assert file(process.out.lengths[0][1]).name == 'test.gene_lengths.tsv' },
+                { assert file(process.out.counts_scaled[0][1]).name == 'test.gene_counts_scaled.tsv' },
+                { assert file(process.out.counts_length_scaled[0][1]).name == 'test.gene_counts_length_scaled.tsv' },
+                { assert file(process.out.transcript_counts[0][1]).name == 'test.transcript_counts.tsv' },
+                { assert file(process.out.transcript_tpm[0][1]).name == 'test.transcript_tpm.tsv' },
                 { assert file(process.out.txi[0][1]).name == 'test.txi.rds' },
                 { assert header == ['gene_id', 'gene_name'] + yeast_samples },
+                { assert geneTables.every { t -> headerOf(process.out[t][0][1]) == ['gene_id', 'gene_name'] + yeast_samples } },
+                { assert geneTables.every { t -> readMatrix(process.out[t][0][1]).collect { it.gene_id } == rows.collect { it.gene_id } } },
+                { assert rows.collect { it.gene_id } == rows.collect { it.gene_id }.sort(false) },
+                { assert txTables.every { t -> headerOf(process.out[t][0][1]) == ['tx', 'gene_id'] + yeast_samples } },
+                { assert txRows.collect { it.tx } == quantNames("${salmon}/WT_REP1/quant.sf") },
+                { assert txRows.every { it.gene_id == it.tx } },
+                { assert transcriptTableMatches(process.out.transcript_counts[0][1], salmon.toString(), yeast_samples, 'reads', { it }) },
+                { assert transcriptTableMatches(process.out.transcript_tpm[0][1], salmon.toString(), yeast_samples, 'tpm', { it }) },
+                { assert scaledSumsOk },
                 { assert rows.size() == 125 },
                 { assert sumsOk },
                 { assert file(process.out.txi[0][1]).size() > 0 },
@@ -112,8 +162,79 @@ nextflow_process {
                     structureOf(process.out.counts[0][1]),
                     structureOf(process.out.tpm[0][1]),
                     structureOf(process.out.lengths[0][1]),
+                    structureOf(process.out.counts_scaled[0][1]),
+                    structureOf(process.out.counts_length_scaled[0][1]),
+                    structureOf(process.out.transcript_counts[0][1]),
+                    structureOf(process.out.transcript_tpm[0][1]),
                     process.out.versions
                 ).match() }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - salmon - transcripts missing from tx2gene") {
+
+        def salmon
+        def tx2gene
+        def missingTx
+        setup {
+            salmon = extract(salmon_url, extractDir: "${launchDir}/salmon_results")
+            def reads = numReads("${salmon}/WT_REP1/quant.sf")
+            // the three transcripts with the most reads in WT_REP1 (ties by name) have no tx2gene row,
+            // so leaving them out of the library size would change the scaled tables noticeably
+            missingTx = reads.entrySet().sort { a, b -> b.value <=> a.value ?: a.key <=> b.key }.take(3).collect { it.key }
+            new File("${launchDir}/designs").mkdirs()
+            tx2gene = "${launchDir}/designs/tx2gene.missing.tsv"
+            new File(tx2gene).text = "transcript_id\tgene_id\tgene_name\n" + reads.keySet().findAll { !missingTx.contains(it) }.collect { id ->
+                "${id}\tG_${id}\tn_${id}"
+            }.join('\n') + '\n'
+        }
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'test' ], files('${salmon}/*', type: 'dir') ]
+                input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                """
+            }
+        }
+
+        then {
+            def allTx = quantNames("${salmon}/WT_REP1/quant.sf")
+            def mappedTx = allTx.findAll { !missingTx.contains(it) }
+            def geneTables = ['counts', 'tpm', 'lengths', 'counts_scaled', 'counts_length_scaled']
+            def txTables = ['transcript_counts', 'transcript_tpm']
+            def txRows = readMatrix(process.out.transcript_tpm[0][1])
+            def gene = { String g -> g.startsWith('G_') ? g.substring(2) : g }
+            // gene_counts: the reads of the mapped transcripts only
+            def countsOk = yeast_samples.every { s ->
+                def q = quantValues("${salmon}/${s}/quant.sf")
+                readMatrix(process.out.counts[0][1]).every { r -> near(r[s], q[gene(r.gene_id)].reads, 1e-6) }
+            }
+            // gene_counts_scaled as nf-core derives it: TPM scaled to the reads of all quantified
+            // transcripts, the three without a tx2gene row included
+            def scaledOk = yeast_samples.every { s ->
+                def q = quantValues("${salmon}/${s}/quant.sf")
+                def totalReads = q.values().collect { it.reads }.sum()
+                def totalTpm = q.values().collect { it.tpm }.sum()
+                readMatrix(process.out.counts_scaled[0][1]).every { r ->
+                    near(r[s], q[gene(r.gene_id)].tpm * totalReads / totalTpm, 1e-6)
+                }
+            }
+            def err = new File(new File(process.out.counts[0][1].toString()).parentFile, '.command.err').text
+            assertAll(
+                { assert process.success },
+                { assert missingTx.size() == 3 },
+                { assert geneTables.every { t -> readMatrix(process.out[t][0][1]).collect { it.gene_id } == mappedTx.collect { "G_${it}".toString() }.sort(false) } },
+                { assert readMatrix(process.out.counts[0][1]).every { it.gene_name == 'n_' + gene(it.gene_id) } },
+                { assert txTables.every { t -> readMatrix(process.out[t][0][1]).collect { it.tx } == allTx } },
+                { assert txRows.findAll { missingTx.contains(it.tx) }.every { it.gene_id == it.tx } },
+                { assert txRows.findAll { !missingTx.contains(it.tx) }.every { it.gene_id == "G_${it.tx}".toString() } },
+                { assert transcriptTableMatches(process.out.transcript_counts[0][1], salmon.toString(), yeast_samples, 'reads', { it }) },
+                { assert transcriptTableMatches(process.out.transcript_tpm[0][1], salmon.toString(), yeast_samples, 'tpm', { it }) },
+                { assert countsOk },
+                { assert scaledOk },
+                { assert err.contains('[tximport] 3 of 125 transcripts in the quantification files have no tx2gene entry and are dropped from the gene-level tables') }
             )
         }
     }
@@ -157,7 +278,8 @@ nextflow_process {
                 { assert rows.size() == 124 },
                 { assert ab != null },
                 { assert ab.gene_name == 'geneAB' },
-                { assert abOk }
+                { assert abOk },
+                { assert readMatrix(process.out.transcript_counts[0][1]).findAll { pairTx.contains(it.tx) }.collect { it.gene_id } == ['GENE_AB', 'GENE_AB'] }
             )
         }
     }
@@ -261,14 +383,26 @@ nextflow_process {
             def counts = readMatrix(process.out.counts[0][1])
             def taskDir = new File(process.out.counts[0][1].toString()).parentFile
             def err = new File(taskDir, '.command.err').text
-            // the TXIMPORT_EXACT task ran in the same work directory; find its three tables
+            // the TXIMPORT_EXACT task ran in the same work directory; find its tables
             def exactDir = null
             taskDir.parentFile.parentFile.eachFileRecurse(groovy.io.FileType.FILES) { f ->
-                if (f.name == 'test.counts.tsv' && f.parentFile.canonicalPath != taskDir.canonicalPath) exactDir = f.parentFile
+                if (f.name == 'test.gene_counts.tsv' && f.parentFile.canonicalPath != taskDir.canonicalPath) exactDir = f.parentFile
             }
-            def sameTables = exactDir != null && ['counts', 'tpm', 'lengths'].every { t ->
+            def sameTables = exactDir != null && ['gene_counts', 'gene_tpm', 'gene_lengths', 'gene_counts_scaled', 'gene_counts_length_scaled'].every { t ->
                 new File(exactDir, "test.${t}.tsv").text == new File(taskDir, "test.${t}.tsv").text
             }
+            // transcript tables: the quantified (versioned) IDs in tx, the matched gene in gene_id,
+            // and otherwise the same lines as the exact match writes
+            def sameTxTables = exactDir != null && ['transcript_counts', 'transcript_tpm'].every { t ->
+                def exact = new File(exactDir, "test.${t}.tsv").readLines()
+                def versioned = new File(taskDir, "test.${t}.tsv").readLines()
+                versioned.size() == exact.size() && versioned[0] == exact[0] && [exact.drop(1), versioned.drop(1)].transpose().every { pair ->
+                    def e = pair[0].split('\t', -1) as List
+                    def v = pair[1].split('\t', -1) as List
+                    v[0] == e[0] + '.1' && v[1] == e[1] && v.drop(2) == e.drop(2)
+                }
+            }
+            def txRows = readMatrix(process.out.transcript_counts[0][1])
             def sameAsUnversioned = yeast_samples.every { s ->
                 def q = quantValues("${original}/${s}/quant.sf")
                 counts.every { r -> q[r.gene_id] != null && (new BigDecimal(r[s]) - q[r.gene_id].reads).abs() <= 1e-6 * (q[r.gene_id].reads.abs() + 1) }
@@ -281,6 +415,11 @@ nextflow_process {
                 { assert sameAsUnversioned },
                 { assert exactDir != null },
                 { assert sameTables },
+                { assert sameTxTables },
+                { assert txRows.collect { it.tx } == quantNames("${salmon}/WT_REP1/quant.sf") },
+                { assert txRows.every { it.tx == it.gene_id + '.1' } },
+                { assert transcriptTableMatches(process.out.transcript_counts[0][1], salmon.toString(), yeast_samples, 'reads', { it }) },
+                { assert transcriptTableMatches(process.out.transcript_tpm[0][1], original.toString(), yeast_samples, 'tpm', { it.replaceAll(/\.1\z/, '') }) },
                 { assert err.contains('TXIMPORT WARNING: transcript_version_suffixes_removed - no transcript ID of the quantification files matched the tx2gene table exactly (0 of 125 matched)') },
                 { assert err.contains('removed from the transcript IDs of both the quantification files and the tx2gene table: 125 of 125 matched') },
                 { assert err.contains('[tximport] 0 of 125 transcripts in the quantification files have no tx2gene entry and are dropped') }
@@ -375,8 +514,12 @@ nextflow_process {
         }
 
         then {
+            def emits = ['counts', 'tpm', 'lengths', 'counts_scaled', 'counts_length_scaled', 'transcript_counts', 'transcript_tpm', 'txi']
             assertAll(
                 { assert process.success },
+                { assert emits.collect { e -> file(process.out[e][0][1]).name } == [
+                    'test.gene_counts.tsv', 'test.gene_tpm.tsv', 'test.gene_lengths.tsv', 'test.gene_counts_scaled.tsv',
+                    'test.gene_counts_length_scaled.tsv', 'test.transcript_counts.tsv', 'test.transcript_tpm.tsv', 'test.txi.rds' ] },
                 { assert snapshot(process.out).match() }
             )
         }

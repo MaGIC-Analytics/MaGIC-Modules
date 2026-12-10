@@ -1,7 +1,9 @@
 #!/usr/bin/env Rscript
 
-# TXIMPORT (magic): Salmon quantification directories and a transcript-to-gene table to
-# gene-level counts, TPM and length matrices plus the tximport list (PLAN.md 6.1 to 6.3, 7.1).
+# TXIMPORT (magic): Salmon quantification directories and a transcript-to-gene table to the
+# merged tables nf-core/rnaseq writes (gene counts, TPM and lengths, gene counts scaled and
+# length-scaled, transcript counts and TPM) plus the gene-level tximport list
+# (PLAN.md 6.1 to 6.3, 7.1, 14.16 item 13).
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab and newline come from intToUtf8().
@@ -70,9 +72,16 @@ pair <- paste(map_tx, map_gene, sep = TAB)
 first_pair <- !duplicated(pair)
 tx2gene <- data.frame(TXNAME = map_tx[first_pair], GENEID = map_gene[first_pair])
 
-quant_ids <- utils::read.delim(files[[1]], header = TRUE, sep = TAB, quote = "", colClasses = "character",
-                               check.names = FALSE)[["Name"]]
-if (is.null(quant_ids)) input_error("quants/", samples[1], "/quant.sf has no 'Name' column")
+# ---------------------------------------------------------------------------------------------
+# Transcript-level import: every quant.sf is read once, here; the gene-level tables are all
+# summarised from this object. Row names are the quantified transcript IDs in quant.sf order.
+# ---------------------------------------------------------------------------------------------
+txi_tx <- tryCatch(
+    tximport(files, type = "salmon", txOut = TRUE, countsFromAbundance = "no"),
+    error = function(e) input_error("cannot import the Salmon quantification files: ", conditionMessage(e))
+)
+quant_ids <- rownames(txi_tx[["counts"]])
+if (is.null(quant_ids) || length(quant_ids) == 0) input_error("quants/", samples[1], "/quant.sf holds no transcript")
 n_matched <- sum(quant_ids %in% tx2gene[["TXNAME"]])
 
 # Exact matching first. Only when it matches nothing, repeat it with a trailing version suffix
@@ -109,18 +118,44 @@ if (n_matched == 0) {
                 "') matches the first column of the tx2gene file '", tx2gene_file, "', also not after removing version suffixes")
 }
 n_unmatched <- length(quant_ids) - n_matched
-log_line(n_unmatched, " of ", length(quant_ids), " transcripts in the quantification files have no tx2gene entry and are dropped")
+log_line(n_unmatched, " of ", length(quant_ids), " transcripts in the quantification files have no tx2gene entry and are dropped",
+         " from the gene-level tables (they stay in the transcript tables)")
+
+# gene of each quantified transcript (first tx2gene row, as tximport's cleanTx2Gene keeps); a
+# transcript without a tx2gene entry is its own gene_id in the transcript tables (nf-core/rnaseq)
+tx_gene <- tx2gene[["GENEID"]][match(quant_ids, tx2gene[["TXNAME"]])]
+unmapped <- is.na(tx_gene)
+tx_gene[unmapped] <- quant_ids[unmapped]
 
 # ---------------------------------------------------------------------------------------------
-# tximport: gene level, unscaled counts (DESeqDataSetFromTximport attaches length offsets only
-# for countsFromAbundance = "no")
+# Gene level, unscaled counts: the txi list (DESeqDataSetFromTximport attaches length offsets
+# only for countsFromAbundance = "no"). tximport(txOut = FALSE) is this same summarizeToGene()
+# call on the transcript-level import.
 # ---------------------------------------------------------------------------------------------
-txi <- tximport(files, type = "salmon", txOut = FALSE, countsFromAbundance = "no", tx2gene = tx2gene)
+txi <- summarizeToGene(txi_tx, tx2gene = tx2gene, countsFromAbundance = "no")
 
 gene_ids <- c_sort(rownames(txi[["counts"]]))
 for (element in c("abundance", "counts", "length")) {
     txi[[element]] <- txi[[element]][gene_ids, samples, drop = FALSE]
 }
+
+# Scaled gene counts as nf-core/rnaseq derives them: summarizeToGene() with countsFromAbundance
+# "scaledTPM" and "lengthScaledTPM" on a tx2gene table in which every transcript without an
+# entry is a gene of its own, so the scaling to library size counts its reads too; those
+# one-transcript genes are then removed. Their keys start with a control character, so they
+# cannot coincide with a real gene ID.
+if (any(unmapped)) {
+    tx2gene_scaling <- rbind(tx2gene, data.frame(TXNAME = quant_ids[unmapped],
+                                                 GENEID = paste0(intToUtf8(1L), quant_ids[unmapped])))
+} else {
+    tx2gene_scaling <- tx2gene
+}
+scaled_counts <- function(method) {
+    gi <- suppressMessages(summarizeToGene(txi_tx, tx2gene = tx2gene_scaling, countsFromAbundance = method))
+    gi[["counts"]][gene_ids, samples, drop = FALSE]
+}
+counts_scaled        <- scaled_counts("scaledTPM")
+counts_length_scaled <- scaled_counts("lengthScaledTPM")
 
 # first name the map gives for each gene; the gene ID when there is none
 name_by_gene <- map_name[!duplicated(map_gene)]
@@ -136,11 +171,24 @@ write_matrix <- function(mat, path) {
                        na = "NA", eol = NL)
 }
 
-write_matrix(txi[["counts"]],    paste0(prefix, ".counts.tsv"))
-write_matrix(txi[["abundance"]], paste0(prefix, ".tpm.tsv"))
-write_matrix(txi[["length"]],    paste0(prefix, ".lengths.tsv"))
+# transcript tables in nf-core/rnaseq's layout: tx, gene_id, then the samples; every quantified
+# transcript is a row, in quant.sf order
+write_tx_matrix <- function(mat, path) {
+    out <- data.frame(tx = quant_ids, gene_id = tx_gene, check.names = FALSE)
+    out <- cbind(out, as.data.frame(mat[quant_ids, samples, drop = FALSE], check.names = FALSE))
+    utils::write.table(out, path, sep = TAB, quote = FALSE, row.names = FALSE, col.names = TRUE,
+                       na = "NA", eol = NL)
+}
+
+write_matrix(txi[["counts"]],     paste0(prefix, ".gene_counts.tsv"))
+write_matrix(txi[["abundance"]],  paste0(prefix, ".gene_tpm.tsv"))
+write_matrix(txi[["length"]],     paste0(prefix, ".gene_lengths.tsv"))
+write_matrix(counts_scaled,        paste0(prefix, ".gene_counts_scaled.tsv"))
+write_matrix(counts_length_scaled, paste0(prefix, ".gene_counts_length_scaled.tsv"))
+write_tx_matrix(txi_tx[["counts"]],    paste0(prefix, ".transcript_counts.tsv"))
+write_tx_matrix(txi_tx[["abundance"]], paste0(prefix, ".transcript_tpm.tsv"))
 saveRDS(txi, paste0(prefix, ".txi.rds"))
-log_line(length(gene_ids), " genes, ", length(samples), " samples")
+log_line(length(gene_ids), " genes, ", length(quant_ids), " transcripts, ", length(samples), " samples")
 
 writeLines(c(
     paste0('"', process_name, '":'),
