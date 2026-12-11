@@ -30,13 +30,7 @@
                                 "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
                             ],
                             [
-                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177",
-                                [
-                                    
-                                ],
-                                [
-                                    
-                                ]
+                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177"
                             ],
                             [
                                 "manifest.json:md5,006f43358f494ced398b39a695ef5478"
@@ -73,13 +67,7 @@
                                 "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
                             ],
                             [
-                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505",
-                                [
-                                    
-                                ],
-                                [
-                                    
-                                ]
+                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505"
                             ],
                             [
                                 "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
@@ -170,13 +158,7 @@
                                 "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
                             ],
                             [
-                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177",
-                                [
-                                    
-                                ],
-                                [
-                                    
-                                ]
+                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177"
                             ],
                             [
                                 "manifest.json:md5,006f43358f494ced398b39a695ef5478"
@@ -213,13 +195,7 @@
                                 "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
                             ],
                             [
-                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505",
-                                [
-                                    
-                                ],
-                                [
-                                    
-                                ]
+                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505"
                             ],
                             [
                                 "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
@@ -284,7 +260,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-12-08T20:19:18.645605335",
+        "timestamp": "2026-12-10T21:44:12.978637259",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -295,17 +271,17 @@
             {
                 "SRP254919.de_plots": {
                     "files": [
-                        "manifest.json",
-                        "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf",
-                        "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png",
-                        "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf",
-                        "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.png",
-                        "plots/SRP254919.hND6_vs_mCherry.volcano.pdf",
-                        "plots/SRP254919.hND6_vs_mCherry.volcano.png",
-                        "plots/SRP254919.pca.pdf",
-                        "plots/SRP254919.pca.png",
-                        "plots/SRP254919.sample_distance.pdf",
-                        "plots/SRP254919.sample_distance.png"
+                        "SRP254919.pca.pdf",
+                        "SRP254919.pca.png",
+                        "SRP254919.sample_distance.pdf",
+                        "SRP254919.sample_distance.png",
+                        "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf",
+                        "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png",
+                        "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf",
+                        "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.top_deg_heatmap.png",
+                        "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.volcano.pdf",
+                        "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.volcano.png",
+                        "manifest.json"
                     ],
                     "tables": [
                         
@@ -318,7 +294,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0
@@ -328,7 +304,7 @@
                                 "id": "de_plots.pca.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.pca.png",
+                                "path": "SRP254919.pca.png",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -339,7 +315,7 @@
                                 "id": "de_plots.pca.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.pca.pdf",
+                                "path": "SRP254919.pca.pdf",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -350,7 +326,7 @@
                                 "id": "de_plots.sample_distance.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.sample_distance.png",
+                                "path": "SRP254919.sample_distance.png",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -361,7 +337,7 @@
                                 "id": "de_plots.sample_distance.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.sample_distance.pdf",
+                                "path": "SRP254919.sample_distance.pdf",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -372,67 +348,67 @@
                                 "id": "de_plots.volcano.hND6_vs_mCherry.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.hND6_vs_mCherry.volcano.png",
+                                "path": "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.volcano.png",
                                 "section": "contrast",
                                 "kind": "volcano",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Volcano plot",
-                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
                             },
                             {
                                 "id": "de_plots.volcano.hND6_vs_mCherry.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.hND6_vs_mCherry.volcano.pdf",
+                                "path": "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.volcano.pdf",
                                 "section": "contrast",
                                 "kind": "volcano",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Volcano plot",
-                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
                             },
                             {
                                 "id": "de_plots.top_deg_heatmap.hND6_vs_mCherry.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.png",
+                                "path": "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.top_deg_heatmap.png",
                                 "section": "contrast",
                                 "kind": "top_deg_heatmap",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Top DEGs",
-                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05."
                             },
                             {
                                 "id": "de_plots.top_deg_heatmap.hND6_vs_mCherry.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf",
+                                "path": "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf",
                                 "section": "contrast",
                                 "kind": "top_deg_heatmap",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Top DEGs",
-                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of hND6_vs_mCherry (hND6 over mCherry, condition); 4 up and 0 down DEGs at padj < 0.05."
                             },
                             {
                                 "id": "de_plots.gene_expression.hND6_vs_mCherry.top_p1.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png",
+                                "path": "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png",
                                 "section": "contrast",
                                 "kind": "gene_expression",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Top DEG expression",
-                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of hND6_vs_mCherry (hND6 over mCherry, condition), one point per sample, grouped by condition; page 1 of 1."
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of hND6_vs_mCherry (hND6 over mCherry, condition): one box-and-whisker plot per condition group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR) with every sample as a point; page 1 of 1."
                             },
                             {
                                 "id": "de_plots.gene_expression.hND6_vs_mCherry.top_p1.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf",
+                                "path": "hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf",
                                 "section": "contrast",
                                 "kind": "gene_expression",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Top DEG expression",
-                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of hND6_vs_mCherry (hND6 over mCherry, condition), one point per sample, grouped by condition; page 1 of 1."
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of hND6_vs_mCherry (hND6 over mCherry, condition): one box-and-whisker plot per condition group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR) with every sample as a point; page 1 of 1."
                             }
                         ],
                         "metrics": {
@@ -508,7 +484,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "shrink": "ashr",
                             "batch_col": null,
                             "min_count": 10,
@@ -527,7 +503,7 @@
                                 "kind": "de_table",
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "Differential expression: hND6_vs_mCherry",
-                                "caption": "DESeq2 Wald test, hND6 against mCherry (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "DESeq2 Wald test, hND6 against mCherry (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05."
                             },
                             {
                                 "id": "deseq2.normalized_counts",
@@ -617,7 +593,7 @@
                                     "n_up": 4,
                                     "n_down": 0,
                                     "alpha": 0.05,
-                                    "lfc_threshold": 1
+                                    "lfc_threshold": 0
                                 }
                             ],
                             "replicate_correlation": [
@@ -640,19 +616,19 @@
                 },
                 "SRP254919.pathway": {
                     "files": [
-                        "manifest.json",
-                        "tables/SRP254919.hND6_vs_mCherry.gsea.tsv",
-                        "tables/SRP254919.hND6_vs_mCherry.ora.tsv"
+                        "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv",
+                        "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.ora.tsv",
+                        "manifest.json"
                     ],
                     "tables": [
                         {
-                            "file": "tables/SRP254919.hND6_vs_mCherry.gsea.tsv",
+                            "file": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv",
                             "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
                             "rows": 3,
                             "first_column_md5": "892855c085bc9f0b712cd4dd4f4c7b0b"
                         },
                         {
-                            "file": "tables/SRP254919.hND6_vs_mCherry.ora.tsv",
+                            "file": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.ora.tsv",
                             "header": "contrast_id\tdb\tdirection\tgs_name\tn_overlap\tn_query\tset_size\tn_universe\tfold_enrichment\tpvalue\tpadj\tgenes",
                             "rows": 0,
                             "first_column_md5": null
@@ -669,7 +645,7 @@
                             "dbs": "hallmark",
                             "rank": "stat",
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "min_size": 10,
                             "max_size": 500,
                             "top_n": 20,
@@ -680,26 +656,26 @@
                         },
                         "artifacts": [
                             {
-                                "id": "pathway.gsea_table.hND6_vs_mCherry",
+                                "id": "pathway.gsea_table.hND6_vs_mCherry.hallmark",
                                 "type": "table",
                                 "format": "tsv",
-                                "path": "tables/SRP254919.hND6_vs_mCherry.gsea.tsv",
+                                "path": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv",
                                 "section": "pathway",
                                 "kind": "gsea_table",
                                 "contrast_id": "hND6_vs_mCherry",
-                                "title": "GSEA results",
-                                "caption": "hND6_vs_mCherry: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
+                                "title": "GSEA results (hallmark)",
+                                "caption": "hND6_vs_mCherry, hallmark: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
                             },
                             {
-                                "id": "pathway.ora_table.hND6_vs_mCherry",
+                                "id": "pathway.ora_table.hND6_vs_mCherry.hallmark",
                                 "type": "table",
                                 "format": "tsv",
-                                "path": "tables/SRP254919.hND6_vs_mCherry.ora.tsv",
+                                "path": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.ora.tsv",
                                 "section": "pathway",
                                 "kind": "ora_table",
                                 "contrast_id": "hND6_vs_mCherry",
-                                "title": "ORA results",
-                                "caption": "hND6_vs_mCherry: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05 and |log2FoldChange| >= 1) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                                "title": "ORA results (hallmark)",
+                                "caption": "hND6_vs_mCherry, hallmark: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
                             }
                         ],
                         "metrics": {
@@ -722,7 +698,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-08T20:18:32.880231632",
+        "timestamp": "2026-12-10T21:43:37.711034567",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -733,17 +709,17 @@
             {
                 "cohort_A.de_plots": {
                     "files": [
+                        "cohort_A.pca.pdf",
+                        "cohort_A.pca.png",
+                        "cohort_A.sample_distance.pdf",
+                        "cohort_A.sample_distance.png",
                         "manifest.json",
-                        "plots/cohort_A.pca.pdf",
-                        "plots/cohort_A.pca.png",
-                        "plots/cohort_A.sample_distance.pdf",
-                        "plots/cohort_A.sample_distance.png",
-                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
-                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
-                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
-                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
-                        "plots/cohort_A.treated_vs_control.volcano.pdf",
-                        "plots/cohort_A.treated_vs_control.volcano.png"
+                        "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                        "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                        "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                        "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                        "treated_vs_control/cohort_A.treated_vs_control.volcano.pdf",
+                        "treated_vs_control/cohort_A.treated_vs_control.volcano.png"
                     ],
                     "tables": [
                         
@@ -756,7 +732,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0
@@ -766,7 +742,7 @@
                                 "id": "de_plots.pca.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.pca.png",
+                                "path": "cohort_A.pca.png",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -777,7 +753,7 @@
                                 "id": "de_plots.pca.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.pca.pdf",
+                                "path": "cohort_A.pca.pdf",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -788,7 +764,7 @@
                                 "id": "de_plots.sample_distance.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.sample_distance.png",
+                                "path": "cohort_A.sample_distance.png",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -799,7 +775,7 @@
                                 "id": "de_plots.sample_distance.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.sample_distance.pdf",
+                                "path": "cohort_A.sample_distance.pdf",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -810,67 +786,67 @@
                                 "id": "de_plots.volcano.treated_vs_control.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.treated_vs_control.volcano.png",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.volcano.png",
                                 "section": "contrast",
                                 "kind": "volcano",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Volcano plot",
-                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
                             },
                             {
                                 "id": "de_plots.volcano.treated_vs_control.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.treated_vs_control.volcano.pdf",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.volcano.pdf",
                                 "section": "contrast",
                                 "kind": "volcano",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Volcano plot",
-                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
                             },
                             {
                                 "id": "de_plots.top_deg_heatmap.treated_vs_control.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.png",
                                 "section": "contrast",
                                 "kind": "top_deg_heatmap",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEGs",
-                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05."
                             },
                             {
                                 "id": "de_plots.top_deg_heatmap.treated_vs_control.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
                                 "section": "contrast",
                                 "kind": "top_deg_heatmap",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEGs",
-                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05."
                             },
                             {
                                 "id": "de_plots.gene_expression.treated_vs_control.top_p1.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.png",
                                 "section": "contrast",
                                 "kind": "gene_expression",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEG expression",
-                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition): one box-and-whisker plot per condition group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR) with every sample as a point; page 1 of 1."
                             },
                             {
                                 "id": "de_plots.gene_expression.treated_vs_control.top_p1.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
                                 "section": "contrast",
                                 "kind": "gene_expression",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEG expression",
-                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition): one box-and-whisker plot per condition group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR) with every sample as a point; page 1 of 1."
                             }
                         ],
                         "metrics": {
@@ -946,7 +922,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "shrink": "ashr",
                             "batch_col": null,
                             "min_count": 10,
@@ -965,7 +941,7 @@
                                 "kind": "de_table",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Differential expression: treated_vs_control",
-                                "caption": "DESeq2 Wald test, treated against control (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "DESeq2 Wald test, treated against control (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05."
                             },
                             {
                                 "id": "deseq2.normalized_counts",
@@ -1055,7 +1031,7 @@
                                     "n_up": 4,
                                     "n_down": 0,
                                     "alpha": 0.05,
-                                    "lfc_threshold": 1
+                                    "lfc_threshold": 0
                                 }
                             ],
                             "replicate_correlation": [
@@ -1149,19 +1125,19 @@
                 },
                 "cohort_A.pathway": {
                     "files": [
-                        "manifest.json",
-                        "tables/cohort_A.treated_vs_control.gsea.tsv",
-                        "tables/cohort_A.treated_vs_control.ora.tsv"
+                        "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
+                        "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
+                        "manifest.json"
                     ],
                     "tables": [
                         {
-                            "file": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                            "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
                             "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
                             "rows": 1,
                             "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
                         },
                         {
-                            "file": "tables/cohort_A.treated_vs_control.ora.tsv",
+                            "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
                             "header": "contrast_id\tdb\tdirection\tgs_name\tn_overlap\tn_query\tset_size\tn_universe\tfold_enrichment\tpvalue\tpadj\tgenes",
                             "rows": 0,
                             "first_column_md5": null
@@ -1178,7 +1154,7 @@
                             "dbs": "hallmark",
                             "rank": "stat",
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "min_size": 10,
                             "max_size": 500,
                             "top_n": 20,
@@ -1189,26 +1165,26 @@
                         },
                         "artifacts": [
                             {
-                                "id": "pathway.gsea_table.treated_vs_control",
+                                "id": "pathway.gsea_table.treated_vs_control.hallmark",
                                 "type": "table",
                                 "format": "tsv",
-                                "path": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                                "path": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
                                 "section": "pathway",
                                 "kind": "gsea_table",
                                 "contrast_id": "treated_vs_control",
-                                "title": "GSEA results",
-                                "caption": "treated_vs_control: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
+                                "title": "GSEA results (hallmark)",
+                                "caption": "treated_vs_control, hallmark: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
                             },
                             {
-                                "id": "pathway.ora_table.treated_vs_control",
+                                "id": "pathway.ora_table.treated_vs_control.hallmark",
                                 "type": "table",
                                 "format": "tsv",
-                                "path": "tables/cohort_A.treated_vs_control.ora.tsv",
+                                "path": "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
                                 "section": "pathway",
                                 "kind": "ora_table",
                                 "contrast_id": "treated_vs_control",
-                                "title": "ORA results",
-                                "caption": "treated_vs_control: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05 and |log2FoldChange| >= 1) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                                "title": "ORA results (hallmark)",
+                                "caption": "treated_vs_control, hallmark: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
                             }
                         ],
                         "metrics": {
@@ -1267,7 +1243,7 @@
                             "score": 700,
                             "top_n": 100,
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "string_source": "bundled",
                             "string_version": "12.0"
                         },
@@ -1281,7 +1257,7 @@
                                 "kind": "ppi_node_table",
                                 "contrast_id": "treated_vs_control",
                                 "title": "PPI nodes: treated_vs_control",
-                                "caption": "Top DEGs of treated_vs_control (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                                "caption": "Top DEGs of treated_vs_control (padj < 0.05, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
                             },
                             {
                                 "id": "string_ppi.ppi_edge_table.treated_vs_control",
@@ -1303,7 +1279,7 @@
                                 "kind": "ppi_summary_table",
                                 "contrast_id": null,
                                 "title": "PPI summary",
-                                "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                                "caption": "One row per contrast: DEGs (padj < 0.05), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                             }
                         ],
                         "metrics": {
@@ -1350,7 +1326,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-08T20:17:58.113171143",
+        "timestamp": "2026-12-10T21:43:03.592197216",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1361,17 +1337,17 @@
             {
                 "cohort_A.de_plots": {
                     "files": [
+                        "cohort_A.pca.pdf",
+                        "cohort_A.pca.png",
+                        "cohort_A.sample_distance.pdf",
+                        "cohort_A.sample_distance.png",
                         "manifest.json",
-                        "plots/cohort_A.pca.pdf",
-                        "plots/cohort_A.pca.png",
-                        "plots/cohort_A.sample_distance.pdf",
-                        "plots/cohort_A.sample_distance.png",
-                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
-                        "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
-                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
-                        "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
-                        "plots/cohort_A.treated_vs_control.volcano.pdf",
-                        "plots/cohort_A.treated_vs_control.volcano.png"
+                        "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                        "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                        "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                        "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                        "treated_vs_control/cohort_A.treated_vs_control.volcano.pdf",
+                        "treated_vs_control/cohort_A.treated_vs_control.volcano.png"
                     ],
                     "tables": [
                         
@@ -1384,7 +1360,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0
@@ -1394,7 +1370,7 @@
                                 "id": "de_plots.pca.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.pca.png",
+                                "path": "cohort_A.pca.png",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -1405,7 +1381,7 @@
                                 "id": "de_plots.pca.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.pca.pdf",
+                                "path": "cohort_A.pca.pdf",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -1416,7 +1392,7 @@
                                 "id": "de_plots.sample_distance.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.sample_distance.png",
+                                "path": "cohort_A.sample_distance.png",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -1427,7 +1403,7 @@
                                 "id": "de_plots.sample_distance.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.sample_distance.pdf",
+                                "path": "cohort_A.sample_distance.pdf",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -1438,67 +1414,67 @@
                                 "id": "de_plots.volcano.treated_vs_control.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.treated_vs_control.volcano.png",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.volcano.png",
                                 "section": "contrast",
                                 "kind": "volcano",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Volcano plot",
-                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
                             },
                             {
                                 "id": "de_plots.volcano.treated_vs_control.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.treated_vs_control.volcano.pdf",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.volcano.pdf",
                                 "section": "contrast",
                                 "kind": "volcano",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Volcano plot",
-                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
+                                "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05. Genes with padj NA are not shown; labels mark the top 4 DEGs and requested genes."
                             },
                             {
                                 "id": "de_plots.top_deg_heatmap.treated_vs_control.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.png",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.png",
                                 "section": "contrast",
                                 "kind": "top_deg_heatmap",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEGs",
-                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05."
                             },
                             {
                                 "id": "de_plots.top_deg_heatmap.treated_vs_control.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.top_deg_heatmap.pdf",
                                 "section": "contrast",
                                 "kind": "top_deg_heatmap",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEGs",
-                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "Row-centred and scaled VST values of the top 4 DEGs (by padj) of treated_vs_control (treated over control, condition); 4 up and 0 down DEGs at padj < 0.05."
                             },
                             {
                                 "id": "de_plots.gene_expression.treated_vs_control.top_p1.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.png",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.png",
                                 "section": "contrast",
                                 "kind": "gene_expression",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEG expression",
-                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition): one box-and-whisker plot per condition group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR) with every sample as a point; page 1 of 1."
                             },
                             {
                                 "id": "de_plots.gene_expression.treated_vs_control.top_p1.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
+                                "path": "treated_vs_control/cohort_A.treated_vs_control.gene_expression.top.p1.pdf",
                                 "section": "contrast",
                                 "kind": "gene_expression",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Top DEG expression",
-                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition), one point per sample, grouped by condition; page 1 of 1."
+                                "caption": "Normalized counts (log10 scale, pseudocount 0.5) of the top DEGs of treated_vs_control (treated over control, condition): one box-and-whisker plot per condition group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR) with every sample as a point; page 1 of 1."
                             }
                         ],
                         "metrics": {
@@ -1574,7 +1550,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "shrink": "ashr",
                             "batch_col": null,
                             "min_count": 10,
@@ -1593,7 +1569,7 @@
                                 "kind": "de_table",
                                 "contrast_id": "treated_vs_control",
                                 "title": "Differential expression: treated_vs_control",
-                                "caption": "DESeq2 Wald test, treated against control (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05 and |log2FC| >= 1."
+                                "caption": "DESeq2 Wald test, treated against control (condition), design ~condition; log2FoldChange_shrunk by ashr. 4 up, 0 down at padj < 0.05."
                             },
                             {
                                 "id": "deseq2.normalized_counts",
@@ -1683,7 +1659,7 @@
                                     "n_up": 4,
                                     "n_down": 0,
                                     "alpha": 0.05,
-                                    "lfc_threshold": 1
+                                    "lfc_threshold": 0
                                 }
                             ],
                             "replicate_correlation": [
@@ -1777,19 +1753,19 @@
                 },
                 "cohort_A.pathway": {
                     "files": [
-                        "manifest.json",
-                        "tables/cohort_A.treated_vs_control.gsea.tsv",
-                        "tables/cohort_A.treated_vs_control.ora.tsv"
+                        "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
+                        "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
+                        "manifest.json"
                     ],
                     "tables": [
                         {
-                            "file": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                            "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
                             "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
                             "rows": 1,
                             "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
                         },
                         {
-                            "file": "tables/cohort_A.treated_vs_control.ora.tsv",
+                            "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
                             "header": "contrast_id\tdb\tdirection\tgs_name\tn_overlap\tn_query\tset_size\tn_universe\tfold_enrichment\tpvalue\tpadj\tgenes",
                             "rows": 0,
                             "first_column_md5": null
@@ -1806,7 +1782,7 @@
                             "dbs": "hallmark",
                             "rank": "stat",
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "min_size": 10,
                             "max_size": 500,
                             "top_n": 20,
@@ -1817,26 +1793,26 @@
                         },
                         "artifacts": [
                             {
-                                "id": "pathway.gsea_table.treated_vs_control",
+                                "id": "pathway.gsea_table.treated_vs_control.hallmark",
                                 "type": "table",
                                 "format": "tsv",
-                                "path": "tables/cohort_A.treated_vs_control.gsea.tsv",
+                                "path": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
                                 "section": "pathway",
                                 "kind": "gsea_table",
                                 "contrast_id": "treated_vs_control",
-                                "title": "GSEA results",
-                                "caption": "treated_vs_control: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
+                                "title": "GSEA results (hallmark)",
+                                "caption": "treated_vs_control, hallmark: fgsea (multilevel, eps = 0) on the Wald statistic of the genes mapped to the gene sets; sets of 10 to 500 mapped genes; padj is Benjamini-Hochberg within one contrast and one database."
                             },
                             {
-                                "id": "pathway.ora_table.treated_vs_control",
+                                "id": "pathway.ora_table.treated_vs_control.hallmark",
                                 "type": "table",
                                 "format": "tsv",
-                                "path": "tables/cohort_A.treated_vs_control.ora.tsv",
+                                "path": "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
                                 "section": "pathway",
                                 "kind": "ora_table",
                                 "contrast_id": "treated_vs_control",
-                                "title": "ORA results",
-                                "caption": "treated_vs_control: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05 and |log2FoldChange| >= 1) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                                "title": "ORA results (hallmark)",
+                                "caption": "treated_vs_control, hallmark: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
                             }
                         ],
                         "metrics": {
@@ -1895,7 +1871,7 @@
                             "score": 700,
                             "top_n": 100,
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "string_source": "bundled",
                             "string_version": "12.0"
                         },
@@ -1909,7 +1885,7 @@
                                 "kind": "ppi_node_table",
                                 "contrast_id": "treated_vs_control",
                                 "title": "PPI nodes: treated_vs_control",
-                                "caption": "Top DEGs of treated_vs_control (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                                "caption": "Top DEGs of treated_vs_control (padj < 0.05, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
                             },
                             {
                                 "id": "string_ppi.ppi_edge_table.treated_vs_control",
@@ -1931,7 +1907,7 @@
                                 "kind": "ppi_summary_table",
                                 "contrast_id": null,
                                 "title": "PPI summary",
-                                "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                                "caption": "One row per contrast: DEGs (padj < 0.05), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                             }
                         ],
                         "metrics": {
@@ -1978,7 +1954,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-08T20:18:16.200890456",
+        "timestamp": "2026-12-10T21:43:21.73621653",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1989,11 +1965,11 @@
             {
                 "SRP254919.de_plots": {
                     "files": [
-                        "manifest.json",
-                        "plots/SRP254919.pca.pdf",
-                        "plots/SRP254919.pca.png",
-                        "plots/SRP254919.sample_distance.pdf",
-                        "plots/SRP254919.sample_distance.png"
+                        "SRP254919.pca.pdf",
+                        "SRP254919.pca.png",
+                        "SRP254919.sample_distance.pdf",
+                        "SRP254919.sample_distance.png",
+                        "manifest.json"
                     ],
                     "tables": [
                         
@@ -2006,7 +1982,7 @@
                         "status_reason": null,
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0
@@ -2016,7 +1992,7 @@
                                 "id": "de_plots.pca.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.pca.png",
+                                "path": "SRP254919.pca.png",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -2027,7 +2003,7 @@
                                 "id": "de_plots.pca.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.pca.pdf",
+                                "path": "SRP254919.pca.pdf",
                                 "section": "eda",
                                 "kind": "pca",
                                 "contrast_id": null,
@@ -2038,7 +2014,7 @@
                                 "id": "de_plots.sample_distance.png",
                                 "type": "plot",
                                 "format": "png",
-                                "path": "plots/SRP254919.sample_distance.png",
+                                "path": "SRP254919.sample_distance.png",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -2049,7 +2025,7 @@
                                 "id": "de_plots.sample_distance.pdf",
                                 "type": "plot",
                                 "format": "pdf",
-                                "path": "plots/SRP254919.sample_distance.pdf",
+                                "path": "SRP254919.sample_distance.pdf",
                                 "section": "eda",
                                 "kind": "sample_distance",
                                 "contrast_id": null,
@@ -2123,7 +2099,7 @@
                         "status_reason": "no_contrasts_testable",
                         "params": {
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "shrink": "ashr",
                             "batch_col": null,
                             "min_count": 10,
@@ -2349,7 +2325,7 @@
                             "dbs": "hallmark",
                             "rank": "stat",
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "min_size": 10,
                             "max_size": 500,
                             "top_n": 20,
@@ -2390,7 +2366,7 @@
                             "score": 700,
                             "top_n": 100,
                             "alpha": 0.05,
-                            "lfc_threshold": 1,
+                            "lfc_threshold": 0,
                             "string_source": "bundled",
                             "string_version": "12.0"
                         },
@@ -2441,7 +2417,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-08T20:19:38.303910014",
+        "timestamp": "2026-12-10T21:44:29.683134465",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

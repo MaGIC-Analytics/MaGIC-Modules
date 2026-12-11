@@ -58,7 +58,8 @@ nextflow_process {
         def up = 0; def down = 0
         tsv(p).each { r ->
             def padj = num(r.padj); def l = num(r.log2FoldChange)
-            if (padj != null && l != null && padj < alpha && Math.abs(l) >= lfc) { if (l > 0) up++ else if (l < 0) down++ }
+            // DEG rule (PLAN.md 14.17 item 6): padj < alpha, log2FC neither NA nor 0, |log2FC| >= lfc
+            if (padj != null && l != null && l != 0 && padj < alpha && Math.abs(l) >= lfc) { if (l > 0) up++ else down++ }
         }
         [up, down]
     }
@@ -162,13 +163,15 @@ nextflow_process {
                 { assert ids.every { g -> Math.abs(num(fwd[g].log2FoldChange) + num(rev[g].log2FoldChange)) < 1e-8 } },
                 { assert ids.every { g -> fwd[g].padj == rev[g].padj } },
                 { assert ['hND6_vs_mCherry', 'mCherry_vs_hND6'].every { c ->
-                    def counts = degCounts(table(b, "${c}.deseq2.results.tsv"), 0.05d, 1.0d)
+                    def counts = degCounts(table(b, "${c}.deseq2.results.tsv"), 0.05d, 0.0d)
                     def mc = m.metrics.contrasts.find { it.contrast_id == c }
                     counts == [summary[c].n_up as int, summary[c].n_down as int] && counts == [mc.n_up, mc.n_down]
                 } },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.status == 'ok' && m.status_reason == null },
                 { assert m.params.input_type == 'counts' },
+                { assert m.params.lfc_threshold == 0 },
+                { assert m.artifacts.findAll { it.kind == 'de_table' }.every { it.caption.endsWith(' down at padj < 0.05.') } },
                 { assert m.params.min_replicates == 2 },
                 { assert m.params.allow_missing_samples == false },
                 { assert process.out.vst_batch_corrected == [] },
@@ -179,6 +182,46 @@ nextflow_process {
                 { assert rc.collect { it.group } == ['hND6', 'mCherry'] },
                 { assert rc.every { it.n == 3 } },
                 { assert rc.every { g -> Math.abs(g.min_spearman - minSpearman(table(b, 'normalized_counts.tsv'), SRP.findAll { s -> COND[SRP.indexOf(s)] == g.group })) < 1e-6 } },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - counts only - lfc_threshold 1") {
+        // the inputs of "counts only" with the threshold that was the default before task 12c: the
+        // DE tables are unchanged and the DEG counts follow |log2FC| >= 1
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER,
+                'hND6_vs_mCherry,condition,mCherry,hND6,,',
+                'mCherry_vs_hND6,condition,hND6,mCherry,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--lfc_threshold 1' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [],
+                    file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true),
+                    file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(table(b, 'de_summary.tsv')).collectEntries { [(it.contrast_id): it] }
+            assertAll(
+                { assert process.success },
+                { assert m.params.lfc_threshold == 1 },
+                { assert ['hND6_vs_mCherry', 'mCherry_vs_hND6'].every { c ->
+                    def counts = degCounts(table(b, "${c}.deseq2.results.tsv"), 0.05d, 1.0d)
+                    def mc = m.metrics.contrasts.find { it.contrast_id == c }
+                    counts == [summary[c].n_up as int, summary[c].n_down as int] && counts == [mc.n_up, mc.n_down] && summary[c].lfc_threshold == '1'
+                } },
+                { assert m.artifacts.findAll { it.kind == 'de_table' }.every { it.caption.endsWith(' down at padj < 0.05 and |log2FC| >= 1.') } },
+                { assert MagicManifest.validate(b) == [] },
                 { assert snapshot(structure(b), process.out.versions).match() }
             )
         }

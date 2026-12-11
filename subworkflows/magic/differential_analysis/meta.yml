@@ -132,7 +132,9 @@ output:
       description: |
         Bundle directories of one analysis, sorted by name: `<prefix>.deseq2`,
         `<prefix>.de_plots`, `<prefix>.pathway`, plus `<prefix>.gsva`, `<prefix>.wgcna` and
-        `<prefix>.string_ppi` when enabled. Each holds `manifest.json`, `tables/` and `plots/`.
+        `<prefix>.string_ppi` when enabled. Each holds `manifest.json` and the files it lists
+        (layout per module: see each module's `meta.yml`; `de_plots` has one folder per
+        contrast, `pathway` one folder per database).
         The `deseq2` manifest is the `manifest.json` of the directory named `<prefix>.deseq2`.
         Structure: [ val(meta), [ path(bundle_dir), ... ] ]
   - report:

@@ -2,7 +2,13 @@
 
 # DE_PLOTS (magic): the tables written by DESEQ2 to one bundle directory <prefix>.de_plots/ with
 # EDA, per-contrast and multi-contrast figures and a manifest.json (PLAN.md 6.7, 7.3, 14.6 item 7,
-# 14.7, 14.8 item 8, 14.10 item 2, 14.11 item 1; task 04 brief sections 4 and 5).
+# 14.7, 14.8 item 8, 14.10 item 2, 14.11 item 1, 14.17 items 4, 6 and 7; task 04 brief sections 4
+# and 5; task 12c brief sections 1.1, 1.2 and 1.4).
+#
+# Layout: whole-analysis files (PCA, sample distances, Venn, UpSet, requested-genes table) at the
+# top of the bundle; every file of one contrast in the folder <contrast_id>/. File names keep the
+# <prefix>. form. DEG rule (all modules): padj < alpha, log2FoldChange not NA and not 0, and
+# |log2FoldChange| >= lfc_threshold; up = DEG with log2FoldChange > 0, down = DEG with < 0.
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
@@ -101,7 +107,7 @@ INTEGER_PATTERN <- "[0-9]+"
 alpha_text <- if (is.null(opt[["alpha"]])) "0.05" else opt[["alpha"]]
 alpha <- if (full_match(NUMBER_PATTERN, alpha_text)) as.numeric(alpha_text) else NA_real_
 if (is.na(alpha) || !(alpha > 0 && alpha < 1)) input_error("--alpha must be a number between 0 and 1 (exclusive); got '", alpha_text, "'")
-lfc_text <- if (is.null(opt[["lfc_threshold"]])) "1" else opt[["lfc_threshold"]]
+lfc_text <- if (is.null(opt[["lfc_threshold"]])) "0" else opt[["lfc_threshold"]]
 lfc_threshold <- if (full_match(NUMBER_PATTERN, lfc_text)) as.numeric(lfc_text) else NA_real_
 if (is.na(lfc_threshold) || !is.finite(lfc_threshold) || lfc_threshold < 0) input_error("--lfc_threshold must be a number >= 0; got '", lfc_text, "'")
 top_text <- if (is.null(opt[["top_n"]])) "20" else opt[["top_n"]]
@@ -109,6 +115,9 @@ if (!full_match(INTEGER_PATTERN, top_text) || as.numeric(top_text) < 1 || as.num
     input_error("--top_n must be an integer >= 1; got '", top_text, "'")
 }
 top_n <- as.integer(top_text)
+# the DEG rule as captions state it: no fold-change cut-off is named when the threshold is 0
+deg_rule_text <- if (lfc_threshold > 0) paste0("padj < ", fmt_num(alpha), " and |log2FC| >= ", fmt_num(lfc_threshold)) else
+    paste0("padj < ", fmt_num(alpha))
 genes_option    <- opt[["genes"]]      # NULL when absent
 color_by_option <- opt[["color_by"]]   # NULL when absent
 
@@ -197,6 +206,16 @@ if (length(not_listed) > 0) {
                 quote_list(not_listed), " (files: ", quote_list(basename(results_files[results_ids %in% not_listed])), ")")
 }
 tested <- contrasts[["resolved_as"]] != "skipped"
+# A tested contrast gets the folder <contrast_id>/ beside the whole-analysis files. An ID that is
+# '.' or '..', or that names a top-level file of this bundle (compared without case, for
+# case-insensitive file systems), cannot be such a folder and is rejected before anything is written.
+TOP_LEVEL_NAMES <- c("manifest.json", paste0(prefix, ".requested_genes.tsv"),
+                     paste0(prefix, ".", rep(c("pca", "pca_batch_corrected", "sample_distance", "venn", "upset"), each = 2), ".", c("png", "pdf")))
+unsafe_ids <- results_ids[results_ids %in% c(".", "..") | tolower(results_ids) %in% tolower(TOP_LEVEL_NAMES)]
+if (length(unsafe_ids) > 0) {
+    input_error("contrast ID(s) that cannot be a folder of the bundle ('.', '..' or the name of a top-level file of ",
+                prefix, ".de_plots/): '", paste(unsafe_ids, collapse = "', '"), "'")
+}
 for_skipped <- intersect(results_ids, contrasts[["contrast_id"]][!tested])
 if (length(for_skipped) > 0) input_error("results file(s) given for contrast(s) that the contrasts table marks as skipped: ", quote_list(for_skipped))
 
@@ -218,9 +237,14 @@ n_invalid <- length(requested_raw) - length(requested)
 # Output helpers
 # ---------------------------------------------------------------------------------------------
 bundle <- paste0(prefix, ".de_plots")
-dir.create(file.path(bundle, "plots"), recursive = TRUE, showWarnings = FALSE)
+dir.create(bundle, showWarnings = FALSE)
 relative <- function(path) substring(path, nchar(bundle) + 2L)
-plot_stem <- function(name) file.path(bundle, "plots", paste0(prefix, ".", name))
+# whole-analysis figures at the top of the bundle; a contrast's figures in its own folder
+plot_stem <- function(name, contrast_id = NA_character_) {
+    dir <- if (is.na(contrast_id)) bundle else file.path(bundle, contrast_id)
+    dir.create(dir, showWarnings = FALSE)
+    file.path(dir, paste0(prefix, ".", name))
+}
 
 artifacts <- list()
 add_artifact <- function(id, type, format, path, section, kind, title, caption, contrast_id = NA_character_) {
@@ -231,7 +255,7 @@ add_artifact <- function(id, type, format, path, section, kind, title, caption, 
 # one figure = one PNG (ragg, 150 dpi) and one single-page PDF (base pdf device)
 n_plots <- 0L
 save_figure <- function(draw, name, id_stem, section, kind, title, caption, width, height, contrast_id = NA_character_) {
-    stem <- plot_stem(name)
+    stem <- plot_stem(name, contrast_id)
     ragg::agg_png(paste0(stem, ".png"), width = width, height = height, units = "in", res = 150)
     draw()
     grDevices::dev.off()
@@ -326,8 +350,7 @@ if (n_not_found > 0) {
 # ---------------------------------------------------------------------------------------------
 write_requested_table <- function() {
     if (length(requested) == 0) return(invisible(NULL))
-    dir.create(file.path(bundle, "tables"), showWarnings = FALSE)
-    path <- file.path(bundle, "tables", paste0(prefix, ".requested_genes.tsv"))
+    path <- file.path(bundle, paste0(prefix, ".requested_genes.tsv"))
     write_tsv(do.call(rbind, requested_rows), path)
     add_artifact("de_plots.requested_genes", "table", "tsv", path, "eda", "requested_genes", "Requested genes",
                  paste0(length(requested), " requested gene(s): ", length(requested) - n_not_found, " found in the VST matrix, ",
@@ -458,7 +481,9 @@ read_results <- function(path) {
     df[["lfc"]] <- suppressWarnings(as.numeric(df[["log2FoldChange"]]))
     df[["padj_num"]] <- suppressWarnings(as.numeric(df[["padj"]]))
     df[["gene_name"]][df[["gene_name"]] %in% c("", "NA")] <- df[["gene_id"]][df[["gene_name"]] %in% c("", "NA")]
-    df[["is_deg"]] <- !is.na(df[["padj_num"]]) & df[["padj_num"]] < alpha & !is.na(df[["lfc"]]) & abs(df[["lfc"]]) >= lfc_threshold
+    # DEG rule (meta.yml): a log2FoldChange of exactly 0 is never a DEG, so every DEG is up or down
+    df[["is_deg"]] <- !is.na(df[["padj_num"]]) & df[["padj_num"]] < alpha & !is.na(df[["lfc"]]) & df[["lfc"]] != 0 &
+        abs(df[["lfc"]]) >= lfc_threshold
     df
 }
 
@@ -494,8 +519,10 @@ draw_volcano <- function(res, cid, label_ids) {
         geom_point(aes(colour = .data[["class"]]), size = 1.4, alpha = 0.8, show.legend = TRUE) +
         scale_colour_manual(values = c(up = "#B2182B", down = "#2166AC", "not significant" = "grey70"), drop = FALSE, name = NULL) +
         guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
-        geom_hline(yintercept = -log10(alpha), linetype = "dashed", colour = "grey40") +
-        geom_vline(xintercept = c(-lfc_threshold, lfc_threshold), linetype = "dashed", colour = "grey40") +
+        geom_hline(yintercept = -log10(alpha), linetype = "dashed", colour = "grey40")
+    # fold-change lines only for a positive threshold (with 0 there is no fold-change cut-off)
+    if (lfc_threshold > 0) p <- p + geom_vline(xintercept = c(-lfc_threshold, lfc_threshold), linetype = "dashed", colour = "grey40")
+    p <- p +
         coord_cartesian(xlim = c(-span, span), ylim = c(0, top_y)) +
         labs(title = paste0("Volcano: ", cid), x = "log2 fold change (unshrunk)", y = "-log10 adjusted p-value") +
         theme_bw(base_size = 12) + theme(plot.title = element_text(face = "bold"), legend.position = "top")
@@ -535,9 +562,14 @@ draw_expression <- function(genes, info, title) {
         group = rep(info[["group"]], each = length(genes)),
         value = as.vector(values) + 0.5)
     colours <- level_colours(info[["variable"]])[levels(info[["group"]])]
+    # box-and-whisker per group (quartiles, median, whiskers to 1.5 x IQR; computed on the log10
+    # scale) without outlier points, then every sample as a jittered point (fixed seed), so no
+    # sample is drawn twice
     ggplot(df, aes(x = .data[["group"]], y = .data[["value"]], colour = .data[["group"]])) +
+        geom_boxplot(aes(fill = .data[["group"]]), outlier.shape = NA, width = 0.6, alpha = 0.2, linewidth = 0.5) +
         geom_point(position = position_jitter(width = 0.15, height = 0, seed = 1), size = 2) +
         scale_colour_manual(values = colours, name = info[["variable"]], drop = FALSE) +
+        scale_fill_manual(values = colours, name = info[["variable"]], drop = FALSE) +
         scale_y_log10() +
         facet_wrap(~ panel, ncol = 5, scales = "free_y") +
         labs(title = title, x = info[["variable"]], y = "normalized count + 0.5 (log10 scale)") +
@@ -551,7 +583,8 @@ save_expression_pages <- function(genes, info, cid, which, what) {
         page <- pages[[k]]
         rows <- ceiling(length(page) / 5)
         caption <- paste0("Normalized counts (log10 scale, pseudocount 0.5) of ", what, " of ", describe_contrast(contrasts[contrasts[["contrast_id"]] == cid, ]),
-                          ", one point per sample, grouped by ", info[["variable"]], "; page ", k, " of ", length(pages), ".")
+                          ": one box-and-whisker plot per ", info[["variable"]], " group (box: quartiles and median; whiskers: ",
+                          "the furthest values within 1.5 x IQR) with every sample as a point; page ", k, " of ", length(pages), ".")
         save_figure(function() print_quiet(draw_expression(page, info, paste0(cid, ": ", what, " (page ", k, "/", length(pages), ")"))),
                     paste0(cid, ".gene_expression.", which, ".p", k), paste0("de_plots.gene_expression.", cid, ".", which, "_p", k),
                     "contrast", "gene_expression", if (which == "top") "Top DEG expression" else "Requested gene expression",
@@ -576,7 +609,7 @@ for (r in seq_len(nrow(contrasts))) {
     n_down <- sum(degs[["lfc"]] < 0)
     top_ids <- head(degs[["gene_id"]], top_n)
     deg_sets[[cid]] <- c_sort(degs[["gene_id"]])
-    counts_text <- paste0(n_up, " up and ", n_down, " down DEGs at padj < ", fmt_num(alpha), " and |log2FC| >= ", fmt_num(lfc_threshold))
+    counts_text <- paste0(n_up, " up and ", n_down, " down DEGs at ", deg_rule_text)
     log_err("contrast ", cid, ": ", counts_text)
 
     save_figure(function() print_quiet(draw_volcano(res, cid, union(top_ids, requested_found))),

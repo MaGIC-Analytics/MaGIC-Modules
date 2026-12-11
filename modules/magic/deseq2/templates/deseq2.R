@@ -92,7 +92,7 @@ tokens <- if (args_text == "") character(0) else strsplit(trimws(args_text), "[[
 option_list <- list(
     make_option("--batch_col",             type = "character", default = NA_character_),
     make_option("--alpha",                 type = "character", default = "0.05"),
-    make_option("--lfc_threshold",         type = "character", default = "1.0"),
+    make_option("--lfc_threshold",         type = "character", default = "0"),
     make_option("--shrink",                type = "character", default = "ashr"),
     make_option("--min_count",             type = "character", default = "10"),
     make_option("--min_samples",           type = "character", default = NA_character_),
@@ -131,6 +131,11 @@ parse_integer <- function(name, lower) {
 
 alpha          <- parse_number("alpha", 0, FALSE, 1)
 lfc_threshold  <- parse_number("lfc_threshold", 0, TRUE)
+# DEG rule (PLAN.md 14.17 item 6; the same in de/plots, pathway and string/ppi): padj < alpha,
+# log2FoldChange neither NA nor 0, |log2FoldChange| >= lfc_threshold; n_up and n_down count the
+# DEGs with log2FoldChange > 0 and < 0, so n_up + n_down is the number of DEGs. The text names
+# no fold-change cut-off when the threshold is 0.
+deg_rule_text <- if (lfc_threshold > 0) paste0("padj < ", alpha, " and |log2FC| >= ", lfc_threshold) else paste0("padj < ", alpha)
 min_count      <- parse_integer("min_count", 0)
 min_replicates <- parse_integer("min_replicates", 1)
 min_samples_opt <- if (is.na(opt[["min_samples"]])) NA_integer_ else parse_integer("min_samples", 1)
@@ -772,12 +777,13 @@ for (i in seq_len(n_contrasts)) {
     write_tsv(table, path)
     result_files <- c(result_files, path)
 
-    is_deg <- !is.na(table[["padj"]]) & table[["padj"]] < alpha & !is.na(table[["log2FoldChange"]]) & abs(table[["log2FoldChange"]]) >= lfc_threshold
+    is_deg <- !is.na(table[["padj"]]) & table[["padj"]] < alpha & !is.na(table[["log2FoldChange"]]) & table[["log2FoldChange"]] != 0 &
+        abs(table[["log2FoldChange"]]) >= lfc_threshold
     n_up <- sum(is_deg & table[["log2FoldChange"]] > 0)
     n_down <- sum(is_deg & table[["log2FoldChange"]] < 0)
     if (n_up + n_down == 0) {
         warn_nodegs[i] <- paste0("no_degs:", cid)
-        announce(warn_nodegs[i], paste0("no gene has padj < ", alpha, " and |log2FoldChange| >= ", lfc_threshold))
+        announce(warn_nodegs[i], paste0("no gene is a DEG at ", deg_rule_text))
     }
     contrast_metrics[[length(contrast_metrics) + 1]] <- list(
         contrast_id = cid, n_tested = nrow(table), n_up = n_up, n_down = n_down, alpha = alpha, lfc_threshold = lfc_threshold)
@@ -790,7 +796,7 @@ for (i in seq_len(n_contrasts)) {
         numeric_contrast = paste0("contrast ", row[["comparison"]], " over model-matrix columns"))
     add_artifact("de_table", path, "table", "tsv", "contrast", paste0("Differential expression: ", cid),
                  paste0("DESeq2 Wald test, ", what, ", design ", keys[i], "; log2FoldChange_shrunk by ", shrinkage_used[i], ". ",
-                        n_up, " up, ", n_down, " down at padj < ", alpha, " and |log2FC| >= ", lfc_threshold, "."),
+                        n_up, " up, ", n_down, " down at ", deg_rule_text, "."),
                  contrast_id = cid)
 }
 

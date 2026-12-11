@@ -57,9 +57,16 @@ nextflow_process {
         lines.drop(1).collect { l -> [h, l.split('\t', -1) as List].transpose().collectEntries { kv -> [(kv[0]): kv[1]] } }
     }
     def num = { String s -> s == 'NA' ? null : Double.parseDouble(s) }
-    // DEG gene IDs of a results table (PLAN.md 6.4 rule 10: padj < alpha and |unshrunk log2FC| >= lfc)
+    // DEG gene IDs of a results table (PLAN.md 6.4 rule 10 and 14.17 item 6: padj < alpha, unshrunk
+    // log2FC neither NA nor 0, and |log2FC| >= lfc)
     def degIds = { Object p, double alpha, double lfc ->
-        tsv(p).findAll { r -> def padj = num(r.padj); def l = num(r.log2FoldChange); padj != null && l != null && padj < alpha && Math.abs(l) >= lfc }.collect { it.gene_id }
+        tsv(p).findAll { r -> def padj = num(r.padj); def l = num(r.log2FoldChange); padj != null && l != null && l != 0 && padj < alpha && Math.abs(l) >= lfc }.collect { it.gene_id }
+    }
+    // "<up> up and <down> down DEGs" of a results table under the same rule
+    def countsText = { Object p, double alpha, double lfc ->
+        def ids = degIds(p, alpha, lfc) as Set
+        def rows = tsv(p).findAll { r -> ids.contains(r.gene_id) }
+        "${rows.count { num(it.log2FoldChange) > 0 }} up and ${rows.count { num(it.log2FoldChange) < 0 }} down DEGs".toString()
     }
     def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
     def ofKind = { Map m, String kind -> m.artifacts.findAll { it.kind == kind } }
@@ -79,7 +86,9 @@ nextflow_process {
     def deseq2Results = { File b -> new File(b, 'tables').list().findAll { it.endsWith('.deseq2.results.tsv') }.sort() }
 
     // Common assertions of brief item 9: validator, paths, PNG/PDF pairs and signatures, one PDF
-    // page per figure, every file in plots/ listed. Returns the list of problems ([] = fine).
+    // page per figure, every file of the bundle listed; layout of task 12c 1.1: an artifact with a
+    // contrast_id lies in the folder <contrast_id>/, every other one at the top, every folder is a
+    // contrast with at least one file. Returns the list of problems ([] = fine).
     def commonProblems = { Object bundle ->
         def root = new File(bundle.toString())
         def m = MagicManifest.read(root)
@@ -104,7 +113,17 @@ nextflow_process {
             }
         }
         def listed = m.artifacts.collect { it.path } as Set
-        new File(root, 'plots').listFiles()?.each { f -> if (!listed.contains('plots/' + f.name)) problems << "unlisted plots/${f.name}".toString() }
+        root.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def rel = root.toPath().relativize(f.toPath()).toString()
+            if (rel != 'manifest.json' && !listed.contains(rel)) problems << "unlisted ${rel}".toString()
+        }
+        m.artifacts.each { a ->
+            def wanted = a.contrast_id == null ? a.path.tokenize('/').size() == 1 : a.path.startsWith(a.contrast_id + '/') && a.path.tokenize('/').size() == 2
+            if (!wanted) problems << "artifact ${a.id} at ${a.path}".toString()
+        }
+        def folders = root.listFiles().findAll { it.isDirectory() }.collect { it.name }.sort()
+        def withFiles = m.artifacts.findAll { it.contrast_id != null }.collect { it.contrast_id }.unique().sort()
+        if (folders != withFiles) problems << "folders ${folders} != contrasts with files ${withFiles}".toString()
         if (new File(root, 'Rplots.pdf').exists()) problems << 'Rplots.pdf in bundle'
         problems
     }
@@ -121,7 +140,7 @@ nextflow_process {
     // Golden
     // ---------------------------------------------------------------------------------------
 
-    test("golden - three contrasts - defaults") {
+    test("golden - three contrasts - lfc_threshold 1") {
         when {
             params { module_args = '--alpha 0.05 --lfc_threshold 1 --top_n 20' }
             process {
@@ -156,13 +175,17 @@ nextflow_process {
                 { assert n == 3 },
                 { assert (ofKind(m, 'upset').size() == 2) == (n >= 2) },
                 { assert (ofKind(m, 'venn').size() == 2) == (n >= 2 && n <= 4) },
-                { assert pngSize(new File(b.toString(), 'plots/SRP254919.pca.png')) == [1050, 900] },
+                { assert pngSize(new File(b.toString(), 'SRP254919.pca.png')) == [1050, 900] },
+                // --lfc_threshold 1 keeps the rule and the captions of before task 12c
+                { assert ofKind(m, 'volcano').every { a -> a.caption.contains(countsText(goldPath("${a.contrast_id}.deseq2.results.tsv"), 0.05d, 1.0d) + ' at padj < 0.05 and |log2FC| >= 1.') } },
                 { assert ids.containsAll(['de_plots.pca.png', 'de_plots.pca.pdf', 'de_plots.sample_distance.png', 'de_plots.volcano.batch_effect.png',
                                           'de_plots.volcano.batch_effect.pdf', 'de_plots.top_deg_heatmap.hND6_vs_mCherry.png',
                                           'de_plots.gene_expression.hND6_vs_mCherry.top_p1.png', 'de_plots.venn.png', 'de_plots.upset.pdf']) },
                 { assert m.artifacts.collect { it.section } == m.artifacts.collect { it.section }.sort(false) { a, c -> ['eda', 'contrast', 'multi_contrast'].indexOf(a) <=> ['eda', 'contrast', 'multi_contrast'].indexOf(c) } },
                 { assert ofKind(m, 'top_deg_heatmap').every { it.caption.contains('VST') && !it.caption.contains('batch-corrected') } },
-                { assert !new File(b.toString(), 'tables').exists() },
+                { assert !new File(b.toString(), 'SRP254919.requested_genes.tsv').exists() },
+                { assert !new File(b.toString(), 'plots').exists() && !new File(b.toString(), 'tables').exists() },
+                { assert new File(b.toString()).listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() == GOLDEN_IDS.sort(false) },
                 { assert commonProblems(b) == [] },
                 { assert snapshot(structure(b), process.out.versions).match() }
             )
@@ -214,7 +237,7 @@ nextflow_process {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
             def table = m.artifacts.find { it.kind == 'requested_genes' }
-            def rows = tsv("${b}/tables/SRP254919.requested_genes.tsv")
+            def rows = tsv("${b}/SRP254919.requested_genes.tsv")
             def requestedIds = ofKind(m, 'gene_expression').findAll { it.id.contains('.requested_p') }.collect { it.id }
             assertAll(
                 { assert process.success },
@@ -222,8 +245,11 @@ nextflow_process {
                 { assert GOLDEN_IDS.every { c -> requestedIds.containsAll(["de_plots.gene_expression.${c}.requested_p1.png".toString(), "de_plots.gene_expression.${c}.requested_p1.pdf".toString()]) } },
                 { assert table != null },
                 { assert table.id == 'de_plots.requested_genes' && table.type == 'table' && table.format == 'tsv' && table.section == 'eda' && table.contrast_id == null },
-                { assert table.path == 'tables/SRP254919.requested_genes.tsv' },
-                { assert new File("${b}/tables/SRP254919.requested_genes.tsv").readLines()[0] == 'requested\tgene_id\tgene_name\tstatus' },
+                { assert table.path == 'SRP254919.requested_genes.tsv' },
+                { assert new File("${b}/SRP254919.requested_genes.tsv").readLines()[0] == 'requested\tgene_id\tgene_name\tstatus' },
+                // requested-gene pages: box plots in each contrast's folder, ids unchanged
+                { assert GOLDEN_IDS.every { c -> ofKind(m, 'gene_expression').find { it.id == "de_plots.gene_expression.${c}.requested_p1.png".toString() }.path == "${c}/SRP254919.${c}.gene_expression.requested.p1.png".toString() } },
+                { assert ofKind(m, 'gene_expression').every { it.caption.contains('box-and-whisker') && it.title in ['Top DEG expression', 'Requested gene expression'] } },
                 { assert rows.size() == 5 },
                 { assert rows.count { it.status == 'not_found' } == 2 },
                 { assert rows.collect { [it.requested, it.gene_id, it.status] } == [
@@ -234,7 +260,7 @@ nextflow_process {
                 { assert m.params.n_requested_genes == 5 },
                 { assert !m.params.values().any { v -> v instanceof String && ['Cdh4', 'ENSMUSG00000076613', 'Jchain', 'NOT_A_GENE'].any { g -> v.contains(g) } } },
                 { assert commonProblems(b) == [] },
-                { assert snapshot(structure(b), new File("${b}/tables/SRP254919.requested_genes.tsv").readLines(), process.out.versions).match() }
+                { assert snapshot(structure(b), new File("${b}/SRP254919.requested_genes.tsv").readLines(), process.out.versions).match() }
             )
         }
     }
@@ -261,7 +287,7 @@ nextflow_process {
                 { assert ofKind(m, 'gene_expression') == [] },
                 { assert inSection(m, 'multi_contrast') == [] },
                 { assert m.warnings == GOLDEN_IDS.collect { "no_degs:${it}".toString() } + ['empty_deg_sets_excluded:3'] },
-                { assert ofKind(m, 'volcano').every { it.caption.contains('0 up and 0 down') } },
+                { assert ofKind(m, 'volcano').every { it.caption.contains('0 up and 0 down DEGs at padj < 0.05 and |log2FC| >= 1000') } },
                 { assert commonProblems(b) == [] },
                 { assert snapshot(structure(b), process.out.versions).match() }
             )
@@ -289,6 +315,145 @@ nextflow_process {
                 { assert ofKind(m, 'gene_expression').collect { it.id }.containsAll(['de_plots.gene_expression.hND6_vs_mCherry.top_p1.png', 'de_plots.gene_expression.hND6_vs_mCherry.top_p1.pdf']) },
                 { assert ofKind(m, 'top_deg_heatmap').find { it.contrast_id == 'hND6_vs_mCherry' }.caption.contains('top 1 DEGs') },
                 { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("golden - default threshold 0 - per-contrast folders and box plots") {
+        // default --lfc_threshold 0: a DEG is padj < 0.05 with any non-zero fold change (PLAN.md 14.17 item 6);
+        // on the golden tables every gene with padj < 0.05 has |log2FC| > 1, so the lists equal those at 1
+        when {
+            params { module_args = '--genes Jchain' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def root = new File(b.toString())
+            def top = root.listFiles().findAll { it.isFile() }.collect { it.name }.sort()
+            def expression = ofKind(m, 'gene_expression')
+            assertAll(
+                { assert process.success },
+                { assert m.status == 'ok' },
+                { assert m.params.lfc_threshold == 0 && m.params.alpha == 0.05 },
+                { assert GOLDEN_IDS.every { c -> degIds(goldPath("${c}.deseq2.results.tsv"), 0.05d, 0.0d) == degIds(goldPath("${c}.deseq2.results.tsv"), 0.05d, 1.0d) } },
+                // the rule actually applied, with no fold-change cut-off named
+                { assert ofKind(m, 'volcano').every { a -> a.caption.contains(countsText(goldPath("${a.contrast_id}.deseq2.results.tsv"), 0.05d, 0.0d) + ' at padj < 0.05.') } },
+                { assert !m.artifacts.any { it.caption.contains('log2FC| >=') || it.caption.contains('log2FoldChange| >=') } },
+                // layout: whole-analysis files at the top, one folder per contrast, no plots/ or tables/
+                { assert top == ['SRP254919.pca.pdf', 'SRP254919.pca.png', 'SRP254919.requested_genes.tsv', 'SRP254919.sample_distance.pdf',
+                                 'SRP254919.sample_distance.png', 'SRP254919.upset.pdf', 'SRP254919.upset.png', 'SRP254919.venn.pdf',
+                                 'SRP254919.venn.png', 'manifest.json'] },
+                { assert root.listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() == GOLDEN_IDS.sort(false) },
+                { assert new File(root, 'hND6_vs_mCherry').list().toList().sort() == [
+                    'SRP254919.hND6_vs_mCherry.gene_expression.requested.p1.pdf', 'SRP254919.hND6_vs_mCherry.gene_expression.requested.p1.png',
+                    'SRP254919.hND6_vs_mCherry.gene_expression.top.p1.pdf', 'SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png',
+                    'SRP254919.hND6_vs_mCherry.top_deg_heatmap.pdf', 'SRP254919.hND6_vs_mCherry.top_deg_heatmap.png',
+                    'SRP254919.hND6_vs_mCherry.volcano.pdf', 'SRP254919.hND6_vs_mCherry.volcano.png'] },
+                // box plots: artifact ids, titles, kinds and sizes unchanged; captions name the box plot
+                { assert expression.collect { it.id }.sort() == GOLDEN_IDS.collectMany { c -> ['top_p1', 'requested_p1'].collectMany { w ->
+                    ['png', 'pdf'].collect { f -> "de_plots.gene_expression.${c}.${w}.${f}".toString() } } }.sort() },
+                { assert expression.every { it.section == 'contrast' && it.path == "${it.contrast_id}/SRP254919.${it.contrast_id}.gene_expression.${it.id.contains('.top_p') ? 'top' : 'requested'}.p1.${it.format}".toString() } },
+                { assert expression.every { a -> a.caption.contains(': one box-and-whisker plot per ' + (a.contrast_id == 'batch_effect' ? 'batch' : 'condition') + ' group (box: quartiles and median; ') && a.caption.contains('with every sample as a point') } },
+                { assert pngSize(new File(root, 'hND6_vs_mCherry/SRP254919.hND6_vs_mCherry.gene_expression.top.p1.png')) == [1650, 525] },
+                { assert commonProblems(b) == [] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("zero fold change is not a DEG") {
+        // Igha (padj 5.2e-6) gets log2FoldChange 0 in a copy of the golden hND6_vs_mCherry table: at the
+        // default threshold 0 it is neither up nor down and not a DEG, so 3 DEGs remain (4 before)
+        def zero
+        setup {
+            def text = new File(goldPath('hND6_vs_mCherry.deseq2.results.tsv')).readLines().collect { l ->
+                def f = l.split('\t', -1)
+                if (f[1] == 'Igha') f[3] = '0'
+                f.join('\t')
+            }.join('\n') + '\n'
+            zero = writeFile(launchDir, 'SRP254919.hND6_vs_mCherry.deseq2.results.tsv', text)
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', "[ file('" + zero + "', checkIfExists: true), " + gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv') + ', ' + gold('batch_effect.deseq2.results.tsv') + ' ]')}
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def volcano = ofKind(m, 'volcano').find { it.contrast_id == 'hND6_vs_mCherry' && it.format == 'png' }
+            def heatmap = ofKind(m, 'top_deg_heatmap').find { it.contrast_id == 'hND6_vs_mCherry' && it.format == 'png' }
+            assertAll(
+                { assert process.success },
+                { assert degIds(zero, 0.05d, 0.0d) == ['ENSMUSG00000076613', 'ENSMUSG00000067149', 'ENSMUSG00000076609'] },
+                { assert volcano.caption.contains('3 up and 0 down DEGs at padj < 0.05.') },
+                { assert heatmap.caption.contains('top 3 DEGs (by padj)') },
+                { assert ofKind(m, 'volcano').find { it.contrast_id == 'hND6_vs_mCherry_unadjusted' }.caption.contains('4 up and 0 down DEGs at padj < 0.05.') },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("contrast ID '..' - fails") {
+        def con
+        def res
+        setup {
+            con = writeFile(launchDir, 'SRP254919.contrasts.resolved.tsv', new File(goldPath('contrasts.resolved.tsv')).text.replaceFirst(/(?m)^hND6_vs_mCherry\t/, '..\t'))
+            res = writeFile(launchDir, 'SRP254919....deseq2.results.tsv', new File(goldPath('hND6_vs_mCherry.deseq2.results.tsv')).text)
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${gold('vst.tsv')}, [], ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')},
+                    file('${con}', checkIfExists: true),
+                    [ file('${res}', checkIfExists: true), ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, ${gold('batch_effect.deseq2.results.tsv')} ] ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains("DE_PLOTS input error: contrast ID(s) that cannot be a folder of the bundle ('.', '..' or the name of a top-level file of SRP254919.de_plots/): '..'") }
+            )
+        }
+    }
+
+    test("contrast ID naming a top-level file - fails") {
+        def con
+        def res
+        setup {
+            con = writeFile(launchDir, 'SRP254919.contrasts.resolved.tsv', new File(goldPath('contrasts.resolved.tsv')).text.replaceFirst(/(?m)^batch_effect\t/, 'srp254919.PCA.png\t'))
+            res = writeFile(launchDir, 'SRP254919.srp254919.PCA.png.deseq2.results.tsv', new File(goldPath('batch_effect.deseq2.results.tsv')).text)
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${gold('vst.tsv')}, [], ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')},
+                    file('${con}', checkIfExists: true),
+                    [ ${gold('hND6_vs_mCherry.deseq2.results.tsv')}, ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, file('${res}', checkIfExists: true) ] ]
+                input[1] = []
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains("of SRP254919.de_plots/): 'srp254919.PCA.png'") }
             )
         }
     }
@@ -397,7 +562,7 @@ nextflow_process {
             def m = MagicManifest.read(b)
             def ids = ['hND6_vs_mCherry', 'hND6_vs_mCherry_adj', 'b2_vs_b1', 'interaction_coef', 'hND6_in_b2']
             def d = deseq2Bundle(b)
-            def withDegs = ids.findAll { c -> degIds("${d}/tables/test.${c}.deseq2.results.tsv", 0.05d, 1.0d).size() > 0 }
+            def withDegs = ids.findAll { c -> degIds("${d}/tables/test.${c}.deseq2.results.tsv", 0.05d, 0.0d).size() > 0 }
             def n = withDegs.size()   // observed N = 5: every two-factor contrast has at least one DEG, so UpSet without Venn
             assertAll(
                 { assert process.success },
@@ -437,7 +602,7 @@ nextflow_process {
             }
         }
         when {
-            // default thresholds (alpha 0.05, |log2FC| >= 1): all five sets are non-empty
+            // default thresholds (alpha 0.05, no fold-change cut-off): all five sets are non-empty
             params {
                 module_args = ''
                 deseq2_args = ''
@@ -456,7 +621,7 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert deseq2Results(d).size() == 5 },
-                { assert deseq2Results(d).every { f -> degIds("${d}/tables/${f}", 0.05d, 1.0d).size() > 0 } },
+                { assert deseq2Results(d).every { f -> degIds("${d}/tables/${f}", 0.05d, 0.0d).size() > 0 } },
                 { assert contrastIds(m, 'volcano').size() == 5 },
                 { assert ofKind(m, 'upset').size() == 2 },
                 { assert ofKind(m, 'venn') == [] },
@@ -596,6 +761,8 @@ nextflow_process {
                 { assert m.status == 'ok' },
                 { assert ofKind(m, 'volcano').collect { it.contrast_id }.unique() == ['hND6_vs_mCherry'] },
                 { assert !m.artifacts.any { it.contrast_id == 'solo_vs_mCherry' } },
+                // the skipped contrast has no folder; the tested one has its folder
+                { assert !new File(b.toString(), 'solo_vs_mCherry').exists() && new File(b.toString(), 'hND6_vs_mCherry').isDirectory() },
                 { assert inSection(m, 'multi_contrast') == [] },
                 { assert !m.warnings.any { it.contains('solo_vs_mCherry') } },
                 { assert commonProblems(b) == [] }

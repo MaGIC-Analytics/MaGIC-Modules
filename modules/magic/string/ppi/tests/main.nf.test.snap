@@ -98,7 +98,7 @@
                         "score": 700,
                         "top_n": 100,
                         "alpha": 0.05,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -112,7 +112,7 @@
                             "kind": "ppi_node_table",
                             "contrast_id": "treated_vs_control",
                             "title": "PPI nodes: treated_vs_control",
-                            "caption": "Top DEGs of treated_vs_control (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled human table); degree counts edges with combined score >= 700."
+                            "caption": "Top DEGs of treated_vs_control (padj < 0.05, at most 100) mapped to STRING v12.0 (bundled human table); degree counts edges with combined score >= 700."
                         },
                         {
                             "id": "string_ppi.ppi_edge_table.treated_vs_control",
@@ -156,7 +156,7 @@
                             "kind": "ppi_summary_table",
                             "contrast_id": null,
                             "title": "PPI summary",
-                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            "caption": "One row per contrast: DEGs (padj < 0.05), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                         }
                     ],
                     "metrics": {
@@ -171,7 +171,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-08T17:11:56.698803592",
+        "timestamp": "2026-12-10T21:36:54.556245573",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -197,7 +197,7 @@
                         "score": 700,
                         "top_n": 100,
                         "alpha": 0.05,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "none",
                         "string_version": null
                     },
@@ -216,7 +216,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:18.445611762",
+        "timestamp": "2026-12-10T21:37:25.852259902",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -247,7 +247,7 @@
                         "score": 700,
                         "top_n": 100,
                         "alpha": 0.05,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -261,7 +261,7 @@
                             "kind": "ppi_summary_table",
                             "contrast_id": null,
                             "title": "PPI summary",
-                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            "caption": "One row per contrast: DEGs (padj < 0.05), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                         }
                     ],
                     "metrics": {
@@ -276,7 +276,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:24.59298931",
+        "timestamp": "2026-12-10T21:37:31.891592616",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -307,7 +307,7 @@
                     {
                         "file": "tables/PRJ042.toy.contrast_a.string_ppi.nodes.tsv",
                         "header": "gene_id\tgene_name\tensembl_gene\tstring_id\tmatched_by\tlog2FoldChange\tpadj\tdirection\tdegree",
-                        "rows": 9
+                        "rows": 10
                     }
                 ],
                 "manifest": {
@@ -321,7 +321,7 @@
                         "score": 700,
                         "top_n": 100,
                         "alpha": 0.05,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -335,7 +335,7 @@
                             "kind": "ppi_node_table",
                             "contrast_id": "toy.contrast_a",
                             "title": "PPI nodes: toy.contrast_a",
-                            "caption": "Top DEGs of toy.contrast_a (padj < 0.05, |log2FoldChange| >= 1, at most 100) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
+                            "caption": "Top DEGs of toy.contrast_a (padj < 0.05, at most 100) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
                         },
                         {
                             "id": "string_ppi.ppi_edge_table.toy.contrast_a",
@@ -379,11 +379,11 @@
                             "kind": "ppi_summary_table",
                             "contrast_id": null,
                             "title": "PPI summary",
-                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            "caption": "One row per contrast: DEGs (padj < 0.05), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                         }
                     ],
                     "metrics": {
-                        "mapped_fraction": 0.909090909090909
+                        "mapped_fraction": 0.916666666666667
                     },
                     "warnings": [
                         
@@ -394,7 +394,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:07.65938227",
+        "timestamp": "2026-12-10T21:37:14.596082065",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -502,7 +502,7 @@
                         "score": 700,
                         "top_n": 100,
                         "alpha": 0.25,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -516,7 +516,7 @@
                             "kind": "ppi_node_table",
                             "contrast_id": "batch_effect",
                             "title": "PPI nodes: batch_effect",
-                            "caption": "Top DEGs of batch_effect (padj < 0.25, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                            "caption": "Top DEGs of batch_effect (padj < 0.25, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
                         },
                         {
                             "id": "string_ppi.ppi_edge_table.batch_effect",
@@ -538,7 +538,7 @@
                             "kind": "ppi_node_table",
                             "contrast_id": "hND6_vs_mCherry",
                             "title": "PPI nodes: hND6_vs_mCherry",
-                            "caption": "Top DEGs of hND6_vs_mCherry (padj < 0.25, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                            "caption": "Top DEGs of hND6_vs_mCherry (padj < 0.25, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
                         },
                         {
                             "id": "string_ppi.ppi_edge_table.hND6_vs_mCherry",
@@ -582,7 +582,7 @@
                             "kind": "ppi_node_table",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "PPI nodes: hND6_vs_mCherry_unadjusted",
-                            "caption": "Top DEGs of hND6_vs_mCherry_unadjusted (padj < 0.25, |log2FoldChange| >= 1, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
+                            "caption": "Top DEGs of hND6_vs_mCherry_unadjusted (padj < 0.25, at most 100) mapped to STRING v12.0 (bundled mouse table); degree counts edges with combined score >= 700."
                         },
                         {
                             "id": "string_ppi.ppi_edge_table.hND6_vs_mCherry_unadjusted",
@@ -626,7 +626,7 @@
                             "kind": "ppi_summary_table",
                             "contrast_id": null,
                             "title": "PPI summary",
-                            "caption": "One row per contrast: DEGs (padj < 0.25, |log2FoldChange| >= 1), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            "caption": "One row per contrast: DEGs (padj < 0.25), top DEGs selected (at most 100), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                         }
                     ],
                     "metrics": {
@@ -641,7 +641,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-08T17:11:51.286483858",
+        "timestamp": "2026-12-10T21:36:48.483656059",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -686,7 +686,7 @@
                         "score": 700,
                         "top_n": 8,
                         "alpha": 0.05,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -700,7 +700,7 @@
                             "kind": "ppi_node_table",
                             "contrast_id": "contrast_a",
                             "title": "PPI nodes: contrast_a",
-                            "caption": "Top DEGs of contrast_a (padj < 0.05, |log2FoldChange| >= 1, at most 8) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
+                            "caption": "Top DEGs of contrast_a (padj < 0.05, at most 8) mapped to the staged STRING tables; degree counts edges with combined score >= 700."
                         },
                         {
                             "id": "string_ppi.ppi_edge_table.contrast_a",
@@ -744,7 +744,7 @@
                             "kind": "ppi_summary_table",
                             "contrast_id": null,
                             "title": "PPI summary",
-                            "caption": "One row per contrast: DEGs (padj < 0.05, |log2FoldChange| >= 1), top DEGs selected (at most 8), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
+                            "caption": "One row per contrast: DEGs (padj < 0.05), top DEGs selected (at most 8), selected DEGs mapped to STRING, connected nodes and edges (combined score >= 700)."
                         }
                     ],
                     "metrics": {
@@ -759,7 +759,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:03.976958746",
+        "timestamp": "2026-12-10T21:37:10.785515325",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -903,7 +903,7 @@
                         "score": 700,
                         "top_n": 100,
                         "alpha": 0.05,
-                        "lfc_threshold": 1,
+                        "lfc_threshold": 0,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -922,7 +922,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:15.689769698",
+        "timestamp": "2026-12-10T21:37:22.910235176",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

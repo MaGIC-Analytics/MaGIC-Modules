@@ -19,7 +19,7 @@ DE_COLUMNS = ["gene_id", "gene_name", "baseMean", "log2FoldChange", "lfcSE", "st
               "log2FoldChange_shrunk"]
 GS_COLUMNS = ["db_key", "collection", "subcollection", "gs_name", "ensembl_gene", "gene_symbol"]
 ALPHA_BAND_A = 0.6          # --alpha of test 16
-ALPHA_BAND_LFC = 1.0        # --lfc_threshold of test 16 (the default)
+ALPHA_BAND_LFC = 1.0        # --lfc_threshold of test 16 (given explicitly; the default was 1 when the fixture was made)
 
 
 def read_tsv(path):

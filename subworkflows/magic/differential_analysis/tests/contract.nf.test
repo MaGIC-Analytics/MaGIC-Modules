@@ -165,6 +165,19 @@ nextflow_workflow {
         x.length - y.length
     } }
 
+    // Copy of a bundle directory under another name (symbolic links resolved), for --published
+    def copyAs = { Object dir, File target ->
+        def src = new File(dir.toString()).toPath().toRealPath()
+        java.nio.file.Files.walk(src).withCloseable { stream ->
+            stream.forEach { p ->
+                def t = target.toPath().resolve(src.relativize(p).toString())
+                if (java.nio.file.Files.isDirectory(p)) java.nio.file.Files.createDirectories(t)
+                else java.nio.file.Files.copy(p, t, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+        target
+    }
+
     // 9
     test("contract: real bundles through the report") {
         when {
@@ -196,6 +209,12 @@ nextflow_workflow {
             def rep = itemOf(workflow.out.report, MSRP)
             def raw = rep ? new File(rep[0][1].toString()).getText('UTF-8') : ''
             def html = stripData(raw)
+            // the published folder names of magic-rnaseq (secondary/de, plots, pathway, ...)
+            def published = [deseq2: 'de', de_plots: 'plots', pathway: 'pathway', gsva: 'gsva', wgcna: 'wgcna', string_ppi: 'string_ppi']
+            def copies = bk.collectEntries { k, d -> [(k): copyAs(d, new File("${launchDir}/published/${published[k]}"))] }
+            def plots = man['de_plots'] ?: [artifacts: []]
+            def pathway = man['pathway'] ?: [artifacts: []]
+            def pathwayDbs = new File(bk['pathway'].toString()).listFiles().findAll { it.isDirectory() }.collect { it.name }.sort()
             assertAll(
                 { assert workflow.success : failureText(workflow) },
                 { assert dirs.size() == 6 && bk.keySet().toList().sort() == MODULE_KEYS.sort(false) },
@@ -218,7 +237,15 @@ nextflow_workflow {
                 { assert raw.contains('data:image/png;base64,') },
                 { assert !(raw =~ /<(?:script|link|img)\b[^>]*?\s(?:src|href)\s*=\s*["'](?:https?:|file:)/).find() },
                 { assert cids.every { hasId(html, it) } },
-                { assert hookProblems(rep[0][1], dirs) == [] }
+                { assert hookProblems(rep[0][1], dirs) == [] },
+                // task 12c: de_plots has one folder per contrast, pathway one per database
+                { assert plots.artifacts.every { a -> a.contrast_id == null ? !a.path.contains('/') : a.path.startsWith(a.contrast_id + '/') && a.path.count('/') == 1 } },
+                { assert new File(bk['de_plots'].toString()).listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() == cids.sort(false) },
+                { assert pathwayDbs.size() >= 2 && pathway.artifacts.every { a -> a.path.tokenize('/')[0] in pathwayDbs && a.path.tokenize('/')[1] in ['tables', 'plots'] } },
+                { assert pathway.artifacts.every { a -> a.id.endsWith('.' + a.path.tokenize('/')[0]) || a.id.endsWith('.' + a.path.tokenize('/')[0] + '.' + a.format) } },
+                // copies under the published names: valid with --published, only E_DIRNAME without it
+                { assert copies.collectEntries { k, c -> [(k): MagicManifest.validate(c, true)] } == MODULE_KEYS.collectEntries { [(it): []] } },
+                { assert copies.every { k, c -> def e = MagicManifest.validate(c); e.size() == 1 && e[0].contains(': E_DIRNAME: ') } }
             )
         }
     }

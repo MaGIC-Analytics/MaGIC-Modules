@@ -154,8 +154,10 @@ nextflow_process {
     }
 
     test("string_ppi - custom string_db") {
+        // --lfc_threshold 1: the hand-computed expectations of fixtures/README.md use it (it was the
+        // default before task 12c); a positive threshold keeps the old lists
         when {
-            params { module_args = '--species other' }
+            params { module_args = '--species other --lfc_threshold 1' }
             process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
@@ -204,6 +206,70 @@ nextflow_process {
                 { assert byId['ENSG99900000002.1'].direction == 'down' && byId['ENSG99900000001.3'].direction == 'up' },
                 { assert Math.abs((m.metrics.mapped_fraction as double) - 10.0d / 11.0d) < 1e-9 },
                 { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - custom string_db - default threshold 0") {
+        // at the default threshold 0, TOYG (padj 0.01, log2FoldChange 0.5) is a DEG as well: rank 12 of
+        // 12 by padj, mapped to node 07, which has no edge at or above 700 (fixtures/README.md)
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def summary = tsv(art(b, 'tables/toy.string_ppi_summary.tsv'))
+            def byId = tsv(art(b, 'tables/toy.contrast_a.string_ppi.nodes.tsv')).collectEntries { [(it.gene_id): it] }
+            assertAll(
+                { assert process.success },
+                { assert common(b, 'toy', 'ok') == [] },
+                { assert m.params.lfc_threshold == 0 },
+                { assert summary[0].subMap(['n_degs', 'n_selected', 'n_mapped', 'n_nodes_connected', 'n_edges', 'status']) ==
+                    [n_degs: '12', n_selected: '12', n_mapped: '11', n_nodes_connected: '8', n_edges: '6', status: 'ok'] },
+                { assert byId.size() == 10 && byId['ENSG99900000007'].direction == 'up' && byId['ENSG99900000007'].degree == '0' },
+                { assert Math.abs((m.metrics.mapped_fraction as double) - 11.0d / 12.0d) < 1e-9 },
+                { assert m.artifacts.findAll { it.kind in ['ppi_node_table', 'ppi_summary_table'] }.every { it.caption.contains('(padj < 0.05') && !it.caption.contains('log2FoldChange| >=') } }
+            )
+        }
+    }
+
+    test("string_ppi - zero fold change is not a DEG") {
+        // TOYG with log2FoldChange 0 (padj 0.01): neither up nor down, so not a DEG at the default
+        // threshold 0; the eleven DEGs of the README remain
+        def zero
+        setup {
+            def src = new File("${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv")
+            def dir = new File("${launchDir}/inputs")
+            dir.mkdirs()
+            def f = new File(dir, 'toy.contrast_a.deseq2.results.tsv')
+            f.text = src.readLines().collect { l -> def x = l.split('\t', -1); if (x[1] == 'TOYG') x[3] = '0'; x.join('\t') }.join('\n') + '\n'
+            zero = f.toString()
+        }
+        when {
+            params { module_args = '--species other' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${zero}', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def summary = tsv(art(b, 'tables/toy.string_ppi_summary.tsv'))
+            def nodes = tsv(art(b, 'tables/toy.contrast_a.string_ppi.nodes.tsv'))
+            assertAll(
+                { assert process.success },
+                { assert common(b, 'toy', 'ok') == [] },
+                { assert summary[0].subMap(['n_degs', 'n_selected', 'n_mapped']) == [n_degs: '11', n_selected: '11', n_mapped: '10'] },
+                { assert !nodes.any { it.gene_id == 'ENSG99900000007' } && nodes.size() == 9 }
             )
         }
     }

@@ -2,16 +2,31 @@
 name: "de_plots"
 description: |
   Differential-expression figures for one analysis, drawn from the tables written by the magic
-  `deseq2` module, as one bundle directory `<prefix>.de_plots/` with `plots/` (every figure as a
-  150 dpi PNG and a PDF), `tables/` (only when genes were requested) and a `manifest.json`
-  (schema 1.0). Exploratory figures: PCA of the VST matrix (and of the batch-corrected VST when
-  given) and a sample-distance heatmap. Per tested contrast: volcano plot, heatmap of the top
-  DEGs and per-gene expression pages for the top DEGs and the requested genes. Across contrasts:
-  Venn (2 to 4 non-empty DEG sets) and UpSet (2 or more). Contrasts that `deseq2` skipped get
-  no figure; with no tested contrast only the exploratory figures are drawn. `ext.args`:
-  `--alpha` (0.05), `--lfc_threshold` (1), `--top_n` (20), `--genes` (comma list of gene IDs or
-  names; default none) and `--color_by` (comma list of metadata columns; default the contrast
-  variables).
+  `deseq2` module, as one bundle directory `<prefix>.de_plots/` (every figure as a 150 dpi PNG
+  and a PDF, and a `manifest.json`, schema 1.0). Layout: the whole-analysis files sit at the top
+  of the bundle (`<prefix>.pca`, `<prefix>.pca_batch_corrected`, `<prefix>.sample_distance`,
+  `<prefix>.venn`, `<prefix>.upset` as `.png` and `.pdf`, and `<prefix>.requested_genes.tsv` when
+  genes were requested); every file of one contrast is in the folder `<contrast_id>/`
+  (`<prefix>.<contrast_id>.volcano`, `.top_deg_heatmap`, `.gene_expression.top.p<k>` and
+  `.gene_expression.requested.p<k>`). A contrast without a file has no folder. A contrast ID
+  that is `.` or `..` or the name of a top-level file of the bundle (case ignored) is an input
+  error. Exploratory figures: PCA of the VST matrix (and of the batch-corrected VST when given)
+  and a sample-distance heatmap. Per tested contrast: volcano plot, heatmap of the top DEGs and
+  per-gene expression pages for the top DEGs and the requested genes, drawn as box-and-whisker
+  plots per group (box: quartiles and median; whiskers: the furthest values within 1.5 x IQR;
+  no outlier points) with every sample overlaid as a jittered point (fixed seed), 20 genes per
+  page in five columns. Across contrasts: Venn (2 to 4 non-empty DEG sets) and UpSet (2 or
+  more). Contrasts that `deseq2` skipped get no figure; with no tested contrast only the
+  exploratory figures are drawn.
+  DEG rule (the same in `deseq2`, `de/plots`, `pathway` and `string/ppi`): a gene is a DEG when
+  `padj < --alpha`, `log2FoldChange` (unshrunk) is neither NA nor 0, and
+  `|log2FoldChange| >= --lfc_threshold`; up = DEG with `log2FoldChange > 0`, down = DEG with
+  `log2FoldChange < 0`, so every DEG is up or down and the DEG sets are the union of both. With
+  the default threshold 0 this is `padj < --alpha` with any non-zero fold change; the volcano
+  then draws no fold-change lines and no caption names a fold-change cut-off.
+  `ext.args`: `--alpha` (0.05), `--lfc_threshold` (0), `--top_n` (20), `--genes` (comma list of
+  gene IDs or names; default none) and `--color_by` (comma list of metadata columns; default
+  the contrast variables).
 keywords:
   - rna-seq
   - differential expression
@@ -128,7 +143,10 @@ output:
             Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
       - "${prefix}.de_plots":
           type: directory
-          description: Bundle directory with `manifest.json`, `plots/` and, when genes were requested, `tables/`
+          description: |
+            Bundle directory with `manifest.json`, the whole-analysis figures (and, when genes
+            were requested, `<prefix>.requested_genes.tsv`) at the top and one folder
+            `<contrast_id>/` per contrast with figures
           pattern: "*.de_plots"
   versions:
     - versions.yml:

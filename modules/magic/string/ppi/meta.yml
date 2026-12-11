@@ -2,12 +2,15 @@
 name: "string_ppi"
 description: |
   STRING protein-interaction network of the top differentially expressed genes of each contrast.
-  Per contrast, DEGs are rows with `padj < --alpha` and `|log2FoldChange| >= --lfc_threshold`
-  (unshrunk estimate); the top `--top_n` are ranked by `padj`, then absolute `log2FoldChange`,
-  then `gene_id`, mapped to the STRING nodes table (version-stripped `gene_id` against
-  `ensembl_gene`, falling back to `gene_name` against `gene_symbol`, case-sensitive; a symbol with
-  several Ensembl IDs uses the alphabetically first; two genes on one node keep the larger
-  absolute `stat`, then the larger absolute `log2FoldChange`, then the first `gene_id`), and
+  Per contrast, DEGs are rows with `padj < --alpha`, `log2FoldChange` (unshrunk) neither NA nor
+  0, and `|log2FoldChange| >= --lfc_threshold` (the DEG rule shared with `deseq2`, `de/plots`
+  and `pathway`; with the default threshold 0 a DEG is `padj < --alpha` with any non-zero fold
+  change, and a node's direction is up for `log2FoldChange > 0`, down for `< 0`); the top
+  `--top_n` are ranked by `padj`, then absolute `log2FoldChange`, then `gene_id`, mapped to
+  the STRING nodes table (version-stripped `gene_id` against `ensembl_gene`, falling back to
+  `gene_name` against `gene_symbol`, case-sensitive; a symbol with several Ensembl IDs uses the
+  alphabetically first; two genes on one node keep the larger absolute `stat`, then the larger
+  absolute `log2FoldChange`, then the first `gene_id`), and
   joined by the edges with `combined_score >= --score` (undirected, simplified to the highest
   score per pair). The network is built offline from the bundled STRING v12.0 tables of the
   `magic-r-enrich` image (`$MAGIC_DATA_DIR/string/<species>/`) or from a staged directory, with
@@ -17,7 +20,7 @@ description: |
   `manifest.json` (schema 1.0).
   `ext.args`: `--species` (required: `human`, `mouse` or `other`, also when `string_db` is
   staged, where it is recorded but not used for lookup), `--score` (700; 0 to 1000), `--top_n`
-  (100), `--alpha` (0.05), `--lfc_threshold` (1.0). A bad or missing option, an unreadable or
+  (100), `--alpha` (0.05), `--lfc_threshold` (0). A bad or missing option, an unreadable or
   incomplete table, a results file name without the `.deseq2.results.tsv` suffix, and an invalid
   or duplicated contrast ID are errors (non-zero exit).
   Contrast IDs come from the file names: the suffix `.deseq2.results.tsv` is removed, then a

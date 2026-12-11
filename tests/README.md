@@ -120,6 +120,8 @@ then {
   was started from, i.e. the repository root), and returns the error lines; `[]` means valid. It
   never throws for an invalid bundle. A missing `python3`, a validator exit status of 2, or
   unparsable output comes back as a one-item list starting with `MagicManifest:`.
+- `MagicManifest.validate(dir, true)` runs the validator with `--published` (any directory
+  name, every other rule unchanged), for a bundle copied under a pipeline's published folder name.
 - `MagicManifest.read(dir)` returns `manifest.json` as a `Map`.
 - `python3` is the one on the `PATH` of the nf-test process: Python 3.14 inside the
   devtools image under `nfx`, the runner's Python in CI. The validator needs the standard
@@ -128,13 +130,15 @@ then {
 ## 4. Validator (`tests/schemas/validate_manifest.py`)
 
 ```text
-python3 tests/schemas/validate_manifest.py [--schema PATH] [--schema-only] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
+python3 tests/schemas/validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
 exit 0  every bundle valid
 exit 1  at least one bundle invalid
 exit 2  usage error, unreadable schema, or a schema keyword the validator does not implement
 default output: one line per problem, "<bundle dir>: <rule code>: <JSON pointer>: <message>"
 --json output : {"valid": bool, "bundles": [{"bundle": str, "valid": bool, "errors": [str, ...]}]}
 --schema-only : apply E_JSON and E_SCHEMA only
+--published   : accept any bundle directory name (E_DIRNAME not applied), for bundles published
+                under a pipeline's own folder names; every other rule unchanged
 --schema      : defaults to manifest.schema.json beside the script
 ```
 
@@ -147,7 +151,7 @@ use ECMA-262 end-of-string semantics (`$` does not match before a final newline)
 |---|---|
 | `E_JSON` | `manifest.json` exists in the bundle root, is UTF-8, and is strict JSON: no `NaN`, `Infinity` or `-Infinity`, no duplicate object keys |
 | `E_SCHEMA` | conforms to `manifest.schema.json` |
-| `E_DIRNAME` | the bundle directory name ends with `.` followed by the manifest's `module` |
+| `E_DIRNAME` | the bundle directory name ends with `.` followed by the manifest's `module` (not applied with `--published`) |
 | `E_PATH` | every `artifacts[].path` has no `..` segment, resolves inside the bundle (symbolic links resolved), and is an existing, non-empty regular file |
 | `E_EXT` | the file name ends with `.` followed by the artifact's `format` |
 | `E_MAGIC` | a `png` file starts with the 8-byte PNG signature; a `pdf` file starts with `%PDF-` |

@@ -95,8 +95,9 @@ Hand-computed values (test 6):
   `TOYGENE61` mapped by symbol; `TOYGENE5_LOW`, `TOYGENE7_ENS` and `toygene62` appear nowhere.
 - ORA `n_universe` for `toy_a` = 33: the kept genes with a non-NA `padj` that occur in a `toy_a`
   set (genes 1 to 12 and 61, 49 to 60, and 22 to 40 even without the `padj` NA genes 28 and 30).
-- 22 up and 21 down DEGs among the kept genes at the defaults (`padj < 0.05`,
-  `abs(log2FoldChange) >= 1`), 43 in all. `TOY_A_TOP` has direction `up`, `TOY_A_BOTTOM`
+- 22 up and 21 down DEGs among the kept genes at `--lfc_threshold 1` (`padj < 0.05`,
+  `abs(log2FoldChange) >= 1`), 43 in all. Tests 6, 19 and 20 give `--lfc_threshold 1`
+  explicitly (it was the default when this fixture was made; the default is now 0). `TOY_A_TOP` has direction `up`, `TOY_A_BOTTOM`
   direction `down`. Test 6 runs with `--ora_min_degs 0` (no minimum), so all three ORA lists
   are tested.
 - ORA minimum (PLAN.md 14.14 item 2), counted per database as the ORA query size `n_query`: the
@@ -125,7 +126,7 @@ header-only.
 One set, `ALPHA_BAND`, of the golden genes with `0.05 <= padj < A` and
 `abs(log2FoldChange) >= 1`, as Ensembl IDs, for `A` = the `--alpha` of test 16.
 
-- `A` = **0.6**; `--lfc_threshold` is the default 1.0; test 16 passes `--ora_min_degs 0`
+- `A` = **0.6**; `--lfc_threshold` is 1.0, given explicitly by test 16 (it was the default when this fixture was made); test 16 passes `--ora_min_degs 0`
   because the `custom` list holds only the 7 `ALPHA_BAND` genes. The brief's starting value 0.2 gives one
   gene (`Gm4737`) and `--lfc_threshold 0` does not add any (the golden table has no gene with
   `0.05 <= padj < 0.2` and `abs(log2FoldChange) < 1`); 0.6 is the first round value that gives at

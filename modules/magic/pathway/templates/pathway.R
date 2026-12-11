@@ -3,8 +3,16 @@
 # PATHWAY (magic): per-contrast DESeq2 result tables to one bundle directory <prefix>.pathway/
 # with GSEA (fgsea) and ORA (clusterProfiler::enricher) results on the gene-set tables bundled in
 # magic-r-enrich, on a custom gene-set directory, and on extra GMT files (PLAN.md 6.7, 6.8, 7.4,
-# 14.7, 14.8, 14.10, 14.11; task 05 brief sections 4 and 5). Runs offline: it reads only staged
-# inputs and the bundled data; it loads no gene-set download package and no organism or KEGG function.
+# 14.7, 14.8, 14.10, 14.11, 14.17 items 5 and 6; task 05 brief sections 4 and 5; task 12c brief
+# sections 1.3 and 1.4). Runs offline: it reads only staged inputs and the bundled data; it loads
+# no gene-set download package and no organism or KEGG function.
+#
+# Layout: one folder per database key, <db>/tables/ and <db>/plots/; every file name carries
+# <prefix>.<contrast_id>.<db>. Database keys match [a-z0-9_]{1,64} (table keys are checked, the
+# GMT key is 'custom'), so a key is always a safe folder name and never '.', '..' or manifest.json.
+# A database with no GSEA or ORA row in any contrast has no folder. DEG rule (all modules):
+# padj < alpha, log2FoldChange neither NA nor 0, |log2FoldChange| >= lfc_threshold; up = DEG with
+# log2FoldChange > 0, down = DEG with < 0, all = up and down together.
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline, carriage return and the regex end
@@ -115,7 +123,7 @@ species       <- parse_choice("species", NA, c("human", "mouse", "other"))
 rank_by       <- parse_choice("rank", "stat", c("stat", "shrunken_lfc"))
 gmt_id_type   <- parse_choice("gmt_id_type", "symbol", c("symbol", "ensembl"))
 alpha         <- parse_number("alpha", "0.05", 0, FALSE, 1)
-lfc_threshold <- parse_number("lfc_threshold", "1.0", 0, TRUE)
+lfc_threshold <- parse_number("lfc_threshold", "0", 0, TRUE)
 min_size      <- parse_integer("min_size", "10", 1L)
 max_size      <- parse_integer("max_size", "500", 1L)
 top_n         <- parse_integer("top_n", "20", 1L)
@@ -153,10 +161,13 @@ if (geneset_source == "bundled") {
 }
 
 bundle <- paste0(prefix, ".pathway")
-tables_dir <- file.path(bundle, "tables")
-plots_dir  <- file.path(bundle, "plots")
-dir.create(tables_dir, recursive = TRUE, showWarnings = FALSE)
-dir.create(plots_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(bundle, showWarnings = FALSE)
+# <bundle>/<db>/tables or <bundle>/<db>/plots, created when the first file is written there
+db_dir <- function(db, sub) {
+    d <- file.path(bundle, db, sub)
+    dir.create(d, recursive = TRUE, showWarnings = FALSE)
+    d
+}
 
 write_tsv <- function(df, path) {
     utils::write.table(df, path, sep = TAB, quote = FALSE, row.names = FALSE, col.names = TRUE, na = "NA", eol = NL)
@@ -562,7 +573,8 @@ for (cid in contrast_ids) {
         stats <- rankings[[cid]][[src]]
         if (length(stats) >= 2) gsea_parts[[db]] <- run_gsea(cid, db, stats, pathways, names_of)
         universe <- m[["uid"]][!is.na(m[["padj"]])]
-        is_deg <- !is.na(m[["padj"]]) & m[["padj"]] < alpha & !is.na(m[["lfc"]]) & abs(m[["lfc"]]) >= lfc_threshold
+        # DEG rule (meta.yml): a log2FoldChange of exactly 0 is never a DEG, so all = up + down
+        is_deg <- !is.na(m[["padj"]]) & m[["padj"]] < alpha & !is.na(m[["lfc"]]) & m[["lfc"]] != 0 & abs(m[["lfc"]]) >= lfc_threshold
         queries <- list(up = m[["uid"]][is_deg & m[["lfc"]] > 0], down = m[["uid"]][is_deg & m[["lfc"]] < 0], all = m[["uid"]][is_deg])
         annotated <- unique(t2g[["gene"]])
         n_query_of <- integer(0)
@@ -677,50 +689,62 @@ dot_height <- function(n_rows, n_panels = 1L) min(40, 1.6 + 0.28 * n_rows + 0.35
 # ---------------------------------------------------------------------------------------------
 gsea_caption <- paste0("fgsea (multilevel, eps = 0) on ", rank_words, " of the genes mapped to the gene sets; sets of ",
                        min_size, " to ", max_size, " mapped genes; padj is Benjamini-Hochberg within one contrast and one database.")
-ora_caption <- paste0("clusterProfiler::enricher on up, down and all DEGs (padj < ", alpha, " and |log2FoldChange| >= ", lfc_threshold,
+deg_rule_text <- paste0("padj < ", alpha, if (lfc_threshold > 0) paste0(" and |log2FoldChange| >= ", lfc_threshold) else "",
+                        "; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together")
+ora_caption <- paste0("clusterProfiler::enricher on up, down and all DEGs (", deg_rule_text,
                       ") against the mapped genes with a non-NA padj",
                       if (ora_min_degs > 0) paste0("; a DEG list is tested in a database only when at least ", ora_min_degs,
                                                     " of its genes are in that database's gene sets (counted per database; n_query)") else "",
                       "; the background is limited to universe genes found in at least one set",
                       " of the database; sets of ", min_size, " to ", max_size, " genes; padj is Benjamini-Hochberg within one contrast, database and direction.")
+# databases with at least one GSEA or ORA row in some contrast get a folder; inside it every
+# contrast has its GSEA and ORA table (header only when that contrast has no row there)
+db_has_rows <- function(db) {
+    any(vapply(contrast_ids, function(cid) any(gsea_tables[[cid]][["db"]] == db) || any(ora_tables[[cid]][["db"]] == db), logical(1)))
+}
+dbs_out <- dbs_analysed[vapply(dbs_analysed, db_has_rows, logical(1))]
+log_err("databases with results: ", if (length(dbs_out) > 0) quote_list(dbs_out) else "none")
+rows_of <- function(d, db) {
+    out <- d[d[["db"]] == db, , drop = FALSE]
+    rownames(out) <- NULL
+    out
+}
 contrast_metrics <- list()
 for (cid in contrast_ids) {
     g <- gsea_tables[[cid]]
     o <- ora_tables[[cid]]
-    g_path <- file.path(tables_dir, paste0(prefix, ".", cid, ".gsea.tsv"))
-    o_path <- file.path(tables_dir, paste0(prefix, ".", cid, ".ora.tsv"))
-    write_tsv(g, g_path)
-    write_tsv(o, o_path)
-    add_artifact("gsea_table", g_path, "table", "tsv", "GSEA results", paste0(cid, ": ", gsea_caption), cid)
-    add_artifact("ora_table", o_path, "table", "tsv", "ORA results", paste0(cid, ": ", ora_caption), cid)
-
     g_sig <- g[is_significant(g[["padj"]]), , drop = FALSE]
     o_sig <- o[is_significant(o[["padj"]]), , drop = FALSE]
 
-    # enrichment curves of the (at most) five most significant GSEA sets across all databases
-    if (nrow(g_sig) > 0) {
-        top <- utils::head(g_sig[c_order(g_sig[["padj"]], g_sig[["pvalue"]], g_sig[["db"]], g_sig[["gs_name"]]), , drop = FALSE], 5L)
-        panels <- lapply(seq_len(nrow(top)), function(j) {
-            db <- top[["db"]][j]
-            set <- top[["gs_name"]][j]
-            quietly(fgsea::plotEnrichment(pathway_ids[[cid]][[db]][[set]], rankings[[cid]][[source_of(db)]]), "fgsea") +
-                labs(title = paste0(db, ": ", short_label(set)),
-                     subtitle = paste0("NES ", format(top[["nes"]][j], digits = 3), ", padj ", format(top[["padj"]][j], digits = 3))) +
-                plot_theme
-        })
-        curves <- cowplot::plot_grid(plotlist = panels, ncol = 1)
-        files <- save_plot(curves, file.path(plots_dir, paste0(prefix, ".", cid, ".gsea_curves")), 8, 2.4 * length(panels) + 0.4)
-        curve_caption <- paste0("Running enrichment score of the ", length(panels), " most significant GSEA sets of ", cid,
-                                " across all databases (fgsea::plotEnrichment on ", rank_words, ").")
-        add_artifact("gsea_curve", files[["png"]], "plot", "png", "Enrichment curves", curve_caption, cid)
-        add_artifact("gsea_curve", files[["pdf"]], "plot", "pdf", "Enrichment curves", curve_caption, cid)
-    }
+    for (db in dbs_out) {
+        stem <- paste0(prefix, ".", cid, ".", db)
+        g_path <- file.path(db_dir(db, "tables"), paste0(stem, ".gsea.tsv"))
+        o_path <- file.path(db_dir(db, "tables"), paste0(stem, ".ora.tsv"))
+        write_tsv(rows_of(g, db), g_path)
+        write_tsv(rows_of(o, db), o_path)
+        add_artifact("gsea_table", g_path, "table", "tsv", paste0("GSEA results (", db, ")"), paste0(cid, ", ", db, ": ", gsea_caption), cid, db)
+        add_artifact("ora_table", o_path, "table", "tsv", paste0("ORA results (", db, ")"), paste0(cid, ", ", db, ": ", ora_caption), cid, db)
 
-    for (db in dbs_analysed) {
         gd <- g_sig[g_sig[["db"]] == db, , drop = FALSE]
+        # enrichment curves of the (at most) five most significant GSEA sets of this database
         if (nrow(gd) > 0) {
+            top <- utils::head(gd[c_order(gd[["padj"]], gd[["pvalue"]], gd[["gs_name"]]), , drop = FALSE], 5L)
+            panels <- lapply(seq_len(nrow(top)), function(j) {
+                set <- top[["gs_name"]][j]
+                quietly(fgsea::plotEnrichment(pathway_ids[[cid]][[db]][[set]], rankings[[cid]][[source_of(db)]]), "fgsea") +
+                    labs(title = paste0(db, ": ", short_label(set)),
+                         subtitle = paste0("NES ", format(top[["nes"]][j], digits = 3), ", padj ", format(top[["padj"]][j], digits = 3))) +
+                    plot_theme
+            })
+            curves <- cowplot::plot_grid(plotlist = panels, ncol = 1)
+            files <- save_plot(curves, file.path(db_dir(db, "plots"), paste0(stem, ".gsea_curves")), 8, 2.4 * length(panels) + 0.4)
+            curve_caption <- paste0("Running enrichment score of the ", length(panels), " most significant GSEA sets of ", cid,
+                                    " in ", db, " (fgsea::plotEnrichment on ", rank_words, ").")
+            add_artifact("gsea_curve", files[["png"]], "plot", "png", paste0("Enrichment curves (", db, ")"), curve_caption, cid, db)
+            add_artifact("gsea_curve", files[["pdf"]], "plot", "pdf", paste0("Enrichment curves (", db, ")"), curve_caption, cid, db)
+
             n_rows <- min(nrow(gd), top_n)
-            files <- save_plot(gsea_dotplot(gd, cid, db), file.path(plots_dir, paste0(prefix, ".", cid, ".", db, ".gsea_dotplot")), 9, dot_height(n_rows))
+            files <- save_plot(gsea_dotplot(gd, cid, db), file.path(db_dir(db, "plots"), paste0(stem, ".gsea_dotplot")), 9, dot_height(n_rows))
             cap <- paste0("Significant GSEA sets of ", cid, " in ", db, " (padj < ", alpha, "; at most ", top_n, " by padj): NES, set size and -log10 padj.")
             add_artifact("gsea_dotplot", files[["png"]], "plot", "png", paste0("GSEA dot plot (", db, ")"), cap, cid, db)
             add_artifact("gsea_dotplot", files[["pdf"]], "plot", "pdf", paste0("GSEA dot plot (", db, ")"), cap, cid, db)
@@ -728,7 +752,7 @@ for (cid in contrast_ids) {
         od <- o_sig[o_sig[["db"]] == db, , drop = FALSE]
         if (nrow(od) > 0) {
             n_rows <- min(nrow(od), top_n)
-            files <- save_plot(ora_dotplot(od, cid, db), file.path(plots_dir, paste0(prefix, ".", cid, ".", db, ".ora_dotplot")), 9,
+            files <- save_plot(ora_dotplot(od, cid, db), file.path(db_dir(db, "plots"), paste0(stem, ".ora_dotplot")), 9,
                                dot_height(n_rows, length(unique(utils::head(od[c_order(od[["padj"]]), "direction"], top_n)))))
             cap <- paste0("Significant ORA sets of ", cid, " in ", db, " (padj < ", alpha, "; at most ", top_n,
                           " by padj): fold enrichment, DEGs in the set and -log10 padj, one panel per DEG direction.")

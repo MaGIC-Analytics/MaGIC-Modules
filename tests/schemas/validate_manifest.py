@@ -2,7 +2,7 @@
 """Validate MAGIC bundle directories against manifest.schema.json (version 1.0).
 
 Usage:
-    python3 validate_manifest.py [--schema PATH] [--schema-only] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
+    python3 validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
 
 Exit status: 0 every bundle valid, 1 at least one bundle invalid, 2 usage error, unreadable
 schema, or a schema keyword this validator does not implement.
@@ -12,6 +12,9 @@ The JSON pointer follows RFC 6901; the empty pointer "" is the manifest root.
 --json prints {"valid": bool, "bundles": [{"bundle": str, "valid": bool, "errors": [str, ...]}]},
 where each error string is the same line as in the default output.
 --schema-only applies E_JSON and E_SCHEMA only.
+--published accepts any bundle directory name (E_DIRNAME is not applied): a pipeline publishes
+a bundle under its own folder name (for example `secondary/de/` for `<prefix>.deseq2/`). Every
+other rule is unchanged.
 
 Standard library only; runs on Python 3.10 to 3.14.
 
@@ -29,7 +32,7 @@ also match before a final newline).
 Rule codes (PLAN.md 6.7 and 14.7; brief of task 02, section 4.6):
     E_JSON     manifest.json exists, is UTF-8, strict JSON (no NaN/Infinity, no duplicate keys)
     E_SCHEMA   conforms to the schema file
-    E_DIRNAME  bundle directory name ends with "." + module
+    E_DIRNAME  bundle directory name ends with "." + module (not applied with --published)
     E_PATH     artifact path has no ".." segment, stays inside the bundle, is a non-empty file
     E_EXT      file name ends with "." + format
     E_MAGIC    png starts with the PNG signature, pdf with "%PDF-"
@@ -548,8 +551,11 @@ def check_params(manifest, add):
             add("E_PARAM", ["params", key], "value %s looks like a file path or URL" % describe(value))
 
 
-def validate_bundle(bundle, schema, schema_only=False):
-    """Return a list of (rule code, pointer parts, message)."""
+def validate_bundle(bundle, schema, schema_only=False, published=False):
+    """Return a list of (rule code, pointer parts, message).
+
+    published=True accepts any bundle directory name (no E_DIRNAME rule); every other rule applies.
+    """
     problems = []
 
     def add(code, parts, message):
@@ -564,7 +570,8 @@ def validate_bundle(bundle, schema, schema_only=False):
         add("E_SCHEMA", parts, message)
     if schema_only:
         return problems
-    check_dirname(bundle, manifest, add)
+    if not published:
+        check_dirname(bundle, manifest, add)
     check_files(bundle, manifest, add)
     check_unique(manifest, add)
     check_type(manifest, add)
@@ -586,6 +593,8 @@ def main(argv=None):
         description="Validate MAGIC bundle directories against the manifest schema.")
     parser.add_argument("--schema", default=DEFAULT_SCHEMA, help="schema file (default: %(default)s)")
     parser.add_argument("--schema-only", action="store_true", help="apply E_JSON and E_SCHEMA only")
+    parser.add_argument("--published", action="store_true",
+                        help="accept any bundle directory name (published bundles); every other rule applies")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     parser.add_argument("bundles", nargs="+", metavar="BUNDLE_DIR")
     try:
@@ -599,7 +608,7 @@ def main(argv=None):
         return 2
     report = []
     for bundle in args.bundles:
-        lines = [format_problem(bundle, p) for p in validate_bundle(bundle, schema, args.schema_only)]
+        lines = [format_problem(bundle, p) for p in validate_bundle(bundle, schema, args.schema_only, args.published)]
         report.append({"bundle": bundle, "valid": not lines, "errors": lines})
     valid = all(entry["valid"] for entry in report)
     if args.json:

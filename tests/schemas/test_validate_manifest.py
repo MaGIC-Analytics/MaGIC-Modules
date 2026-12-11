@@ -682,6 +682,86 @@ class TestFileSystemRules(ValidatorTestCase):
         self.assert_only(bundle, "E_DIRNAME")
 
 
+def published_de_plots_manifest():
+    """A de_plots manifest in the per-contrast layout (task 12c, PLAN.md 14.17 item 4)."""
+    m = base_manifest()
+    m["module"] = "de_plots"
+    m["params"] = {"alpha": 0.05, "lfc_threshold": 0, "top_n": 20}
+    m["metrics"] = {"n_samples": 6, "n_genes": 30}
+    cid = "treated_vs_control"
+    m["artifacts"] = (
+        plot_pair("de_plots", "de_plots.pca", "PRJ042.pca", "eda", "pca")
+        + [artifact("de_plots.requested_genes", "table", "tsv", "PRJ042.requested_genes.tsv", "eda", "requested_genes")]
+        + plot_pair("de_plots", "de_plots.volcano." + cid, "%s/PRJ042.%s.volcano" % (cid, cid), "contrast", "volcano", cid)
+        + plot_pair("de_plots", "de_plots.gene_expression.%s.top_p1" % cid,
+                    "%s/PRJ042.%s.gene_expression.top.p1" % (cid, cid), "contrast", "gene_expression", cid))
+    return m
+
+
+def published_pathway_manifest():
+    """A pathway manifest in the per-database layout (task 12c, PLAN.md 14.17 item 5)."""
+    m = base_manifest()
+    cid = "treated_vs_control"
+    m["artifacts"] = []
+    for db in ("hallmark", "c2"):
+        m["artifacts"] += [
+            artifact("pathway.gsea_table.%s.%s" % (cid, db), "table", "tsv",
+                     "%s/tables/PRJ042.%s.%s.gsea.tsv" % (db, cid, db), "pathway", "gsea_table", cid),
+            artifact("pathway.ora_table.%s.%s" % (cid, db), "table", "tsv",
+                     "%s/tables/PRJ042.%s.%s.ora.tsv" % (db, cid, db), "pathway", "ora_table", cid),
+        ] + plot_pair("pathway", "pathway.gsea_dotplot.%s.%s" % (cid, db),
+                      "%s/plots/PRJ042.%s.%s.gsea_dotplot" % (db, cid, db), "pathway", "gsea_dotplot", cid)
+    return m
+
+
+class TestPublishedOption(ValidatorTestCase):
+    """--published (task 12c, PLAN.md 14.17 item 11): any directory name; every other rule kept."""
+
+    def run_codes(self, *args):
+        code, out, _ = self.run_cli(*args)
+        lines = [line for line in out.splitlines() if line]
+        return code, {line.split(": ")[1] for line in lines}, lines
+
+    def test_default_mode_rejects_published_names(self):
+        for name, manifest in (("plots", published_de_plots_manifest()), ("pathway", published_pathway_manifest())):
+            bundle = self.make_bundle(manifest, name=name)
+            code, codes, lines = self.run_codes(bundle)
+            self.assertEqual((code, codes), (1, {"E_DIRNAME"}), "\n".join(lines))
+
+    def test_published_mode_accepts_published_names(self):
+        for name, manifest in (("plots", published_de_plots_manifest()), ("pathway", published_pathway_manifest()),
+                               ("de", base_manifest()), ("any-name_1.x", base_manifest())):
+            bundle = self.make_bundle(manifest, name=name)
+            code, out, _ = self.run_cli("--published", bundle)
+            self.assertEqual((code, out), (0, ""), name)
+            code, out, _ = self.run_cli("--published", "--json", bundle)
+            self.assertEqual(code, 0)
+            self.assertTrue(json.loads(out)["valid"])
+
+    def test_new_layouts_pass_in_default_mode_under_bundle_names(self):
+        self.assert_valid(self.make_bundle(published_de_plots_manifest(), name="PRJ042.de_plots"))
+        self.assert_valid(self.make_bundle(published_pathway_manifest(), name="PRJ042.pathway"))
+
+    def test_published_mode_keeps_every_other_rule(self):
+        m = published_pathway_manifest()
+        bundle = self.make_bundle(m, name="pathway")
+        os.remove(os.path.join(bundle, m["artifacts"][0]["path"]))
+        code, codes, lines = self.run_codes("--published", bundle)
+        self.assertEqual((code, codes), (1, {"E_PATH"}), "\n".join(lines))
+        m = published_de_plots_manifest()
+        m["artifacts"] = [a for a in m["artifacts"] if a["format"] != "pdf"]
+        code, codes, lines = self.run_codes("--published", self.make_bundle(m, name="plots"))
+        self.assertEqual((code, codes), (1, {"E_PAIR"}), "\n".join(lines))
+        m = base_manifest()
+        m["status"] = "done"
+        code, codes, lines = self.run_codes("--published", self.make_bundle(m, name="de"))
+        self.assertEqual((code, codes), (1, {"E_SCHEMA"}), "\n".join(lines))
+
+    def test_published_mode_with_schema_only(self):
+        code, out, _ = self.run_cli("--published", "--schema-only", self.make_bundle(base_manifest(), name="de"))
+        self.assertEqual((code, out), (0, ""))
+
+
 def id_bundle_manifest(module, arts):
     m = base_manifest()
     m["module"] = module

@@ -24,7 +24,7 @@ process PATHWAY {
     stub:
     prefix = task.ext.prefix ?: "${meta.id}"
     """
-    mkdir -p ${prefix}.pathway/tables ${prefix}.pathway/plots
+    mkdir -p ${prefix}.pathway
 
     cat <<-END_MANIFEST > ${prefix}.pathway/manifest.json
     {

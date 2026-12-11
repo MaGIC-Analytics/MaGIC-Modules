@@ -64,7 +64,7 @@ option_list <- list(
     make_option("--score",         type = "character", default = "700"),
     make_option("--top_n",         type = "character", default = "100"),
     make_option("--alpha",         type = "character", default = "0.05"),
-    make_option("--lfc_threshold", type = "character", default = "1.0")
+    make_option("--lfc_threshold", type = "character", default = "0")
 )
 parsed <- tryCatch(
     parse_args(OptionParser(option_list = option_list, add_help_option = FALSE),
@@ -104,6 +104,10 @@ score_cut     <- parse_integer("score", 0L, 1000L)
 top_n         <- parse_integer("top_n", 1L)
 alpha         <- parse_number("alpha", 0, FALSE, 1)
 lfc_threshold <- parse_number("lfc_threshold", 0, TRUE)
+# DEG rule (PLAN.md 14.17 item 6; the same in deseq2, de/plots and pathway): padj < alpha,
+# log2FoldChange neither NA nor 0, |log2FoldChange| >= lfc_threshold; direction up for
+# log2FoldChange > 0, down for < 0. The text names no fold-change cut-off when the threshold is 0.
+deg_rule_text <- paste0("padj < ", alpha, if (lfc_threshold > 0) paste0(", |log2FoldChange| >= ", lfc_threshold) else "")
 
 # ---------------------------------------------------------------------------------------------
 # Output helpers
@@ -330,7 +334,8 @@ mapped_all <- character(0)
 for (i in seq_along(contrast_ids)) {
     cid <- contrast_ids[i]
     r <- results[[i]]
-    is_deg <- !is.na(r[["padj"]]) & !is.na(r[["log2FoldChange"]]) & r[["padj"]] < alpha & abs(r[["log2FoldChange"]]) >= lfc_threshold
+    is_deg <- !is.na(r[["padj"]]) & !is.na(r[["log2FoldChange"]]) & r[["padj"]] < alpha & r[["log2FoldChange"]] != 0 &
+        abs(r[["log2FoldChange"]]) >= lfc_threshold
     deg <- r[is_deg, , drop = FALSE]
     deg <- deg[c_order(deg[["padj"]], -abs(deg[["log2FoldChange"]]), deg[["gene_id"]]), , drop = FALSE]
     selected <- deg[seq_len(min(nrow(deg), top_n)), , drop = FALSE]
@@ -387,7 +392,7 @@ for (i in seq_along(contrast_ids)) {
         write_tsv(node_table, node_file)
         write_tsv(edge_table, edge_file)
         add_artifact("ppi_node_table", node_file, "table", "tsv", paste0("PPI nodes: ", cid),
-                     paste0("Top DEGs of ", cid, " (padj < ", alpha, ", |log2FoldChange| >= ", lfc_threshold,
+                     paste0("Top DEGs of ", cid, " (", deg_rule_text,
                             ", at most ", top_n, ") mapped to ", source_text, "; degree counts edges with combined score >= ", score_cut, "."),
                      contrast_id = cid)
         add_artifact("ppi_edge_table", edge_file, "table", "tsv", paste0("PPI edges: ", cid),
@@ -419,7 +424,7 @@ summary_table <- do.call(rbind, summary_rows)
 summary_file <- table_path("string_ppi_summary.tsv")
 write_tsv(summary_table, summary_file)
 add_artifact("ppi_summary_table", summary_file, "table", "tsv", "PPI summary",
-             paste0("One row per contrast: DEGs (padj < ", alpha, ", |log2FoldChange| >= ", lfc_threshold, "), top DEGs selected (at most ",
+             paste0("One row per contrast: DEGs (", deg_rule_text, "), top DEGs selected (at most ",
                     top_n, "), selected DEGs mapped to STRING, connected nodes and edges (combined score >= ", score_cut, ")."))
 
 # ---------------------------------------------------------------------------------------------

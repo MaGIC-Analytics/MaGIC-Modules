@@ -60,8 +60,13 @@ nextflow_process {
         out.sort()
     }
     def tableFiles = { Object bundle, String kind -> files(bundle).findAll { it.endsWith(".${kind}.tsv") }.collect { "${bundle}/${it}".toString() } }
-    def gsea = { Object bundle, String prefix, String cid -> "${bundle}/tables/${prefix}.${cid}.gsea.tsv".toString() }
-    def ora  = { Object bundle, String prefix, String cid -> "${bundle}/tables/${prefix}.${cid}.ora.tsv".toString() }
+    // per-database layout (task 12c 1.3): <db>/tables/<prefix>.<cid>.<db>.{gsea,ora}.tsv
+    def dbsOf = { Object bundle -> new File(bundle.toString()).listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() }
+    def gsea = { Object bundle, String prefix, String cid, String db -> "${bundle}/${db}/tables/${prefix}.${cid}.${db}.gsea.tsv".toString() }
+    def ora  = { Object bundle, String prefix, String cid, String db -> "${bundle}/${db}/tables/${prefix}.${cid}.${db}.ora.tsv".toString() }
+    // the rows of one contrast over every database folder
+    def gseaRows = { Object bundle, String prefix, String cid -> dbsOf(bundle).collectMany { db -> new File(gsea(bundle, prefix, cid, db)).isFile() ? tsv(gsea(bundle, prefix, cid, db)) : [] } }
+    def oraRows  = { Object bundle, String prefix, String cid -> dbsOf(bundle).collectMany { db -> new File(ora(bundle, prefix, cid, db)).isFile() ? tsv(ora(bundle, prefix, cid, db)) : [] } }
     def allRows = { Object bundle -> (tableFiles(bundle, 'gsea') + tableFiles(bundle, 'ora')).collectMany { tsv(it) } }
     def excluded = { String n -> n.startsWith('BIOCARTA_') || (n.startsWith('KEGG_') && !n.startsWith('KEGG_MEDICUS_')) }
     def allNames = { Object bundle, Map m ->
@@ -87,13 +92,38 @@ nextflow_process {
                 t.collect { [it.db, it.gs_name] }.unique().size() == t.size()
         }
     }
-    // dot-plot ids and paths of PLAN.md 14.11 item 4
+    // dot-plot ids and paths of PLAN.md 14.11 item 4, in the database folders of task 12c 1.3
     def dotplotFormOk = { Map m, String prefix ->
         m.artifacts.findAll { it.kind in ['gsea_dotplot', 'ora_dotplot'] }.every { a ->
-            def matcher = (a.path =~ /^plots\/\Q${prefix}.${a.contrast_id}.\E([a-z0-9_]+)\.(gsea_dotplot|ora_dotplot)\.(png|pdf)$/)
-            matcher.matches() && matcher.group(2) == a.kind && matcher.group(3) == a.format &&
-                a.id == "pathway.${a.kind}.${a.contrast_id}.${matcher.group(1)}.${a.format}"
+            def matcher = (a.path =~ /^([a-z0-9_]+)\/plots\/\Q${prefix}.${a.contrast_id}.\E([a-z0-9_]+)\.(gsea_dotplot|ora_dotplot)\.(png|pdf)$/)
+            matcher.matches() && matcher.group(1) == matcher.group(2) && matcher.group(3) == a.kind && matcher.group(4) == a.format &&
+                a.id == "pathway.${a.kind}.${a.contrast_id}.${matcher.group(2)}.${a.format}"
         }
+    }
+    // Layout of task 12c 1.3, [] when every rule holds: every artifact at
+    // <db>/{tables,plots}/<prefix>.<cid>.<db>.<suffix> with id pathway.<kind>.<cid>.<db>[.<format>];
+    // the folders are exactly the databases with a row; each folder holds the GSEA and ORA table of
+    // every contrast; a table's db column is its folder; nothing else besides manifest.json
+    def SUFFIX = [gsea_table: 'gsea.tsv', ora_table: 'ora.tsv', gsea_curve: 'gsea_curves', gsea_dotplot: 'gsea_dotplot', ora_dotplot: 'ora_dotplot']
+    def layoutProblems = { Object bundle, Map m, String prefix ->
+        def p = []
+        def withRows = (tableFiles(bundle, 'gsea') + tableFiles(bundle, 'ora')).collectMany { f -> tsv(f).collect { it.db } }.unique().sort()
+        if (dbsOf(bundle) != withRows) p << "folders ${dbsOf(bundle)} != databases with rows ${withRows}".toString()
+        m.artifacts.each { a ->
+            def db = a.path.tokenize('/')[0]
+            def sub = a.type == 'plot' ? 'plots' : 'tables'
+            def name = "${prefix}.${a.contrast_id}.${db}.${SUFFIX[a.kind]}" + (a.type == 'plot' ? ".${a.format}" : '')
+            if (a.path != "${db}/${sub}/${name}".toString()) p << "path ${a.path}".toString()
+            if (a.id != "pathway.${a.kind}.${a.contrast_id}.${db}".toString() + (a.type == 'plot' ? ".${a.format}" : '')) p << "id ${a.id} for ${a.path}".toString()
+            if (a.type == 'table' && tsv("${bundle}/${a.path}").any { it.db != db }) p << "db column of ${a.path}".toString()
+        }
+        def cids = m.metrics.contrasts.collect { it.contrast_id }
+        dbsOf(bundle).each { db -> cids.each { c ->
+            if (!new File(gsea(bundle, prefix, c, db)).isFile() || !new File(ora(bundle, prefix, c, db)).isFile()) p << "tables of ${c} missing in ${db}".toString()
+        } }
+        def listed = m.artifacts.collect { it.path } as Set
+        files(bundle).findAll { it != 'manifest.json' && !listed.contains(it) }.each { p << "unlisted ${it}".toString() }
+        p
     }
     // snapshot content: file list, parsed manifest, tables (md5), versions; no PNG or PDF checksum
     def snap = { Object bundle, Object versions ->
@@ -140,8 +170,12 @@ nextflow_process {
                 { assert m.params.msigdb_release instanceof String && m.params.msigdb_release.length() > 0 },
                 { assert m.metrics.mapped_fraction >= 0.5 },
                 { assert m.metrics.contrasts.collect { it.contrast_id } == GOLDEN_CONTRASTS },
-                { assert GOLDEN_CONTRASTS.every { c -> headerOf(gsea(b, 'SRP254919', c)) == GSEA_HEADER && headerOf(ora(b, 'SRP254919', c)) == ORA_HEADER } },
-                { assert GOLDEN_CONTRASTS.every { c -> rowCount(gsea(b, 'SRP254919', c)) >= 1 } },
+                { assert tableFiles(b, 'gsea').every { headerOf(it) == GSEA_HEADER } && tableFiles(b, 'ora').every { headerOf(it) == ORA_HEADER } },
+                { assert GOLDEN_CONTRASTS.every { c -> gseaRows(b, 'SRP254919', c).size() >= 1 } },
+                // at least two database folders, each with every contrast's two tables
+                { assert dbsOf(b).size() >= 2 && dbsOf(b).every { it in SEVEN_KEYS } },
+                { assert tableFiles(b, 'gsea').size() == 3 * dbsOf(b).size() && tableFiles(b, 'ora').size() == 3 * dbsOf(b).size() },
+                { assert layoutProblems(b, m, 'SRP254919') == [] },
                 { assert (rows.collect { it.db } as Set).every { it in SEVEN_KEYS } },
                 { assert !allNames(b, m).any { excluded(it) } },
                 { assert !rows.any { it.db == 'c2' && (it.gs_name.startsWith('KEGG_') || it.gs_name.startsWith('REACTOME_') || it.gs_name.startsWith('BIOCARTA_')) } },
@@ -207,12 +241,13 @@ nextflow_process {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
             def rows = allRows(b)
-            def g = tsv(gsea(b, 'human_toy', 'treated_vs_control')).collectEntries { [(it.db + ' ' + it.gs_name): it] }
+            def g = gseaRows(b, 'human_toy', 'treated_vs_control').collectEntries { [(it.db + ' ' + it.gs_name): it] }
             assertAll(
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.metrics.contrasts.collect { it.contrast_id } == ['treated_vs_control'] },
-                { assert files(b).findAll { it.startsWith('tables/') } == ['tables/human_toy.treated_vs_control.gsea.tsv', 'tables/human_toy.treated_vs_control.ora.tsv'] },
+                { assert files(b).findAll { it.contains('/tables/') } == dbsOf(b).collectMany { db -> ['gsea', 'ora'].collect { k -> "${db}/tables/human_toy.treated_vs_control.${db}.${k}.tsv".toString() } }.sort() },
+                { assert layoutProblems(b, m, 'human_toy') == [] },
                 { assert m.metrics.mapped_fraction > 0 },
                 { assert rows.size() >= 1 },
                 { assert !allNames(b, m).any { excluded(it) } },
@@ -226,7 +261,7 @@ nextflow_process {
                 { assert plotFilesOk(b, m) },
                 // default --ora_min_degs 25, counted per database: only kegg down (15 genes in kegg sets) is skipped
                 { assert m.warnings == ['ora_skipped_few_degs:treated_vs_control:kegg:down'] },
-                { assert !tsv(ora(b, 'human_toy', 'treated_vs_control')).any { it.db == 'kegg' && it.direction == 'down' } },
+                { assert !oraRows(b, 'human_toy', 'treated_vs_control').any { it.db == 'kegg' && it.direction == 'down' } },
                 { assert oraMinOk(b, 25) },
                 { assert snapshot(snap(b, process.out.versions)).match() }
             )
@@ -249,8 +284,8 @@ nextflow_process {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
             def rows = allRows(b)
-            def g = tsv(gsea(b, 'SRP254919', 'hND6_vs_mCherry')).findAll { it.db == 'custom' }.collectEntries { [(it.gs_name): it] }
-            def o = tsv(ora(b, 'SRP254919', 'hND6_vs_mCherry')).findAll { it.db == 'custom' && it.direction == 'up' }.collectEntries { [(it.gs_name): it] }
+            def g = tsv(gsea(b, 'SRP254919', 'hND6_vs_mCherry', 'custom')).collectEntries { [(it.gs_name): it] }
+            def o = tsv(ora(b, 'SRP254919', 'hND6_vs_mCherry', 'custom')).findAll { it.direction == 'up' }.collectEntries { [(it.gs_name): it] }
             assertAll(
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
@@ -267,6 +302,12 @@ nextflow_process {
                 { assert m.params.dbs == 'hallmark' },
                 { assert m.params.geneset_source == 'bundled' },
                 { assert m.artifacts.any { it.kind == 'gsea_curve' && it.contrast_id == 'hND6_vs_mCherry' } },
+                // two database folders; the curves are one figure per contrast and database
+                { assert dbsOf(b) == ['custom', 'hallmark'] },
+                { assert layoutProblems(b, m, 'SRP254919') == [] },
+                { assert m.artifacts.findAll { it.kind == 'gsea_curve' && it.format == 'png' }.every { a -> a.path.startsWith(a.path.tokenize('/')[0] + '/plots/') && a.caption.contains(' in ' + a.path.tokenize('/')[0] + ' (') } },
+                { assert new File("${b}/custom/plots/SRP254919.hND6_vs_mCherry.custom.gsea_curves.png").length() > 0 },
+                { assert m.artifacts.find { it.id == 'pathway.gsea_curve.hND6_vs_mCherry.custom.png' }?.path == 'custom/plots/SRP254919.hND6_vs_mCherry.custom.gsea_curves.png' },
                 { assert plotFilesOk(b, m) },
                 { assert snapshot(snap(b, process.out.versions)).match() }
             )
@@ -289,11 +330,13 @@ nextflow_process {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
             def rows = allRows(b)
-            def g = tsv(gsea(b, 'SRP254919', 'hND6_vs_mCherry')).collectEntries { [(it.gs_name): it] }
+            def g = gseaRows(b, 'SRP254919', 'hND6_vs_mCherry').collectEntries { [(it.gs_name): it] }
             assertAll(
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
                 { assert (rows.collect { it.db } as Set) == ['custom'] as Set },
+                // the requested databases are not in any table: no folder for them
+                { assert dbsOf(b) == ['custom'] && layoutProblems(b, m, 'SRP254919') == [] },
                 { assert m.warnings.contains('db_not_found:hallmark') && m.warnings.contains('db_not_found:c2') },
                 { assert m.params.geneset_source == 'none' && m.params.msigdb_release == null },
                 { assert num(g.CUSTOM_TOP_UP.nes) > 0 && num(g.CUSTOM_TOP_UP.padj) < 0.05 },
@@ -307,8 +350,10 @@ nextflow_process {
 
     // 6
     test("custom geneset_db - identifier rules") {
+        // --lfc_threshold 1: the hand-computed DEG lists of fixtures/README.md use it (the default
+        // before task 12c)
         when {
-            params { module_args = '--species other --min_size 5 --ora_min_degs 0' }
+            params { module_args = '--species other --min_size 5 --ora_min_degs 0 --lfc_threshold 1' }
             process {
                 """
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
@@ -320,8 +365,8 @@ nextflow_process {
         then {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
-            def g = tsv(gsea(b, 'PRJ042', 'id_rules')).collectEntries { [(it.gs_name): it] }
-            def o = tsv(ora(b, 'PRJ042', 'id_rules'))
+            def g = gseaRows(b, 'PRJ042', 'id_rules').collectEntries { [(it.gs_name): it] }
+            def o = oraRows(b, 'PRJ042', 'id_rules')
             def oUp = o.findAll { it.direction == 'up' }.collectEntries { [(it.gs_name): it] }
             def geneText = (g.values().collect { it.leading_edge } + o.collect { it.genes }).join(',').split(',') as List
             def topLe = g.TOY_A_TOP.leading_edge.split(',') as List
@@ -337,6 +382,7 @@ nextflow_process {
                 { assert (o.collect { it.direction } as Set) == ['up', 'down', 'all'] as Set },
                 { assert (o.collect { [it.db, it.direction] } as Set).size() == 6 },
                 { assert (allRows(b).collect { it.db } as Set) == ['toy_a', 'toy_b'] as Set },
+                { assert dbsOf(b) == ['toy_a', 'toy_b'] && layoutProblems(b, m, 'PRJ042') == [] },
                 { assert Math.abs(m.metrics.mapped_fraction - ID_RULES_MAPPED_FRACTION) < 1e-12 },
                 // case-variant symbol stays unmapped
                 { assert !geneText.any { it.equalsIgnoreCase('TOYGENE62') } },
@@ -377,9 +423,8 @@ nextflow_process {
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.status == 'empty' && m.status_reason == 'no_mapped_genes' },
                 { assert m.metrics.mapped_fraction == 0 },
-                { assert tableFiles(b, 'gsea').size() == 3 && tableFiles(b, 'ora').size() == 3 },
-                { assert (tableFiles(b, 'gsea') + tableFiles(b, 'ora')).every { rowCount(it) == 0 } },
-                { assert !files(b).any { it.startsWith('plots/') } },
+                // the analysed database produced nothing, so it has no folder and there is no file
+                { assert files(b) == ['manifest.json'] && dbsOf(b) == [] && m.artifacts == [] },
                 { assert m.metrics.contrasts.every { it.top_pathways == [] } },
                 { assert snapshot(snap(b, process.out.versions)).match() }
             )
@@ -404,8 +449,9 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
-                { assert tableFiles(b, 'ora').size() == 3 && tableFiles(b, 'ora').every { rowCount(it) == 0 } },
-                { assert tableFiles(b, 'gsea').size() == 3 && tableFiles(b, 'gsea').every { rowCount(it) > 0 } },
+                { assert tableFiles(b, 'ora').size() == 3 * dbsOf(b).size() && tableFiles(b, 'ora').every { rowCount(it) == 0 } },
+                { assert tableFiles(b, 'gsea').size() == 3 * dbsOf(b).size() && GOLDEN_CONTRASTS.every { c -> gseaRows(b, 'SRP254919', c).size() > 0 } },
+                { assert layoutProblems(b, m, 'SRP254919') == [] },
                 { assert m.metrics.contrasts.every { c -> c.top_pathways.every { it.method == 'gsea' } } },
                 { assert !m.artifacts.any { it.kind == 'ora_dotplot' } && !files(b).any { it.contains('.ora_dotplot.') } },
                 { assert m.warnings == oraSkips(GOLDEN_CONTRASTS, SEVEN_KEYS, ['up', 'down', 'all']) },
@@ -452,13 +498,16 @@ nextflow_process {
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.metrics.contrasts.collect { it.contrast_id } == ['all_na', 'batch_effect', 'hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted'] },
-                { assert rowCount(gsea(b, 'SRP254919', 'all_na')) == 0 && rowCount(ora(b, 'SRP254919', 'all_na')) == 0 },
+                { assert gseaRows(b, 'SRP254919', 'all_na') == [] && oraRows(b, 'SRP254919', 'all_na') == [] },
+                // a contrast without rows still has its header-only tables in every database folder
+                { assert dbsOf(b).every { db -> rowCount(gsea(b, 'SRP254919', 'all_na', db)) == 0 && rowCount(ora(b, 'SRP254919', 'all_na', db)) == 0 } },
                 { assert allNa.top_pathways == [] },
                 { assert m.warnings.contains('gsea_skipped_no_finite_statistic:all_na') },
                 { assert ref != null },
-                { assert GOLDEN_CONTRASTS.every { c ->
-                    new File(gsea(b, 'SRP254919', c)).text == new File(gsea(ref, 'SRP254919', c)).text &&
-                        new File(ora(b, 'SRP254919', c)).text == new File(ora(ref, 'SRP254919', c)).text } },
+                { assert dbsOf(b) == dbsOf(ref) },
+                { assert GOLDEN_CONTRASTS.every { c -> dbsOf(ref).every { db ->
+                    new File(gsea(b, 'SRP254919', c, db)).text == new File(gsea(ref, 'SRP254919', c, db)).text &&
+                        new File(ora(b, 'SRP254919', c, db)).text == new File(ora(ref, 'SRP254919', c, db)).text } } },
                 { assert GOLDEN_CONTRASTS.every { c ->
                     m.metrics.contrasts.find { it.contrast_id == c } == MagicManifest.read(ref).metrics.contrasts.find { it.contrast_id == c } } },
                 { assert snapshot(snap(b, process.out.versions)).match() }
@@ -534,7 +583,7 @@ nextflow_process {
             def m = MagicManifest.read(b)
             assertAll(
                 { assert process.success },
-                { assert new File("${b}/manifest.json").isFile() && new File("${b}/tables").isDirectory() && new File("${b}/plots").isDirectory() },
+                { assert new File("${b}/manifest.json").isFile() && files(b) == ['manifest.json'] },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.status == 'skipped' && m.status_reason == 'stub' },
                 { assert snapshot(files(b), process.out.versions).match() }
@@ -627,7 +676,9 @@ nextflow_process {
     // 16
     test("one alpha - non-default") {
         when {
-            params { module_args = "--species mouse --dbs hallmark --min_size 5 --gmt_id_type ensembl --alpha ${ALPHA_BAND_A} --ora_min_degs 0" }
+            // --lfc_threshold 1: the fixture's band was built for it (fixtures/README.md); a positive
+            // threshold keeps the lists of before task 12c
+            params { module_args = "--species mouse --dbs hallmark --min_size 5 --gmt_id_type ensembl --alpha ${ALPHA_BAND_A} --ora_min_degs 0 --lfc_threshold 1" }
             process {
                 """
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
@@ -639,8 +690,8 @@ nextflow_process {
         then {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
-            def band = tsv(ora(b, 'SRP254919', 'hND6_vs_mCherry')).find { it.db == 'custom' && it.direction == 'all' && it.gs_name == 'ALPHA_BAND' }
-            def combo = tsv(gsea(b, 'SRP254919', 'batch_effect')).findAll { it.db == 'hallmark' && it.padj != 'NA' }.collect { num(it.padj) }.min()
+            def band = tsv(ora(b, 'SRP254919', 'hND6_vs_mCherry', 'custom')).find { it.direction == 'all' && it.gs_name == 'ALPHA_BAND' }
+            def combo = tsv(gsea(b, 'SRP254919', 'batch_effect', 'hallmark')).findAll { it.padj != 'NA' }.collect { num(it.padj) }.min()
             assertAll(
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
@@ -650,7 +701,9 @@ nextflow_process {
                 { assert m.metrics.contrasts.every { c -> c.top_pathways.every { it.padj < ALPHA_BAND_A } } },
                 // the fixtures README combination: smallest padj in [0.05, A) and it has its dot plot: the set cut is --alpha
                 { assert combo >= 0.05d && combo < ALPHA_BAND_A },
-                { assert ['png', 'pdf'].every { e -> new File("${b}/plots/SRP254919.batch_effect.hallmark.gsea_dotplot.${e}").length() > 0 } },
+                { assert ['png', 'pdf'].every { e -> new File("${b}/hallmark/plots/SRP254919.batch_effect.hallmark.gsea_dotplot.${e}").length() > 0 } },
+                { assert m.params.lfc_threshold == 1 },
+                { assert m.artifacts.findAll { it.kind == 'ora_table' }.every { it.caption.contains('(padj < 0.6 and |log2FoldChange| >= 1; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together)') } },
                 { assert m.artifacts.count { it.id.startsWith('pathway.gsea_dotplot.batch_effect.hallmark.') } == 2 },
                 { assert snapshot(snap(b, process.out.versions)).match() }
             )
@@ -704,7 +757,8 @@ nextflow_process {
     // 19
     test("ORA minimum - per database, exactly at the minimum is tested") {
         when {
-            params { module_args = '--species other --min_size 5 --ora_min_degs 13' }
+            // --lfc_threshold 1: the query sizes of fixtures/README.md (13 and 15) are computed with it
+            params { module_args = '--species other --min_size 5 --ora_min_degs 13 --lfc_threshold 1' }
             process {
                 """
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
@@ -716,7 +770,7 @@ nextflow_process {
         then {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
-            def o = tsv(ora(b, 'PRJ042', 'id_rules'))
+            def o = oraRows(b, 'PRJ042', 'id_rules')
             def nq = o.collectEntries { [(it.db + ' ' + it.direction): it.n_query] }
             assertAll(
                 { assert process.success },
@@ -735,7 +789,8 @@ nextflow_process {
     // 20
     test("ORA minimum - per database, one below is skipped while another database tests the same list") {
         when {
-            params { module_args = '--species other --min_size 5 --ora_min_degs 14' }
+            // --lfc_threshold 1: the query sizes of fixtures/README.md (13 and 15) are computed with it
+            params { module_args = '--species other --min_size 5 --ora_min_degs 14 --lfc_threshold 1' }
             process {
                 """
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
@@ -747,7 +802,7 @@ nextflow_process {
         then {
             def b = process.out.bundle[0][1]
             def m = MagicManifest.read(b)
-            def o = tsv(ora(b, 'PRJ042', 'id_rules'))
+            def o = oraRows(b, 'PRJ042', 'id_rules')
             def combos = o.collect { [it.db, it.direction] } as Set
             assertAll(
                 { assert process.success },
@@ -780,6 +835,48 @@ nextflow_process {
                 { assert process.failed },
                 { assert out.contains('PATHWAY input error:') },
                 { assert out.contains('--ora_min_degs') }
+            )
+        }
+    }
+
+    // 22
+    test("zero fold change is not a DEG - default threshold 0") {
+        // Igha (padj 5.2e-6) gets log2FoldChange 0 in a copy of the golden hND6_vs_mCherry table; the
+        // custom set CUSTOM_UP_DEGS holds the four up DEGs (fixtures/README.md)
+        def zero
+        setup {
+            def src = new File(System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919.hND6_vs_mCherry.deseq2.results.tsv')
+            def dir = new File("${launchDir}/inputs")
+            dir.mkdirs()
+            def f = new File(dir, 'SRP254919.hND6_vs_mCherry.deseq2.results.tsv')
+            f.text = src.readLines().collect { l -> def x = l.split('\t', -1); if (x[1] == 'Igha') x[3] = '0'; x.join('\t') }.join('\n') + '\n'
+            zero = f.toString()
+        }
+        when {
+            params { module_args = '--species other --min_size 5 --ora_min_degs 0' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], [ file('${zero}', checkIfExists: true) ] ]
+                input[1] = []
+                input[2] = file('${moduleTestDir}/fixtures/custom_mouse.gmt', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def o = oraRows(b, 'SRP254919', 'hND6_vs_mCherry')
+            def upDegs = o.find { it.direction == 'all' && it.gs_name == 'CUSTOM_UP_DEGS' }
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.params.lfc_threshold == 0 },
+                // Igha has padj < 0.05 and log2FoldChange 0: in neither direction and not in all (3 = 3 up + 0 down)
+                { assert (o.collect { [it.direction, it.n_query] } as Set) == [['up', '3'], ['all', '3']] as Set },
+                { assert !o.any { it.direction == 'down' } },
+                { assert upDegs != null && upDegs.n_overlap == '3' && upDegs.genes.split(',').toList() == ['Ighg2b', 'Igkc', 'Jchain'] },
+                { assert m.artifacts.findAll { it.kind == 'ora_table' }.every { it.caption.contains('(padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together)') } },
+                { assert dbsOf(b) == ['custom'] && layoutProblems(b, m, 'SRP254919') == [] }
             )
         }
     }

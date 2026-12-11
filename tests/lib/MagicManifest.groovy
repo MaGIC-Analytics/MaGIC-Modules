@@ -9,6 +9,7 @@ import java.nio.file.Path
  * classpath, so every test under modules/magic/, subworkflows/magic/ and tests/scaffold/ can call:
  *
  *     assert MagicManifest.validate(process.out.bundle[0][1]) == []
+ *     assert MagicManifest.validate(publishedCopy, true) == []   // --published: any directory name
  *     def manifest = MagicManifest.read(process.out.bundle[0][1])
  *
  * validate() runs tests/schemas/validate_manifest.py --json (resolved against the directory
@@ -20,8 +21,12 @@ class MagicManifest {
 
     static final String VALIDATOR = 'tests/schemas/validate_manifest.py'
 
-    /** Error lines of validate_manifest.py for one bundle directory; empty means valid. */
-    static List<String> validate(Object bundleDir) {
+    /**
+     * Error lines of validate_manifest.py for one bundle directory; empty means valid. With
+     * published = true the validator runs with --published (E_DIRNAME not applied, for a bundle
+     * copied under a pipeline's published folder name); every other rule applies.
+     */
+    static List<String> validate(Object bundleDir, boolean published = false) {
         String bundle = asPath(bundleDir)
         File validator = new File(System.getProperty('user.dir'), VALIDATOR)
         if (!validator.isFile()) {
@@ -30,7 +35,12 @@ class MagicManifest {
         String output
         int status
         try {
-            Process proc = new ProcessBuilder('python3', validator.absolutePath, '--json', bundle)
+            List<String> command = ['python3', validator.absolutePath, '--json']
+            if (published) {
+                command << '--published'
+            }
+            command << bundle
+            Process proc = new ProcessBuilder(command)
                 .redirectErrorStream(true)
                 .start()
             proc.outputStream.close()

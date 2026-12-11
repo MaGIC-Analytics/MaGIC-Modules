@@ -8,11 +8,18 @@ description: |
   a DE summary, size factors, the fitted DESeqDataSet and a `manifest.json` (schema 1.0).
   Designs are resolved per contrast row and fitted once per distinct formula; every design
   variable is categorical. `ext.args`: `--batch_col` (unset), `--alpha` (0.05),
-  `--lfc_threshold` (1.0), `--shrink` (`ashr`, `apeglm` or `none`; default `ashr`),
+  `--lfc_threshold` (0), `--shrink` (`ashr`, `apeglm` or `none`; default `ashr`),
   `--min_count` (10), `--min_samples` (default: smallest group of any contrast variable),
   `--min_replicates` (2) and the flag `--allow_missing_samples` (remove metadata rows without
   a matrix column instead of failing). Contrasts with too few replicates or whose design is no
   longer fittable after removal are skipped and reported in the manifest warnings.
+  DEG rule (the same in `deseq2`, `de/plots`, `pathway` and `string/ppi`): a gene is a DEG when
+  `padj < --alpha`, `log2FoldChange` (unshrunk) is neither NA nor 0, and
+  `|log2FoldChange| >= --lfc_threshold`; `n_up` / `n_down` in the DE summary and the manifest
+  count the DEGs with `log2FoldChange > 0` / `< 0`, so `n_up + n_down` is the number of DEGs.
+  With the default threshold 0 a DEG is `padj < --alpha` with any non-zero fold change, and the
+  captions name no fold-change cut-off. The threshold only selects DEGs; it is not passed to
+  `results()` as `lfcThreshold`.
 keywords:
   - rna-seq
   - differential expression

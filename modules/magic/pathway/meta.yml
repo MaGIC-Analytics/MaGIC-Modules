@@ -5,16 +5,28 @@ description: |
   become one bundle directory `<prefix>.pathway/` with gene-set enrichment analysis (fgsea,
   ranked by the Wald statistic or the shrunken log2 fold change) and over-representation
   analysis (clusterProfiler::enricher on the up, down and all DEGs against the tested genes with
-  a non-NA padj), tidy GSEA and ORA tables per contrast with a `db` column, separate GSEA and
-  ORA dot plots per contrast and database, GSEA enrichment curves, and a `manifest.json`
-  (schema 1.0) with `mapped_fraction` and `top_pathways`. Gene sets come from the MSigDB
-  tables bundled in the `magic-r-enrich` image (`hallmark`, `c2`, `kegg` = KEGG MEDICUS,
-  `reactome`, `go_bp`, `go_mf`, `go_cc`; mouse uses the human sets mapped to orthologs), from a
-  custom gene-set directory, and from extra GMT files (`db_key` `custom`). Runs offline.
+  a non-NA padj), tidy GSEA and ORA tables per contrast and database with a `db` column (so the
+  files of one kind can be concatenated), GSEA and ORA dot plots and GSEA enrichment curves per
+  contrast and database, and a `manifest.json` (schema 1.0) with `mapped_fraction` and
+  `top_pathways`. Layout: one folder per database key, `<db>/tables/` and `<db>/plots/`; every
+  file name is `<prefix>.<contrast_id>.<db>.<kind>`. A database with no GSEA or ORA row in any
+  contrast has no folder; in a database folder every contrast has its GSEA and ORA table (header
+  only when that contrast has no row there). Database keys match `^[a-z0-9_]{1,64}$` (keys of a
+  table are checked; the GMT key is `custom`), so a key is always a safe folder name. Gene sets
+  come from the MSigDB tables bundled in the `magic-r-enrich` image (`hallmark`, `c2`, `kegg` =
+  KEGG MEDICUS, `reactome`, `go_bp`, `go_mf`, `go_cc`; mouse uses the human sets mapped to
+  orthologs), from a custom gene-set directory, and from extra GMT files (`db_key` `custom`).
+  Runs offline.
+  DEG rule (the same in `deseq2`, `de/plots`, `pathway` and `string/ppi`): a gene is a DEG when
+  `padj < --alpha`, `log2FoldChange` (unshrunk) is neither NA nor 0, and
+  `|log2FoldChange| >= --lfc_threshold`. ORA lists: up = DEGs with `log2FoldChange > 0`, down =
+  DEGs with `log2FoldChange < 0`, all = up and down together (a gene with `log2FoldChange`
+  exactly 0 is in none of them). With the default threshold 0: all = `padj < --alpha` with a
+  non-zero fold change.
   `ext.args`: `--species` (required: `human`, `mouse` or `other`), `--dbs` (comma list of
   `db_key` values; default every key of the table), `--rank` (`stat` or `shrunken_lfc`;
   default `stat`), `--alpha` (0.05; the DEG cut and the gene-set cut), `--lfc_threshold`
-  (1.0), `--min_size` (10), `--max_size` (500), `--top_n` (20; sets per dot plot),
+  (0), `--min_size` (10), `--max_size` (500), `--top_n` (20; sets per dot plot),
   `--ora_min_degs` (25; per contrast, database and direction, an ORA list with fewer genes in
   that database's sets (the query size `n_query`) is not tested and is recorded as the warning
   `ora_skipped_few_degs:<contrast_id>:<db_key>:<direction>`; 0 disables the rule)
@@ -79,9 +91,10 @@ output:
       - "${prefix}.pathway":
           type: directory
           description: |
-            Bundle directory with `manifest.json`, `tables/<prefix>.<contrast_id>.{gsea,ora}.tsv`
-            and `plots/` (`<prefix>.<contrast_id>.<db>.{gsea,ora}_dotplot.{png,pdf}`,
-            `<prefix>.<contrast_id>.gsea_curves.{png,pdf}`)
+            Bundle directory with `manifest.json` and one folder per database with results:
+            `<db>/tables/<prefix>.<contrast_id>.<db>.{gsea,ora}.tsv` and `<db>/plots/`
+            (`<prefix>.<contrast_id>.<db>.{gsea,ora}_dotplot.{png,pdf}`,
+            `<prefix>.<contrast_id>.<db>.gsea_curves.{png,pdf}`)
           pattern: "*.pathway"
   versions:
     - versions.yml:

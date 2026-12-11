@@ -14,7 +14,7 @@ written with the host `gzip -n` (no name or timestamp), so they are byte-stable.
 (`meta.id = 'toy'` gives `contrast_a` twice) and the invalid-ID test (`contrast+b` fails
 `^[A-Za-z0-9_.-]{1,64}$`).
 
-| gene_id | gene_name | log2FoldChange | stat | padj | DEG at the defaults? | Purpose |
+| gene_id | gene_name | log2FoldChange | stat | padj | DEG at `--lfc_threshold 1`? | Purpose |
 |---|---|---|---|---|---|---|
 | `ENSG99900000001.3` | TOYA | 3 | 10 | 1e-10 | yes | versioned ID, matched by Ensembl ID after stripping `.3` |
 | `ENSG99900000002.1` | TOYB | -2.5 | -8.33333 | 1e-09 | yes | versioned ID, down |
@@ -27,13 +27,20 @@ written with the host `gzip -n` (no name or timestamp), so they are byte-stable.
 | `ENSG99900000011` | TOYK | -1.5 | -3.75 | 1e-04 | yes | tie row **B**: same absolute log2FoldChange as C, `gene_id` sorts before C's |
 | `ENSG99900000014` | TOYN | -1.2 | -3.42857 | 1e-03 | yes | DEG that maps to nothing (neither ID nor symbol in the nodes table) |
 | `ENSG99900000015` | TOYO | 1.1 | 3.66667 | 5e-03 | yes | DEG; its pair with TOYC is listed in both directions in the edges table |
-| `ENSG99900000007` | TOYG | 0.5 | 5 | 0.01 | no | significant but `|log2FoldChange| < 1` |
+| `ENSG99900000007` | TOYG | 0.5 | 5 | 0.01 | no (yes at the default 0) | significant but `|log2FoldChange| < 1` |
 | `ENSG99900000009` | TOYI | 2 | 2 | 0.2 | no | large fold change, not significant |
 | `ENSG99900000006` | TOYF | 0.1 | 0.5 | 0.9 | no | background |
 | `ENSG99900000010` | TOYJ | -0.2 | -0.5 | 0.95 | no | background |
 | `ENSG99900000008` | TOYH | 4 | 1.33333 | NA | no | `padj` is `NA` |
 
-DEG rule (module defaults): `padj < 0.05` and `|log2FoldChange| >= 1`. Eleven rows are DEGs.
+DEG rule with `--lfc_threshold 1` (the module default before task 12c, given explicitly by the
+tests that use the hand-computed values below): `padj < 0.05` and `|log2FoldChange| >= 1`. Eleven
+rows are DEGs. At the module default `--lfc_threshold 0` (PLAN.md 14.17 item 6) TOYG is a twelfth
+DEG (rank 12 by `padj`); it maps to node 07, which has no edge at or above 700, so the custom
+network gains one unconnected node (`n_degs` 12, `n_selected` 12, `n_mapped` 11, 10 nodes,
+`mapped_fraction` 11/12, edges unchanged; test `custom string_db - default threshold 0`).
+With TOYG's `log2FoldChange` set to 0 it is no DEG at the default (test `zero fold change is not
+a DEG`).
 Their rank order (PLAN.md 14.8 item 7: `padj` ascending, then `|log2FoldChange|` descending, then
 `gene_id`): `…001.3`, `…002.1`, `…003`, `…104`, `…005.2`, `…005.7`, **A** `…013`, **B** `…011`,
 **C** `…012`, `…014`, `…015`.
@@ -70,7 +77,7 @@ Every pair at or above 700 joins two mapped DEGs, so "the fixture's pairs at or 
 
 ## Hand-computed expectations
 
-### `string_ppi - custom string_db` (`meta.id = 'toy'`, `--species other`, defaults otherwise)
+### `string_ppi - custom string_db` (`meta.id = 'toy'`, `--species other --lfc_threshold 1`, defaults otherwise)
 
 - Contrast ID `contrast_a`. All eleven DEGs are selected (`--top_n` 100).
 - Mapped: every selected gene except `ENSG99900000014`; both `…005.2` and `…005.7` count as
