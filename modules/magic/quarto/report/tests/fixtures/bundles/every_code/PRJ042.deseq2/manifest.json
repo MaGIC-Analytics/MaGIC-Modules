@@ -13,7 +13,8 @@
     "min_samples": 2,
     "min_replicates": 2,
     "allow_missing_samples": true,
-    "input_type": "counts"
+    "input_type": "counts",
+    "sf_type": "ratio"
   },
   "artifacts": [
     {
@@ -108,6 +109,7 @@
   "metrics": {
     "n_samples": 6,
     "n_genes": 30,
+    "sf_type_used": "poscounts",
     "contrasts": [
       {
         "contrast_id": "treatedA_vs_control",
@@ -142,6 +144,7 @@
     "low_replication:treatedA_vs_control",
     "contrast_skipped_low_replicates:treatedB_vs_control",
     "contrast_skipped_unfittable_design:batch_effect",
+    "size_factors_poscounts_fallback",
     "dispersion_fit_fallback",
     "vst_small_matrix_fallback",
     "vst_log2_fallback",

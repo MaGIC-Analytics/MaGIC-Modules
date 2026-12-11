@@ -94,15 +94,15 @@ def main():
                  "DE summary", "Tested contrasts only."),
     ]
     tested = [c for c in ok_deseq2["metrics"]["contrasts"] if c["contrast_id"] == "treatedA_vs_control"]
-    params = dict(ok_deseq2["params"], shrink="apeglm", batch_col=None, allow_missing_samples=True)
+    params = dict(ok_deseq2["params"], shrink="apeglm", batch_col=None, allow_missing_samples=True, sf_type="ratio")
     write_json(root / "manifest.json", manifest("deseq2", params=params, artifacts=arts, metrics={
-        "n_samples": 6, "n_genes": 30, "contrasts": tested,
+        "n_samples": 6, "n_genes": 30, "sf_type_used": "poscounts", "contrasts": tested,
         "replicate_correlation": [{"group": "control", "n": 2, "min_spearman": 0.97},
                                   {"group": "treatedA", "n": 2, "min_spearman": 0.93},
                                   {"group": "treatedB", "n": 1, "min_spearman": None}]},
         warnings=["samples_missing_from_matrix:3", "design_unfittable_after_drop",
                   "low_replication:treatedA_vs_control", "contrast_skipped_low_replicates:treatedB_vs_control",
-                  "contrast_skipped_unfittable_design:batch_effect", "dispersion_fit_fallback",
+                  "contrast_skipped_unfittable_design:batch_effect", "size_factors_poscounts_fallback", "dispersion_fit_fallback",
                   "vst_small_matrix_fallback", "vst_log2_fallback", "apeglm_fallback_ashr:treatedA_vs_control"]))
 
     # -- pathway skipped for lack of reference data ------------------------------------------------

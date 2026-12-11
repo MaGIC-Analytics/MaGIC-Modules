@@ -50,8 +50,8 @@ $NFX nextflow lint modules/magic/<tool>/main.nf
   no longer arises here: that module is `magic-rnaseq/modules/local/summary_json`, PLAN.md 14.14
   items 1 and 7.)
 - `nf-core modules lint` accepts `ghcr.io/...` container names because `.nf-core.yml` has
-  `container-registry: [ghcr.io]` (task 02 lint probe: "Container prefix is correct:
-  ghcr.io/magic-analytics/magic-r-de:1.0.0"). The same probe showed that lint fails
+  `container-registry: [ghcr.io]` (lint reports "Container prefix is correct:
+  ghcr.io/magic-analytics/magic-r-de:1.0.1"; first seen in task 02's probe, on `1.0.0`). That probe showed that lint fails
   `has_meta_topics` when `main.nf` emits `topic: versions` and `meta.yml` declares no `topics:`
   section; `nf-core modules lint <tool> --fix` writes that section (inspect the result).
 - Self-test of the scaffold: `$NFX nf-test test tests/scaffold/main.nf.test --profile docker`
@@ -223,7 +223,8 @@ Form `code` or `code:detail`. Codes PLAN.md fixes (the schema checks only the fo
   `vst_small_matrix_fallback`, `dispersion_fit_fallback`, `vst_log2_fallback`, `no_degs:<id>`
   (14.6 item 5); `samples_missing_from_matrix:<n>`, `contrast_skipped_low_replicates:<id>`,
   `low_replication:<id>` (14.10 item 2); `contrast_skipped_unfittable_design:<id>`,
-  `design_unfittable_after_drop` (14.11 item 1).
+  `design_unfittable_after_drop` (14.11 item 1); `size_factors_poscounts_fallback` (14.18 item 4:
+  `--sf_type ratio` fell back to `poscounts` because every gene has a zero in some sample).
 - `PATHWAY` and `GSVA`: `db_not_found:<key>` (14.8, 14.11 item 8).
 
 **Order of `warnings` in a `deseq2` manifest** (PLAN.md 14.11 item 13; the validator does not
@@ -232,7 +233,9 @@ check it, the fixtures and `DESEQ2` follow it):
 1. `samples_missing_from_matrix`, then `design_unfittable_after_drop`;
 2. per contrast row, in input order, that row's `contrast_skipped_*` or `low_replication` code;
 3. the `batch_*` codes;
-4. `dispersion_fit_fallback`, `vst_small_matrix_fallback`, `vst_log2_fallback`;
+4. `size_factors_poscounts_fallback` (added by task 15, first of this group because size factors
+   come before dispersions), `dispersion_fit_fallback`, `vst_small_matrix_fallback`,
+   `vst_log2_fallback`;
 5. `apeglm_fallback_ashr:<id>` and `no_degs:<id>`, in contrast row order.
 
 A matrix of fewer than 1000 genes always records `vst_small_matrix_fallback` before any

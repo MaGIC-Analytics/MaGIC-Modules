@@ -78,8 +78,9 @@ input:
         tables of at most 30 columns, not listed-only files); and one warning box per
         condition with `data-magic-warning="<code>"` (`samples_missing_from_matrix`,
         `design_unfittable_after_drop`, `contrast_skipped_low_replicates`,
-        `contrast_skipped_unfittable_design`, `low_replication`, `dispersion_fit_fallback`,
-        `vst_log2_fallback`), all placed before the first `data-magic-module` element.
+        `contrast_skipped_unfittable_design`, `low_replication`,
+        `size_factors_poscounts_fallback`, `dispersion_fit_fallback`, `vst_log2_fallback`), all
+        placed before the first `data-magic-module` element.
       pattern: "*.qmd"
 output:
   html:

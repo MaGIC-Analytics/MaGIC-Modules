@@ -80,7 +80,8 @@ nextflow_process {
     }
 
     def BOX_ORDER = ['samples_missing_from_matrix', 'design_unfittable_after_drop', 'contrast_skipped_low_replicates',
-                     'contrast_skipped_unfittable_design', 'low_replication', 'dispersion_fit_fallback', 'vst_log2_fallback']
+                     'contrast_skipped_unfittable_design', 'low_replication', 'size_factors_poscounts_fallback', 'dispersion_fit_fallback',
+                     'vst_log2_fallback']
     def PHRASES = [
         samples_missing_from_matrix       : ['sample(s) listed in the metadata had no expression data and were removed from the differential expression analysis:',
                                              'pipeline_info/failed_samples.tsv'],
@@ -89,6 +90,9 @@ nextflow_process {
         contrast_skipped_low_replicates   : ['These contrasts were not tested because a group had too few replicates:'],
         contrast_skipped_unfittable_design: ['These contrasts were not tested because their design could not be fitted after samples were removed:'],
         low_replication                   : ['These contrasts were tested with fewer than 3 samples in a group; fold changes and p-values are imprecise:'],
+        size_factors_poscounts_fallback   : ['Every gene had a zero count in at least one sample, so the DESeq2 median-of-ratios size factors could not be computed; the poscounts method (geometric means over the positive counts of each gene) was used instead.',
+                                             'This is expected for sparse counts such as pseudobulk from single-cell or spatial data.',
+                                             'On bulk RNA-seq it usually means that a sample has very few reads; check the read counts of the samples.'],
         dispersion_fit_fallback           : ['The dispersion trend could not be fitted, so DESeq2 used gene-wise dispersion estimates without trend shrinkage.',
                                              'P-values are unreliable, typically anti-conservative (too many genes look significant).',
                                              'This should not occur on a real transcriptome.'],

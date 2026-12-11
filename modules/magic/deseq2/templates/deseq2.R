@@ -60,7 +60,7 @@ quote_list <- function(x) paste(x, collapse = ", ")
 # Warnings: collected per kind so the manifest order of PLAN.md 14.11 item 13 is fixed
 warn_head     <- character(0)   # samples_missing_from_matrix, design_unfittable_after_drop
 warn_batch    <- character(0)   # batch_col_missing, batch_correction_skipped_*
-warn_fallback <- character(0)   # dispersion_fit_fallback, vst_small_matrix_fallback, vst_log2_fallback
+warn_fallback <- character(0)   # size_factors_poscounts_fallback, dispersion_fit_fallback, vst_small_matrix_fallback, vst_log2_fallback
 
 announce <- function(code, message, explanation = character(0)) {
     cat("DESEQ2 WARNING: ", code, " - ", message, NL, sep = "", file = stderr())
@@ -82,6 +82,14 @@ LOG2_EXPLANATION <- c(
     "drawn from it over-weight noisy low-count genes. This should not occur on a real",
     "transcriptome; treat the exploratory figures with caution."
 )
+POSCOUNTS_EXPLANATION <- c(
+    "DESeq2's median-of-ratios size factors need at least one gene with a positive count in",
+    "every sample. Here every gene that passes the filter has a zero in at least one sample, so",
+    "every fit of this run uses size factors of type poscounts (each gene's geometric mean is",
+    "taken over its positive counts) for normalized counts, the VST and the size-factor table.",
+    "This is expected for sparse counts (pseudobulk from single-cell or spatial data). On bulk",
+    "RNA-seq it usually means that a sample has very few reads; check the samples' read counts."
+)
 TREND_ERROR_TEXT <- "all gene-wise dispersion estimates are within 2 orders of magnitude"
 is_trend_error <- function(e) inherits(e, "error") && grepl(TREND_ERROR_TEXT, conditionMessage(e), fixed = TRUE)
 
@@ -97,7 +105,8 @@ option_list <- list(
     make_option("--min_count",             type = "character", default = "10"),
     make_option("--min_samples",           type = "character", default = NA_character_),
     make_option("--allow_missing_samples", action = "store_true", default = FALSE),
-    make_option("--min_replicates",        type = "character", default = "2")
+    make_option("--min_replicates",        type = "character", default = "2"),
+    make_option("--sf_type",               type = "character", default = "ratio")
 )
 parsed <- tryCatch(
     parse_args(OptionParser(option_list = option_list, add_help_option = FALSE),
@@ -142,6 +151,8 @@ min_samples_opt <- if (is.na(opt[["min_samples"]])) NA_integer_ else parse_integ
 allow_missing  <- isTRUE(opt[["allow_missing_samples"]])
 shrink         <- opt[["shrink"]]
 if (!shrink %in% c("ashr", "apeglm", "none")) input_error("--shrink must be ashr, apeglm or none; got '", shrink, "'")
+sf_type <- opt[["sf_type"]]
+if (!sf_type %in% c("ratio", "poscounts")) input_error("--sf_type must be ratio or poscounts; got '", sf_type, "'")
 batch_col <- opt[["batch_col"]]
 if (!is.na(batch_col) && !full_match(COLUMN_PATTERN, batch_col)) {
     input_error("--batch_col '", batch_col, "' is not a valid column name (", COLUMN_PATTERN, ")")
@@ -441,6 +452,31 @@ kept_ids <- gene_ids_all[gene_order][keep[gene_order]]
 log_err(length(kept_ids), " of ", n_genes_input, " genes pass the filter (count >= ", min_count, " in >= ", min_samples, " samples)")
 
 # ---------------------------------------------------------------------------------------------
+# Size-factor type (PLAN.md 14.18 item 4), decided once, before any fit, for every fit of the run
+# ---------------------------------------------------------------------------------------------
+# The median of ratios ("ratio") takes each gene's log geometric mean over all samples, so it
+# cannot be computed when every gene has a zero in at least one sample. The condition is checked
+# on the matrix the fits see: the kept genes and the samples used, with counts rounded as DESeq2
+# rounds them (the tximport counts on the txi branch, as DESeqDataSetFromTximport does). Under
+# that condition "ratio" falls back to "poscounts". No fit is made when no gene passes the filter,
+# so sf_type_used stays NA (null in the manifest) then.
+sf_type_used <- NA_character_
+sf_fallback <- FALSE
+if (length(kept_ids) > 0) {
+    fit_counts <- if (is.null(txi)) counts_round[kept_ids, samples, drop = FALSE] else round(txi[["counts"]][kept_ids, samples, drop = FALSE])
+    every_gene_has_zero <- all(rowSums(fit_counts == 0) > 0)
+    sf_fallback <- sf_type == "ratio" && every_gene_has_zero
+    sf_type_used <- if (sf_fallback) "poscounts" else sf_type
+    if (sf_fallback) {
+        announce("size_factors_poscounts_fallback",
+                 paste0("every one of the ", length(kept_ids), " genes that pass the filter has a zero count in at least one sample, ",
+                        "so median-of-ratios size factors cannot be computed; size factors of type poscounts are used instead"),
+                 POSCOUNTS_EXPLANATION)
+    }
+    log_err("size factors: type ", sf_type_used, if (sf_fallback) " (fallback from ratio)" else "")
+}
+
+# ---------------------------------------------------------------------------------------------
 # Output helpers
 # ---------------------------------------------------------------------------------------------
 bundle <- paste0(prefix, ".deseq2")
@@ -515,12 +551,14 @@ write_manifest <- function(status, status_reason, contrast_metrics, replicate_co
             min_samples = as.integer(min_samples),
             min_replicates = min_replicates,
             allow_missing_samples = allow_missing,
-            input_type = input_type
+            input_type = input_type,
+            sf_type = sf_type
         ),
         artifacts = artifacts,
         metrics = list(
             n_samples = length(samples),
             n_genes = n_genes_input,
+            sf_type_used = sf_type_used,
             contrasts = contrast_metrics,
             replicate_correlation = replicate_correlation
         ),
@@ -623,6 +661,28 @@ fit_relevels <- function(key) {
     out
 }
 
+# Size factors of the type used. "ratio" is left to DESeq() (its default, unchanged). "poscounts"
+# is DESeq2's own estimateSizeFactors(dds, type = "poscounts"), set before DESeq(), which then
+# keeps the pre-existing factors; on both branches, so anyone who repeats that call on the
+# published dds.rds gets the same factors. On the txi branch (avgTxLength assay) that is DESeq2
+# 1.50's behaviour as it stands: the poscounts geometric means come from the raw counts, the
+# ratios from the counts divided by the average transcript lengths (each gene's lengths scaled to
+# geometric mean 1), and DESeq2 stores normalization factors, not size factors.
+set_size_factors <- function(dds) {
+    if (sf_type_used == "ratio") return(estimateSizeFactors(dds))
+    estimateSizeFactors(dds, type = "poscounts")
+}
+# Size factors inside the normalization factors of a txi fit with poscounts. DESeq2 builds them as
+# nf[g, s] = L[g, s] * sf[s] / G[g] (L: avgTxLength scaled per gene to geometric mean 1, G[g]: the
+# per-gene geometric mean of L[g, ] * sf), with sf of geometric mean 1. So log(nf / L) = log(sf[s])
+# - log(G[g]); its column means, centred over the samples, give back sf exactly, read from the fit.
+size_factors_in_norm_factors <- function(dds) {
+    l <- SummarizedExperiment::assay(dds, "avgTxLength")
+    l <- l / exp(rowMeans(log(l)))
+    log_sf <- colMeans(log(normalizationFactors(dds) / l))
+    exp(log_sf - mean(log_sf))
+}
+
 any_dispersion_fallback <- FALSE
 run_fit <- function(plan, k, n) {
     log_out("fit ", k, "/", n, ": ", deparse_formula(plan[["formula"]]))
@@ -642,6 +702,7 @@ run_fit <- function(plan, k, n) {
             stop("DESeqDataSetFromTximport attached no avgTxLength assay; length offsets are missing")
         }
     }
+    if (sf_type_used == "poscounts") dds <- set_size_factors(dds)
     fitted <- tryCatch(DESeq(dds, parallel = FALSE), error = function(e) e)
     if (inherits(fitted, "error")) {
         if (!is_trend_error(fitted)) stop(fitted)
@@ -651,7 +712,7 @@ run_fit <- function(plan, k, n) {
                                                        "; gene-wise dispersion estimates are used as final dispersions"),
                      DISPERSION_EXPLANATION)
         }
-        dds <- estimateSizeFactors(dds)
+        dds <- set_size_factors(dds)
         dds <- estimateDispersionsGeneEst(dds)
         dispersions(dds) <- S4Vectors::mcols(dds)[["dispGeneEst"]]
         fitted <- nbinomWaldTest(dds)
@@ -822,7 +883,8 @@ if (inherits(transformed, "error")) {
 } else {
     vst_mat <- SummarizedExperiment::assay(transformed)[kept_ids, samples, drop = FALSE]
 }
-warn_fallback <- c(if (any_dispersion_fallback) "dispersion_fit_fallback",
+warn_fallback <- c(if (sf_fallback) "size_factors_poscounts_fallback",
+                   if (any_dispersion_fallback) "dispersion_fit_fallback",
                    if (vst_small) "vst_small_matrix_fallback",
                    if (vst_log2) "vst_log2_fallback")
 
@@ -861,8 +923,11 @@ write_tsv(matrix_frame(normalized), table_path("normalized_counts.tsv"))
 write_tsv(matrix_frame(vst_mat), table_path("vst.tsv"))
 if (!is.null(vst_corrected)) write_tsv(matrix_frame(vst_corrected), table_path("vst_batch_corrected.tsv"))
 write_tsv(sample_metadata_frame, table_path("sample_metadata.tsv"))
-size_factors <- if (input_type == "txi") {
+size_factors <- if (input_type == "txi" && sf_type_used == "ratio") {
     DESeq2::estimateSizeFactorsForMatrix(counts(primary_dds) / SummarizedExperiment::assay(primary_dds, "avgTxLength"))
+} else if (input_type == "txi") {
+    # read back from the fit's normalization factors (DESeq2's estimateSizeFactors, type poscounts)
+    size_factors_in_norm_factors(primary_dds)
 } else {
     sizeFactors(primary_dds)
 }
@@ -889,8 +954,15 @@ add_artifact("normalized_counts", table_path("normalized_counts.tsv"), "table", 
 add_artifact("vst", table_path("vst.tsv"), "table", "tsv", "eda", "Variance-stabilised expression", vst_caption)
 if (!is.null(vst_corrected)) add_artifact("vst_batch_corrected", table_path("vst_batch_corrected.tsv"), "table", "tsv", "eda", "Batch-corrected VST", vst_corrected_caption)
 add_artifact("sample_metadata", table_path("sample_metadata.tsv"), "table", "tsv", "eda", "Sample metadata", "Metadata rows used, in matrix column order.")
-add_artifact("size_factors", table_path("size_factors.tsv"), "table", "tsv", "eda", "Size factors",
-             if (input_type == "txi") "Median-of-ratios size factors of counts divided by average transcript length." else "DESeq2 median-of-ratios size factors.")
+sf_caption <- if (sf_type_used == "ratio") {
+    if (input_type == "txi") "Median-of-ratios size factors of counts divided by average transcript length." else "DESeq2 median-of-ratios size factors."
+} else {
+    paste0(if (input_type == "txi") paste0("DESeq2 size factors of type poscounts with tximport length offsets, as held in the fit's normalization factors: ",
+                                           "median of ratios of counts divided by average transcript length to each gene's geometric mean over its positive raw counts, scaled to geometric mean 1.")
+           else "DESeq2 size factors of type poscounts: median of ratios to each gene's geometric mean over its positive counts, scaled to geometric mean 1.",
+           if (sf_fallback) " Used instead of the median of ratios because every gene has a zero count in at least one sample." else "")
+}
+add_artifact("size_factors", table_path("size_factors.tsv"), "table", "tsv", "eda", "Size factors", sf_caption)
 if (length(removed) > 0) add_artifact("samples_removed", table_path("samples_removed.tsv"), "table", "tsv", "eda", "Samples removed",
                                       "Metadata samples without a column in the count matrix, removed before fitting.")
 add_artifact("dds", file.path(bundle, paste0(prefix, ".dds.rds")), "data", "rds", "eda", "DESeq2 object",

@@ -3,7 +3,7 @@ process DESEQ2 {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-de:1.0.0"
+    container "ghcr.io/magic-analytics/magic-r-de:1.0.1"
 
     input:
     tuple val(meta), path(counts), path(txi), path(metadata), path(contrasts)

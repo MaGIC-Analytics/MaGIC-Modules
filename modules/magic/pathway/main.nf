@@ -3,7 +3,7 @@ process PATHWAY {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-enrich:1.0.0"
+    container "ghcr.io/magic-analytics/magic-r-enrich:1.0.1"
 
     input:
     tuple val(meta), path(results)

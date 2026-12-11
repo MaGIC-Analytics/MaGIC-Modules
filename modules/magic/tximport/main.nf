@@ -3,7 +3,7 @@ process TXIMPORT {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-de:1.0.0"
+    container "ghcr.io/magic-analytics/magic-r-de:1.0.1"
 
     input:
     tuple val(meta), path("quants/*")

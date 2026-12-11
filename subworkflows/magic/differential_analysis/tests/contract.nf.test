@@ -21,9 +21,10 @@ nextflow_workflow {
     def MAGIC = System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de'
     def MODULE_KEYS = ['deseq2', 'de_plots', 'pathway', 'gsva', 'wgcna', 'string_ppi']
     def DEFAULT_KEYS = ['deseq2', 'de_plots', 'pathway']
-    // The seven warning codes the default report template boxes (PLAN.md 14.11 items 7 and 15)
+    // The eight warning codes the default report template boxes (PLAN.md 14.11 items 7 and 15, 14.18 item 4)
     def BOXED = ['samples_missing_from_matrix', 'design_unfittable_after_drop', 'contrast_skipped_low_replicates',
-                 'contrast_skipped_unfittable_design', 'low_replication', 'dispersion_fit_fallback', 'vst_log2_fallback']
+                 'contrast_skipped_unfittable_design', 'low_replication', 'size_factors_poscounts_fallback',
+                 'dispersion_fit_fallback', 'vst_log2_fallback']
     def ID_CHARS = 'A-Za-z0-9_.-'
 
     def json = { Object p -> new groovy.json.JsonSlurper().parse(new File(p.toString())) }

@@ -10,9 +10,21 @@ description: |
   variable is categorical. `ext.args`: `--batch_col` (unset), `--alpha` (0.05),
   `--lfc_threshold` (0), `--shrink` (`ashr`, `apeglm` or `none`; default `ashr`),
   `--min_count` (10), `--min_samples` (default: smallest group of any contrast variable),
-  `--min_replicates` (2) and the flag `--allow_missing_samples` (remove metadata rows without
-  a matrix column instead of failing). Contrasts with too few replicates or whose design is no
-  longer fittable after removal are skipped and reported in the manifest warnings.
+  `--min_replicates` (2), `--sf_type` (`ratio` or `poscounts`; default `ratio`) and the flag
+  `--allow_missing_samples` (remove metadata rows without a matrix column instead of failing).
+  Contrasts with too few replicates or whose design is no longer fittable after removal are
+  skipped and reported in the manifest warnings.
+  Size factors: `ratio` is DESeq2's median of ratios. When every gene that passes the filter has
+  a zero count in at least one sample (sparse pseudobulk), the median of ratios cannot be
+  computed; `ratio` then falls back to `poscounts` (geometric means over each gene's positive
+  counts) for every fit of the run, with the manifest warning `size_factors_poscounts_fallback`.
+  `poscounts` is always used when requested, without a warning. The poscounts path is DESeq2's
+  own `estimateSizeFactors(dds, type = "poscounts")` on both branches; on the tximport branch
+  that is DESeq2 1.50's behaviour with an `avgTxLength` assay, whose geometric means come from
+  the raw counts while the ratios use the counts divided by the average transcript lengths, and
+  the size-factor table is read back from the fit's normalization factors. The manifest records
+  the requested type in `params.sf_type` and the type used in `metrics.sf_type_used` (null when
+  no gene passes the filter and no fit is made).
   DEG rule (the same in `deseq2`, `de/plots`, `pathway` and `string/ppi`): a gene is a DEG when
   `padj < --alpha`, `log2FoldChange` (unshrunk) is neither NA nor 0, and
   `|log2FoldChange| >= --lfc_threshold`; `n_up` / `n_down` in the DE summary and the manifest

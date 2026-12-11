@@ -93,6 +93,58 @@ nextflow_process {
         values.min()
     }
 
+    // DESeq2 size factors computed independently from a gene x sample count matrix (rows of
+    // doubles): "ratio" is exp(median over the genes without a zero of log x - mean log x);
+    // "poscounts" takes each gene's log geometric mean over its positive counts divided by the
+    // number of samples, uses the positive counts of every gene that is not all zero, and scales
+    // the result to geometric mean 1 (DESeq2 1.50 estimateSizeFactors(type = "poscounts")).
+    def medianOf = { List v ->
+        def s = v.sort(false)
+        int n = s.size()
+        n % 2 == 1 ? s[(n - 1).intdiv(2)] : (s[n.intdiv(2) - 1] + s[n.intdiv(2)]) / 2.0d
+    }
+    def expectedSizeFactors = { List rows, String type ->
+        int n = rows[0].size()
+        def used = type == 'ratio' ? rows.findAll { r -> r.every { it > 0 } } : rows.findAll { r -> r.any { it > 0 } }
+        def logGeo = used.collect { r -> r.findAll { it > 0 }.collect { Math.log(it as double) }.sum() / n }
+        def sf = (0..<n).collect { j ->
+            Math.exp(medianOf((0..<used.size()).findAll { g -> used[g][j] > 0 }.collect { g -> Math.log(used[g][j] as double) - logGeo[g] }))
+        }
+        if (type == 'poscounts') {
+            def gm = Math.exp(sf.collect { Math.log(it) }.sum() / n)
+            sf = sf.collect { it / gm }
+        }
+        sf
+    }
+    def sizeFactorsOf = { Object bundle -> tsv(table(bundle, 'size_factors.tsv')).collect { Double.parseDouble(it.size_factor) } }
+    def sameFactors = { List a, List b -> a.size() == b.size() && (0..<a.size()).every { Math.abs(a[it] / b[it] - 1) < 1e-9 } }
+
+    // SYN_SPARSE: 60 genes x 6 samples (PRJ042_S01 to S06, A A A B B B, batches b1 b2 b1 b2 b1 b2);
+    // gene i is 0 in sample (i mod 6), so every gene has a zero; genes 1 to 10 three times higher in B
+    def SPARSE_SAMPLES = (1..6).collect { String.format('PRJ042_S%02d', it) }
+    def sparseRows = {
+        def lib = [0.8d, 1.0d, 1.3d, 0.9d, 1.1d, 1.5d]
+        (1..60).collect { i ->
+            (0..5).collect { j ->
+                if (i % 6 == j) return 0
+                double base = 40 + (i * 37) % 200
+                double fold = (i <= 10 && j >= 3) ? 3 : 1
+                Math.round(base * fold * lib[j] * (1 + (((i * 13 + j * 7) % 11) - 5) / 50.0d)) as int
+            }
+        }
+    }
+    def writeSparse = { Object launch ->
+        def rows = sparseRows()
+        def lines = [(['gene_id', 'gene_name'] + SPARSE_SAMPLES).join('\t')] +
+            (0..<rows.size()).collect { g -> ([String.format('GENE%02d', g + 1), String.format('GENE%02d', g + 1)] + rows[g]).join('\t') }
+        [counts  : writeDesign(launch, 'syn_sparse.counts.tsv', lines.join('\n') + '\n'),
+         meta    : writeDesign(launch, 'syn_sparse.metadata.csv', csv(['sample', 'condition', 'batch'],
+                       (0..5).collect { [SPARSE_SAMPLES[it], it < 3 ? 'A' : 'B', it % 2 == 0 ? 'b1' : 'b2'] })),
+         contrast: writeDesign(launch, 'syn_sparse.contrasts.csv', [CONTRASTS_HEADER,
+                       'B_vs_A,condition,A,B,,', 'B_vs_A_batch,condition,A,B,~ batch + condition,'].join('\n') + '\n')]
+    }
+    def warningCount = { Object bundle, String code -> errLines(bundle).count { it.startsWith("DESEQ2 WARNING: ${code} ") } }
+
     // Structure snapshot of a bundle: no checksum of numeric content (PLAN 14.6; brief 5 item 16)
     def md5 = { String s -> java.security.MessageDigest.getInstance('MD5').digest(s.getBytes('UTF-8')).encodeHex().toString() }
     def structure = { Object bundle ->
@@ -170,6 +222,9 @@ nextflow_process {
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.status == 'ok' && m.status_reason == null },
                 { assert m.params.input_type == 'counts' },
+                { assert m.params.sf_type == 'ratio' && m.metrics.sf_type_used == 'ratio' },
+                { assert !m.warnings.contains('size_factors_poscounts_fallback') },
+                { assert m.artifacts.find { it.id == 'deseq2.size_factors' }.caption == 'DESeq2 median-of-ratios size factors.' },
                 { assert m.params.lfc_threshold == 0 },
                 { assert m.artifacts.findAll { it.kind == 'de_table' }.every { it.caption.endsWith(' down at padj < 0.05.') } },
                 { assert m.params.min_replicates == 2 },
@@ -269,6 +324,8 @@ nextflow_process {
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.params.input_type == 'txi' },
+                { assert m.params.sf_type == 'ratio' && m.metrics.sf_type_used == 'ratio' },
+                { assert !m.warnings.contains('size_factors_poscounts_fallback') },
                 { assert m.warnings.contains('vst_small_matrix_fallback') },
                 { assert m.warnings.contains('low_replication:RAP1_UNINDUCED_vs_WT') },
                 { assert sf.size() == 5 && sf.every { r -> def v = num(r.size_factor); v != null && !v.isNaN() && !v.isInfinite() && v > 0 } },
@@ -1028,6 +1085,7 @@ nextflow_process {
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.status == 'empty' && m.status_reason == 'no_genes_pass_filter' },
+                { assert m.params.sf_type == 'ratio' && m.metrics.containsKey('sf_type_used') && m.metrics.sf_type_used == null },
                 { assert process.out.results == [] },
                 { assert resultFiles(b) == [] },
                 { assert new File(table(b, 'normalized_counts.tsv')).readLines() == [header] },
@@ -1158,6 +1216,202 @@ nextflow_process {
                 { assert explained('vst_log2_fallback') },
                 { assert vst.every { r -> samples.every { s -> Math.abs(num(r[s]) - Math.log(num(norm[r.gene_id][s]) + 1) / Math.log(2)) < 1e-6 } } },
                 { assert res.every { r -> def p = num(r.pvalue); p != null && !p.isNaN() && !p.isInfinite() } }
+            )
+        }
+    }
+
+    test("synthetic - every gene has a zero - ratio falls back to poscounts") {
+        def f
+        setup { f = writeSparse(launchDir) }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = [ [ id:'test' ], file('${f.counts}', checkIfExists: true), [],
+                    file('${f.meta}', checkIfExists: true), file('${f.contrast}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def err = errLines(b)
+            def i = err.findIndexOf { it.startsWith('DESEQ2 WARNING: size_factors_poscounts_fallback - ') }
+            def sf = sizeFactorsOf(b)
+            def caption = m.artifacts.find { it.id == 'deseq2.size_factors' }.caption
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert m.params.sf_type == 'ratio' && m.metrics.sf_type_used == 'poscounts' },
+                { assert m.warnings.count { it == 'size_factors_poscounts_fallback' } == 1 },
+                // PLAN.md 14.11 item 13 order: the fallback codes, this one first
+                { assert m.warnings.indexOf('size_factors_poscounts_fallback') < m.warnings.indexOf('vst_small_matrix_fallback') },
+                { assert !m.warnings.any { it.startsWith('low_replication') || it.startsWith('contrast_skipped_') } },
+                // announced once although the run makes two fits
+                { assert fitLines(b).size() == 2 },
+                { assert warningCount(b, 'size_factors_poscounts_fallback') == 1 },
+                { assert i >= 0 && err[i].contains('every one of the 60 genes') && err[i + 1].startsWith('    ') && err[i + 2].startsWith('    ') },
+                { assert tsv(table(b, 'size_factors.tsv')).collect { it.sample } == SPARSE_SAMPLES },
+                { assert sf.every { v -> !v.isNaN() && !v.isInfinite() && v > 0 } },
+                { assert sameFactors(sf, expectedSizeFactors(sparseRows(), 'poscounts')) },
+                { assert caption.contains('type poscounts') && caption.contains('every gene has a zero count') },
+                { assert resultFiles(b) == ['test.B_vs_A.deseq2.results.tsv', 'test.B_vs_A_batch.deseq2.results.tsv'] },
+                { assert tsv(table(b, 'B_vs_A.deseq2.results.tsv')).size() == 60 },
+                { assert tsv(table(b, 'normalized_counts.tsv')).size() == 60 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("synthetic - every gene has a zero - sf_type poscounts") {
+        def f
+        setup { f = writeSparse(launchDir) }
+        when {
+            params { module_args = '--sf_type poscounts' }
+            process {
+                """
+                input[0] = [ [ id:'test' ], file('${f.counts}', checkIfExists: true), [],
+                    file('${f.meta}', checkIfExists: true), file('${f.contrast}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def caption = m.artifacts.find { it.id == 'deseq2.size_factors' }.caption
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.params.sf_type == 'poscounts' && m.metrics.sf_type_used == 'poscounts' },
+                { assert !m.warnings.contains('size_factors_poscounts_fallback') },
+                { assert warningCount(b, 'size_factors_poscounts_fallback') == 0 },
+                // the same size factors as the fallback of the default run
+                { assert sameFactors(sizeFactorsOf(b), expectedSizeFactors(sparseRows(), 'poscounts')) },
+                { assert caption.contains('type poscounts') && !caption.contains('every gene has a zero count') },
+                { assert resultFiles(b) == ['test.B_vs_A.deseq2.results.tsv', 'test.B_vs_A_batch.deseq2.results.tsv'] },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - counts only - sf_type poscounts") {
+        // an ordinary matrix: no kept gene has a zero, so poscounts equals the median of ratios
+        // scaled to geometric mean 1 (DESeq2 scales poscounts size factors, not ratio ones)
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--sf_type poscounts' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def kept = tsv(table(b, 'normalized_counts.tsv')).collect { it.gene_id } as Set
+            // the staged input matrix, rounded as R's round() does (half to even)
+            def input = tsv(new File(new File(b.toString()).parentFile, 'SRP254919.salmon.merged.gene_counts.top1000cov.tsv'))
+            def rows = input.findAll { it.gene_id in kept }.collect { r -> SRP.collect { s -> Math.rint(Double.parseDouble(r[s])) } }
+            def ratio = expectedSizeFactors(rows, 'ratio')
+            def ratioGm = Math.exp(ratio.collect { Math.log(it) }.sum() / ratio.size())
+            def sf = sizeFactorsOf(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.params.sf_type == 'poscounts' && m.metrics.sf_type_used == 'poscounts' },
+                { assert !m.warnings.contains('size_factors_poscounts_fallback') },
+                { assert rows.size() == kept.size() && rows.every { r -> r.every { it > 0 } } },
+                { assert sameFactors(sf, expectedSizeFactors(rows, 'poscounts')) },
+                { assert sameFactors(sf, ratio.collect { it / ratioGm }) },
+                { assert !sameFactors(sf, ratio) },
+                { assert resultFiles(b) == ['test.hND6_vs_mCherry.deseq2.results.tsv'] }
+            )
+        }
+    }
+
+    test("saccharomyces_cerevisiae - txi - every gene has a zero - fallback") {
+        // module-local fixture salmon_every_gene_zero/ (tests/fixtures/README.md); no network
+        def metaFile
+        def con
+        def tx2gene
+        setup {
+            def quant = "${moduleTestDir}/fixtures/salmon_every_gene_zero"
+            def ids = new File("${quant}/PRJ042_S01/quant.sf").readLines().drop(1).collect { it.split('\t')[0] }
+            tx2gene = writeDesign(launchDir, 'tx2gene.tsv', "transcript_id\tgene_id\tgene_name\n" + ids.collect { "${it}\t${it}\t${it}" }.join('\n') + '\n')
+            metaFile = writeDesign(launchDir, 'metadata.csv', csv(['sample', 'condition'], [
+                ['PRJ042_S01', 'C'], ['PRJ042_S02', 'B'], ['PRJ042_S03', 'B'], ['PRJ042_S04', 'A'], ['PRJ042_S05', 'A']]))
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'B_vs_A,condition,A,B,,'].join('\n') + '\n')
+            run("TXIMPORT") {
+                script "../../tximport/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'test' ], files('${quant}/*', type: 'dir') ]
+                    input[1] = [ [ id:'genome' ], file('${tx2gene}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = TXIMPORT.out.counts.join(TXIMPORT.out.txi).map { meta, counts, txi ->
+                    [ meta, counts, txi, file('${metaFile}', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                }
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def sf = tsv(table(b, 'size_factors.tsv'))
+            def caption = m.artifacts.find { it.id == 'deseq2.size_factors' }.caption
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.params.input_type == 'txi' },
+                { assert m.params.sf_type == 'ratio' && m.metrics.sf_type_used == 'poscounts' },
+                { assert m.warnings.count { it == 'size_factors_poscounts_fallback' } == 1 },
+                { assert warningCount(b, 'size_factors_poscounts_fallback') == 1 },
+                { assert sf.collect { it.sample } == (1..5).collect { String.format('PRJ042_S%02d', it) } },
+                { assert sf.every { r -> def v = num(r.size_factor); v != null && !v.isNaN() && !v.isInfinite() && v > 0 } },
+                { assert caption.startsWith('DESeq2 size factors of type poscounts with tximport length offsets') },
+                // the values of a direct DESeq2::estimateSizeFactors(dds, type = "poscounts") on the same dataset (fixtures README)
+                { assert sameFactors(sf.collect { num(it.size_factor) }, [0.812172971844420d, 0.957644430223366d, 1.932740083653777d, 1.086127253629940d, 0.612481556236746d]) },
+                { assert resultFiles(b) == ['test.B_vs_A.deseq2.results.tsv'] },
+                { assert tsv(table(b, 'B_vs_A.deseq2.results.tsv')).size() > 0 },
+                { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("mus_musculus - invalid sf_type fails") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--sf_type iterate' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains("DESEQ2 input error: --sf_type must be ratio or poscounts; got 'iterate'") }
             )
         }
     }

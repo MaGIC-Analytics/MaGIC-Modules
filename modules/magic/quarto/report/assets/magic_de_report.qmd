@@ -249,6 +249,12 @@ if (!is.null(deseq2)) {
     skip_box("low_replication", "Low replication",
              "These contrasts were tested with fewer than 3 samples in a group; fold changes and p-values are imprecise:")
   }
+  if (has("size_factors_poscounts_fallback")) {
+    box("size_factors_poscounts_fallback", "Size factors computed with the poscounts method", c(
+      "Every gene had a zero count in at least one sample, so the DESeq2 median-of-ratios size factors could not be computed; the poscounts method (geometric means over the positive counts of each gene) was used instead.",
+      "This is expected for sparse counts such as pseudobulk from single-cell or spatial data.",
+      "On bulk RNA-seq it usually means that a sample has very few reads; check the read counts of the samples."))
+  }
   if (has("dispersion_fit_fallback")) {
     box("dispersion_fit_fallback", "Dispersion trend could not be fitted", c(
       "The dispersion trend could not be fitted, so DESeq2 used gene-wise dispersion estimates without trend shrinkage.",

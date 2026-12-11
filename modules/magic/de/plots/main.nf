@@ -3,7 +3,7 @@ process DE_PLOTS {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-de:1.0.0"
+    container "ghcr.io/magic-analytics/magic-r-de:1.0.1"
 
     input:
     tuple val(meta), path(vst), path(vst_batch_corrected), path(normalized_counts), path(sample_metadata), path(contrasts), path(results)

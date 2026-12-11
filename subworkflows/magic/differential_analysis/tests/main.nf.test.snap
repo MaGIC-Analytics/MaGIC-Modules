@@ -491,7 +491,8 @@
                             "min_samples": 3,
                             "min_replicates": 2,
                             "allow_missing_samples": false,
-                            "input_type": "counts"
+                            "input_type": "counts",
+                            "sf_type": "ratio"
                         },
                         "artifacts": [
                             {
@@ -586,6 +587,7 @@
                         "metrics": {
                             "n_samples": 6,
                             "n_genes": 1000,
+                            "sf_type_used": "ratio",
                             "contrasts": [
                                 {
                                     "contrast_id": "hND6_vs_mCherry",
@@ -698,7 +700,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-10T21:43:37.711034567",
+        "timestamp": "2026-12-11T13:13:44.333306408",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -929,7 +931,8 @@
                             "min_samples": 3,
                             "min_replicates": 2,
                             "allow_missing_samples": false,
-                            "input_type": "counts"
+                            "input_type": "counts",
+                            "sf_type": "ratio"
                         },
                         "artifacts": [
                             {
@@ -1024,6 +1027,7 @@
                         "metrics": {
                             "n_samples": 6,
                             "n_genes": 700,
+                            "sf_type_used": "ratio",
                             "contrasts": [
                                 {
                                     "contrast_id": "treated_vs_control",
@@ -1326,7 +1330,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-10T21:43:03.592197216",
+        "timestamp": "2026-12-11T13:13:12.663251615",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1557,7 +1561,8 @@
                             "min_samples": 3,
                             "min_replicates": 2,
                             "allow_missing_samples": false,
-                            "input_type": "counts"
+                            "input_type": "counts",
+                            "sf_type": "ratio"
                         },
                         "artifacts": [
                             {
@@ -1652,6 +1657,7 @@
                         "metrics": {
                             "n_samples": 6,
                             "n_genes": 700,
+                            "sf_type_used": "ratio",
                             "contrasts": [
                                 {
                                     "contrast_id": "treated_vs_control",
@@ -1954,7 +1960,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-10T21:43:21.73621653",
+        "timestamp": "2026-12-11T13:13:29.059236137",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -2106,7 +2112,8 @@
                             "min_samples": 3,
                             "min_replicates": 4,
                             "allow_missing_samples": false,
-                            "input_type": "counts"
+                            "input_type": "counts",
+                            "sf_type": "ratio"
                         },
                         "artifacts": [
                             {
@@ -2190,6 +2197,7 @@
                         "metrics": {
                             "n_samples": 6,
                             "n_genes": 1000,
+                            "sf_type_used": "ratio",
                             "contrasts": [
                                 
                             ],
@@ -2417,7 +2425,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-10T21:44:29.683134465",
+        "timestamp": "2026-12-11T13:14:35.555868729",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
