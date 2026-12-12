@@ -128,7 +128,14 @@ nextflow_process {
             def expected = embeddable(dirs)
             def arts = artifactHooks(s)
             def pngs = dirs.collectMany { d -> new groovy.json.JsonSlurper().parse(new File(d, 'manifest.json')).artifacts.findAll { it.format == 'png' } }
+            // The task directory is a Quarto project that quarto render walks at start-up, skipping
+            // only hidden paths, so scratch folders must be hidden (a visible tmp/ failed on a cluster
+            // file system). The only visible folder may be the staged bundles/.
+            def taskDir = new File(process.out.html[0][1].toString()).parentFile
+            def visibleDirs = taskDir.listFiles().findAll { it.isDirectory() && !it.name.startsWith('.') }.collect { it.name }.sort()
             assertAll(
+                { assert new File(taskDir, '.tmp').isDirectory() },
+                { assert visibleDirs == ['bundles'] : "visible folders in the task directory: ${visibleDirs}" },
                 { assert process.success },
                 { assert new File(process.out.html[0][1].toString()).name == 'PRJ042.html' },
                 { assert s.contains('MAGIC apptainer replay') && s.contains('PRJ042 synthetic') },

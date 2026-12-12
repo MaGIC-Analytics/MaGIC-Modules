@@ -20,8 +20,11 @@ process QUARTO_REPORT {
     prefix = task.ext.prefix ?: "${meta.id}"
     args = task.ext.args ?: ''
     """
+    # The task directory is a Quarto project (_quarto.yml below), and quarto render walks it for
+    # input files at start-up, skipping only hidden paths. Every folder that changes during the
+    # render must therefore be hidden: a visible tmp/ raced with that walk on a cluster file system.
     export HOME="\$PWD"
-    export TMPDIR="\$PWD/tmp"
+    export TMPDIR="\$PWD/.tmp"
     export XDG_CACHE_HOME="\$PWD/.cache"
     export XDG_DATA_HOME="\$PWD/.local/share"
     export XDG_RUNTIME_DIR="\$PWD/.run"

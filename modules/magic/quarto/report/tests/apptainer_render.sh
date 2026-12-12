@@ -9,7 +9,8 @@
 #      $WS/.nfx-home/apptainer/task_07/, and nothing the first run produced;
 #   3. runs it with apptainer exec --cleanenv --no-home on the read-only image;
 #   4. applies the self-containment checks of the task 07 brief (section 6) to the HTML and checks
-#      that the redirect directories tmp, .cache, .local/share and .run were created there.
+#      that the redirect directories .tmp, .cache, .local/share and .run were created there (all
+#      hidden: Quarto's project walk skips only hidden paths) and that no tmp/ was.
 # Exit status 0 and the HTML path on standard output on success; non-zero on any failure.
 #
 # Environment (all optional): WS (default: derived from this file's location), NFT_WORKDIR
@@ -62,9 +63,10 @@ fi
     || { tail -n 40 "$dir/replay.log" >&2; die "the task script failed under Apptainer (log: $dir/replay.log)"; }
 
 # 4. checks
-for d in tmp .cache .local/share .run; do
+for d in .tmp .cache .local/share .run; do
     [[ -d "$dir/$d" ]] || die "redirect directory $d was not created in $dir"
 done
+[[ ! -e "$dir/tmp" ]] || die "a visible tmp/ was created in $dir (Quarto's project walk would enter it)"
 mapfile -t htmls < <(find "$dir" -maxdepth 1 -name '*.html')
 [[ ${#htmls[@]} -eq 1 ]] || die "expected exactly one HTML file in $dir, found ${#htmls[@]}"
 [[ ! -e "$dir/report_files" ]] || die "report_files/ was left beside the report"
