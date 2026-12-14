@@ -63,7 +63,8 @@ input:
       description: |
         Expression input per analysis. `counts` is a gene count matrix (tab-separated:
         `gene_id`, `gene_name`, one column per sample); `txi` is the tximport list written by
-        `TXIMPORT` (`*.txi.rds`), or `[]` for a counts-only run (pseudobulk).
+        `TXIMPORT` (`*.txi.rds`), or `[]` for a counts-only run (pseudobulk). `counts` also goes
+        to `DE_PLOTS`, which uses it for the expression status of the requested genes.
         Structure: [ val(meta), path(counts), path(txi) ]
       pattern: "*.{tsv,rds}"
   - ch_design:

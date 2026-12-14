@@ -5,14 +5,27 @@ description: |
   bundle directories written by the magic downstream modules (`deseq2`, `de_plots`, `pathway`,
   `gsva`, `wgcna`, `string_ppi`), with Quarto and the knitr engine. The default template,
   `assets/magic_de_report.qmd`, is driven only by each bundle's `manifest.json` (schema 1.0) and
-  reads only the files its artifacts list. It opens with plain-language warning boxes for removed
-  samples (named), contrasts skipped for too few replicates or an unfittable design, low
-  replication, an unfittable design, and the two small-matrix fallbacks of DESeq2; then an
-  overview, one status block per bundle (`skipped` and `empty` bundles show their status line
-  only), and the embedded artifacts by section (`eda`, `contrast`, `multi_contrast`, `pathway`,
-  `gsva`, `wgcna`, `string_ppi`, then unknown sections). PNG plots are embedded as base64 images;
-  TSV tables of at most 30 columns become interactive tables of at most the first 1000 rows;
-  other artifacts are listed with their bundle-relative path.
+  reads only the files its artifacts list. Layout (task 18): MaGIC branding (wordmark, lock-up,
+  favicon, Yantramanav typeface, all embedded), light and dark themes with a toggle that follows
+  the reader's system setting; the plain-language warning boxes for removed samples (named),
+  contrasts skipped for too few replicates or an unfittable design, low replication, an
+  unfittable design and the small-matrix fallbacks of DESeq2; an introduction; an overview with
+  the differential-expression summary above a module table (green check: completed, amber
+  warning sign: ran without a result, dash: skipped or not run; each with a text alternative)
+  whose rows open each module's folded details; exploratory analysis led by an interactive PCA
+  (plotly; VST or batch-corrected VST from the `de_plots` coordinate tables, labels on hover or
+  all, optional group outlines), the sample-distance heatmap and the expression tables in pill
+  navigation; requested genes with their expression status; differential expression, pathway
+  enrichment and STRING under one synchronised contrast navigation (pills, a dropdown above six
+  contrasts), with nested pills for top-DEG figures and gene-set databases; across contrasts
+  (Venn up to four DEG sets, else UpSet); GSVA by database; WGCNA with the heatmap first and the
+  rest folded. Every section has a descriptive text block; all text blocks are in one marked
+  place of the template (TEXT BLOCKS), each `{placeholder}` is filled from the manifests and an
+  unknown placeholder fails the render naming the block. Artifacts no section claims are shown
+  under "Further results", so none is dropped. PNG plots are embedded as base64 images on a
+  white card; TSV tables of at most 30 columns become interactive tables of at most the first
+  1000 rows; other artifacts are listed with their bundle-relative path. The branding files are
+  in `assets/branding/` and are embedded into the template by `assets/branding/embed_branding.py`.
 
   Apptainer-safe: the script sets `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and
   `XDG_RUNTIME_DIR` inside the task directory, writes a minimal `_quarto.yml`, and renders a copy
@@ -20,7 +33,7 @@ description: |
   It never consumes MultiQC output or a collated versions file (its versions output feeds the
   pipeline-wide versions channel that MultiQC waits for).
 
-  `ext.args`: `--title` (default `MAGIC RNA-seq differential expression report`) and
+  `ext.args`: `--title` (default `MaGIC RNA-seq differential expression report`) and
   `--subtitle` (default empty); each value must match `^[A-Za-z0-9 _.,:()/+-]{0,120}$`; any other
   option is an error.
 keywords:
@@ -75,7 +88,9 @@ input:
         template emits these HTML hooks, on which tests assert: one element per bundle with
         `data-magic-module="<module_key>"` and `data-magic-status="<status>"`; an element with
         `data-magic-artifact="<artifact id>"` around every embedded artifact (PNG plots and TSV
-        tables of at most 30 columns, not listed-only files); and one warning box per
+        tables of at most 30 columns, not listed-only files); one element per rendered text
+        block with `data-magic-text="<block name>"`; `data-magic-interactive-plot="pca"` around
+        the interactive PCA; and one warning box per
         condition with `data-magic-warning="<code>"` (`samples_missing_from_matrix`,
         `design_unfittable_after_drop`, `contrast_skipped_low_replicates`,
         `contrast_skipped_unfittable_design`, `low_replication`,

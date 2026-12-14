@@ -1,0 +1,14 @@
+---
+title: "`r params$title`"
+engine: knitr
+format:
+  html:
+    embed-resources: true
+    theme: flatly
+params:
+  title: "Web font"
+  subtitle: ""
+  bundles_dir: "bundles"
+---
+
+The flatly theme imports its web font from a remote address: a negative case for the self-containment check.

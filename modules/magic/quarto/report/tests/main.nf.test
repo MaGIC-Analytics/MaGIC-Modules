@@ -48,24 +48,116 @@ nextflow_process {
     }
     def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
 
-    // Self-containment checks of the brief (section 6)
-    def selfContained = { String h, boolean sizeFloor ->
-        def bad = []
+    // Self-containment (brief of task 7 section 6; task 18 ruling 9). Returns the list of problems.
+    // 1. No src/href of a resource tag outside data: and #.
+    // 2. Embedded third-party library scripts are identified positively by their banner (name and
+    //    version) and left out of the pattern search, because their code names remote addresses it
+    //    never uses here (plotly.js: a mapbox 'file:' regex and the default topojsonURL on a CDN).
+    //    For each one found, what it would fetch is excluded instead: every plotly widget has only
+    //    scatter traces and no geo or mapbox layout, the only plotly features that load resources.
+    // 3. The external-resource patterns are searched in everything else (data: URIs stripped).
+    // 4. CSS in data: URIs (decoded) and in <style> elements has no @import and no remote url(.
+    def LIBRARY_BANNERS = ['plotly.js v2.25.2': /(?s)\A\s*\/\*\*\s*\*\s*plotly\.js v2\.25\.2\s/]
+    def cssProblems = { String css, String where ->
+        def out = []
+        if (css =~ /@import/) out << "@import in ${where}".toString()
+        if (css =~ /url\(\s*["']?\s*(?:https?:)?\/\//) out << "remote url( in ${where}".toString()
+        out
+    }
+    def selfContainedProblems = { String h, boolean sizeFloor ->
+        def problems = []
         (h =~ /<(?:script|link|img|iframe|source|embed|object)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']/).each { m ->
-            if (!(m[1].startsWith('data:') || m[1].startsWith('#'))) bad << m[1]
+            if (!(m[1].startsWith('data:') || m[1].startsWith('#'))) problems << "external src/href ${m[1]}".toString()
         }
-        assert bad == [] : "external src/href: ${bad.take(5)}"
-        def s = stripData(h)
+        def libraries = []
+        def rest = new StringBuilder()
+        int last = 0
+        def scripts = (h =~ /(?s)<script>(.*?)<\/script>/)
+        while (scripts.find()) {
+            def body = scripts.group(1)
+            def lib = LIBRARY_BANNERS.find { name, re -> (body =~ re).find() }
+            if (lib) {
+                libraries << lib.key
+                rest.append(h, last, scripts.start(1))
+                last = scripts.end(1)
+            }
+        }
+        rest.append(h, last, h.length())
+        if (libraries.any { it.startsWith('plotly.js') }) {
+            (h =~ /(?s)<script type="application\/json" data-for="([^"]*)">(.*?)<\/script>/).each { m ->
+                def x = new groovy.json.JsonSlurper().parseText(m[2]).x
+                if (x instanceof Map && x.containsKey('layout') && x.containsKey('data')) {
+                    if (!x.data.every { it.type == 'scatter' }) problems << "plotly widget ${m[1]} has a trace other than scatter".toString()
+                    if (x.layout.keySet().any { it.startsWith('geo') || it.startsWith('mapbox') || it.startsWith('map') }) problems << "plotly widget ${m[1]} has a map layout".toString()
+                }
+            }
+        }
+        def s = stripData(rest.toString())
         // 'file:' alone hits embedded library code (Bootstrap Icons '.bi-file::before', jQuery's
         // 'file:!0'); a file URI always has 'file:/', so the pattern is narrowed to that.
         ['file:/', 'url(http', 'url("http', "url('http", 'fonts.googleapis', 'cdn.', 'report_files/', 'bundles/'].each { p ->
-            assert !s.contains(p) : "HTML contains ${p}"
+            if (s.contains(p)) problems << "HTML contains ${p}".toString()
         }
+        (h =~ /data:text\/css(;base64)?,([^"'\s)]*)/).each { m ->
+            def css = m[1] ? new String(m[2].decodeBase64(), 'UTF-8') : java.net.URLDecoder.decode(m[2].replace('+', '%2B'), 'UTF-8')
+            problems.addAll(cssProblems(css, 'a data: stylesheet'))
+        }
+        (stripData(h) =~ /(?s)<style[^>]*>(.*?)<\/style>/).each { m -> problems.addAll(cssProblems(m[1], 'a <style> element')) }
         def ws = System.getenv('MAGIC_WS')
-        if (ws) { assert !s.contains(ws) : 'HTML contains the workspace path' }
-        if (sizeFloor) { assert h.length() > 100 * 1024 : "HTML is only ${h.length()} bytes" }
+        if (ws && s.contains(ws)) problems << 'HTML contains the workspace path'
+        if (sizeFloor && h.length() <= 100 * 1024) problems << "HTML is only ${h.length()} bytes".toString()
+        problems
+    }
+    def selfContained = { String h, boolean sizeFloor ->
+        def problems = selfContainedProblems(h, sizeFloor)
+        assert problems == [] : "not self-contained: ${problems.take(5)}"
         true
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Task 18 structure readers. Text blocks are found by their hook data-magic-text="<name>";
+    // their wording is never asserted (the user edits it).
+    // ---------------------------------------------------------------------------------------
+    def textHooks = { String s -> (s =~ /data-magic-text="([a-z_0-9]+)"/).collect { m -> m[1] } }
+    // the block names of the template's TEXT list (as edited), read from the template itself
+    def textBlockNames = { Object dir ->
+        def t = new File("${dir}/assets/magic_de_report.qmd").text
+        def region = t.substring(t.indexOf('\nTEXT <- list('), t.indexOf('\nCLAUSE <- list('))
+        (region =~ /(?m)^  ([a-z_0-9]+) = c\(/).collect { m -> m[1] }
+    }
+    // text of each block as rendered: no {placeholder} may be left
+    def unfilled = { String s ->
+        (s =~ /(?s)data-magic-text="([a-z_0-9]+)"(.*?)<\/div>/).findAll { m -> (m[2] =~ /\{[^{}<>]*\}/).find() }.collect { m -> m[1] }
+    }
+    // overview table icons: [status class, text alternative] per row, in row order
+    def statusIcons = { String page ->
+        def open = (page =~ /<table class="[^"]*\bmagic-modules-table\b[^"]*">/)
+        int start = open.find() ? open.start() : -1
+        def s = start < 0 ? '' : page.substring(start, page.indexOf('</table>', start))
+        (s =~ /magic-status-icon magic-status-([a-z]+)" aria-hidden="true">[^<]*<\/span>\s*<span class="visually-hidden">([^<]*)<\/span>/).collect { m -> [m[1], m[2]] }
+    }
+    // class attribute of every module detail panel
+    def detailClasses = { String s -> (s =~ /data-magic-module="[^"]*" data-magic-status="[^"]*" class="([^"]*)"/).collect { m -> m[1] } }
+    // tab titles of every contrast tabset (group "contrast"), in document order
+    def contrastTabsets = { String s ->
+        def out = []
+        def mm = (s =~ /(?s)<div class="panel-tabset nav-pills" data-group="contrast">\s*<ul[^>]*>(.*?)<\/ul>/)
+        while (mm.find()) out << (mm.group(1) =~ /<a [^>]*>([^<]*)<\/a>/).collect { m -> m[1] }
+        out
+    }
+    def themeToggle = { String h -> h.contains('quarto-color-scheme-toggle') && h.contains('data-mode="dark"') }
+    def pcaWidget = { String h ->
+        def m = (h =~ /(?s)<script type="application\/json" data-for="magic-pca">(.*?)<\/script>/)
+        m.find() ? new groovy.json.JsonSlurper().parseText(m.group(1)).x : null
+    }
+    def writeFile = { Object launch, String name, String text ->
+        def dir = new File("${launch}/inputs")
+        dir.mkdirs()
+        def f = new File(dir, name)
+        f.text = text
+        f.toString()
+    }
+    def sha256 = { byte[] b -> java.security.MessageDigest.getInstance('SHA-256').digest(b).encodeHex().toString() }
 
     // Embeddable artifacts of the ok bundles: PNG plots and TSV tables of at most 30 columns
     def embeddable = { List bundleDirs ->
@@ -150,6 +242,12 @@ nextflow_process {
                 { assert ['gsva.gsva_summary_table', 'wgcna.soft_threshold_table', 'wgcna.module_eigengene_table',
                           'wgcna.module_trait_table', 'wgcna.wgcna_summary_table', 'string_ppi.ppi_summary_table'].every { it in arts } },
                 { assert selfContained(h, true) },
+                // task 18: icons with text alternatives, folded details, theme toggle, synchronised navigation, text blocks
+                { assert statusIcons(s) == [['ok', 'Completed']] * 6 },
+                { assert detailClasses(s).size() == 6 && detailClasses(s).every { it.split(' ').contains('collapse') && !it.split(' ').contains('show') } },
+                { assert themeToggle(h) },
+                { assert contrastTabsets(s).size() == 3 && contrastTabsets(s).every { it == ['treatedA_vs_control', 'treatedB_vs_control'] } },
+                { assert textHooks(s).every { it in textBlockNames(moduleDir) } && unfilled(s) == [] },
                 { assert snapshot(process.out.versions, new File(process.out.html[0][1].toString()).name).match() }
             )
         }
@@ -189,6 +287,10 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert moduleHooks(s) == [['deseq2', 'ok'], ['pathway', 'empty'], ['wgcna', 'skipped']] },
+                // present modules in order, then the known modules without a bundle; "ran, no result" is amber
+                { assert statusIcons(s) == [['ok', 'Completed'], ['empty', 'Ran, no result'], ['skipped', 'Skipped'],
+                                            ['absent', 'Not run'], ['absent', 'Not run'], ['absent', 'Not run']] },
+                { assert !s.contains('magic-status-icon magic-status-failed') },
                 { assert plain(s).contains('too_few_samples') && plain(s).contains('no_enriched_sets') },
                 { assert artifactHooks(s).every { it.startsWith('deseq2.') } },
                 { assert artifactHooks(s).sort(false) == embeddable([MAGIC + '/fixtures/bundles_synthetic/ok/PRJ042.deseq2']).sort(false) }
@@ -296,8 +398,8 @@ nextflow_process {
             def s = stripData(htmlOf(process))
             assertAll(
                 { assert process.success },
-                { assert s.contains('<title>MAGIC RNA-seq differential expression report</title>') },
-                { assert s.contains('MAGIC RNA-seq differential expression report') }
+                { assert s.contains('<title>MaGIC RNA-seq differential expression report</title>') },
+                { assert s.contains('MaGIC RNA-seq differential expression report') }
             )
         }
     }
@@ -414,6 +516,173 @@ nextflow_process {
         }
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Task 18: the reworked report
+    // ---------------------------------------------------------------------------------------
+
+    test("interactive report - every section") {
+        // module-local deseq2 and de_plots with PCA coordinate tables of both matrices, requested-gene
+        // statuses and five contrasts; the shared ok pathway, gsva, wgcna and string_ppi bundles
+        when {
+            params { module_args = '' }
+            process {
+                inputs('PRJ042', [local(moduleTestDir, 'bundles/interactive/PRJ042.deseq2'), local(moduleTestDir, 'bundles/interactive/PRJ042.de_plots')] +
+                       ['pathway', 'gsva', 'wgcna', 'string_ppi'].collect { k -> okBundle(k) }, template(moduleDir))
+            }
+        }
+        then {
+            def h = htmlOf(process)
+            def s = stripData(h)
+            def fixtureDir = "${moduleTestDir}/fixtures/bundles/interactive"
+            def dirs = ["${fixtureDir}/PRJ042.deseq2", "${fixtureDir}/PRJ042.de_plots"] + ['pathway', 'gsva', 'wgcna', 'string_ppi'].collect { k -> MAGIC + '/fixtures/bundles_synthetic/ok/PRJ042.' + k }
+            def arts = artifactHooks(s)
+            def pca = pcaWidget(h)
+            def tabsets = contrastTabsets(s)
+            def five = ['treatedA_vs_control', 'treatedB_vs_control', 'treated_vs_control', 'control_vs_treated', 'batch_b2_vs_b1']
+            assertAll(
+                { assert process.success },
+                { assert moduleHooks(s) == OK_KEYS.collect { k -> [k, 'ok'] } },
+                { assert arts.sort(false) == embeddable(dirs).sort(false) },
+                // every text block of the template is rendered once, with every placeholder filled
+                { assert textHooks(s).sort(false) == textBlockNames(moduleDir).sort(false) },
+                { assert unfilled(s) == [] && !plain(s).contains('(not recorded)') },
+                // interactive PCA with both matrices, points and group outlines for each
+                { assert s.contains('data-magic-interactive-plot="pca"') && s.contains('data-magic-pca-matrices="pca pca_batch_corrected"') },
+                { assert pca != null && pca.data.collect { "${it.meta.matrix}/${it.meta.role}".toString() }.unique().sort() ==
+                    ['pca/hull', 'pca/points', 'pca_batch_corrected/hull', 'pca_batch_corrected/points'] },
+                { assert pca.data.findAll { it.meta.role == 'points' }.collectMany { it.text }.sort() ==
+                    (['PRJ042_S01', 'PRJ042_S02', 'PRJ042_S03', 'PRJ042_S04', 'PRJ042_S05', 'PRJ042_S06'] * 2).sort() },
+                { assert s.contains('data-xtitle-pca="PC1 (60.0% of variance)"') && s.contains('data-ytitle-pca_batch_corrected="PC2 (25.0% of variance)"') },
+                // the static PCA figures and the coordinate tables are kept, folded
+                { assert ['de_plots.pca.png', 'de_plots.pca_batch_corrected.png', 'de_plots.pca_scores', 'de_plots.pca_variance'].every { it in arts } },
+                // requested genes: the three statuses with their labels
+                { assert ['"expressed"', '"low expression"', '"not in annotation"'].every { s.contains(it) } },
+                // navigation: one contrast group in DE, pathway and STRING; five contrasts, so UpSet without Venn
+                { assert tabsets.size() == 3 && tabsets[0] == five && tabsets[1..2].every { it == ['treatedA_vs_control', 'treatedB_vs_control'] } },
+                { assert 'de_plots.upset.png' in arts && !('de_plots.venn.png' in arts) },
+                { assert themeToggle(h) },
+                { assert statusIcons(s) == [['ok', 'Completed']] * 6 },
+                { assert selfContained(h, true) }
+            )
+        }
+    }
+
+    test("Venn at four contrasts") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/contrasts4/PRJ042.de_plots')], template(moduleDir)) }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            int venn = s.indexOf('data-magic-artifact="de_plots.venn.png"')
+            int upset = s.indexOf('data-magic-artifact="de_plots.upset.png"')
+            int details = s.lastIndexOf('<details', upset)
+            assertAll(
+                { assert process.success },
+                { assert contrastTabsets(s).size() == 1 && contrastTabsets(s)[0].sort(false) == ['control_vs_treated', 'treatedA_vs_control', 'treatedB_vs_control', 'treated_vs_control'] },
+                // the Venn first, the UpSet folded below it
+                { assert venn > 0 && upset > venn && details > venn && s.indexOf('</details>', details) > upset }
+            )
+        }
+    }
+
+    test("UpSet and contrast dropdown above six contrasts") {
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [local(moduleTestDir, 'bundles/contrasts7/PRJ042.de_plots')], template(moduleDir)) }
+        }
+        then {
+            def h = htmlOf(process)
+            def s = stripData(h)
+            def arts = artifactHooks(s)
+            assertAll(
+                { assert process.success },
+                { assert contrastTabsets(s).size() == 1 && contrastTabsets(s)[0].size() == 7 },
+                // the dropdown replaces the pills of a contrast tabset with more than six tabs when the page loads
+                { assert h.contains('var DROPDOWN_ABOVE = 6;') && h.contains('.panel-tabset[data-group="contrast"]') },
+                { assert 'de_plots.upset.png' in arts && !('de_plots.venn.png' in arts) && !s.contains('<details class="magic-details"><summary>The same overlaps') }
+            )
+        }
+    }
+
+    test("hostile strings in the interactive PCA") {
+        when {
+            params { module_args = '' }
+            process {
+                inputs('PRJ042', [local(moduleTestDir, 'bundles/hostile_pca/PRJ042.deseq2'), local(moduleTestDir, 'bundles/hostile_pca/PRJ042.de_plots')], template(moduleDir))
+            }
+        }
+        then {
+            def h = htmlOf(process)
+            def pca = pcaWidget(h)
+            assertAll(
+                { assert process.success },
+                { assert !h.contains('<script>alert(3)') && !h.contains('<img src=x onerror=alert(2)') && !h.contains('</script>&amp;') && !h.contains('<b>"x') },
+                // sample names, group labels and column names reach plotly as escaped text only
+                { assert pca.data.findAll { it.meta.role == 'points' }.collectMany { it.text }.contains('&lt;script&gt;alert(3)&lt;/script&gt;') },
+                { assert pca.data.collect { it.name }.any { it.startsWith('treated&lt;img src=x onerror=alert(2)&gt;&lt;/script&gt;&amp;amp;') } },
+                { assert pca.data.every { t -> [t.name, t.text, t.hovertext].flatten().findAll { it instanceof String }.every { v -> !v.contains('<script') && !v.contains('<img') } } },
+                { assert selfContained(h, true) }
+            )
+        }
+    }
+
+    test("text block with an unknown placeholder - fails") {
+        def qmd
+        setup {
+            def text = new File("${moduleDir}/assets/magic_de_report.qmd").text
+            int i = text.indexOf('{alpha}', text.indexOf('  de_summary = c('))
+            qmd = writeFile(launchDir, 'unknown_placeholder.qmd', text.substring(0, i) + '{alpah}' + text.substring(i + '{alpha}'.length()))
+        }
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2')], "file('${qmd}', checkIfExists: true)".toString()) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_REPORT input error: Text block 'de_summary' uses unknown placeholder(s) {alpah}") }
+            )
+        }
+    }
+
+    test("text block with a placeholder removed - renders") {
+        def qmd
+        setup {
+            def text = new File("${moduleDir}/assets/magic_de_report.qmd").text
+            int i = text.indexOf('{alpha}', text.indexOf('  de_summary = c('))
+            qmd = writeFile(launchDir, 'removed_placeholder.qmd', text.substring(0, i) + 'the cut-off' + text.substring(i + '{alpha}'.length()))
+        }
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2')], "file('${qmd}', checkIfExists: true)".toString()) }
+        }
+        then {
+            def s = stripData(htmlOf(process))
+            assertAll(
+                { assert process.success },
+                { assert 'de_summary' in textHooks(s) && unfilled(s) == [] }
+            )
+        }
+    }
+
+    test("self-containment check catches a web-font import") {
+        // negative case of the check: Quarto's flatly theme imports its web font from a remote address
+        // inside a data: stylesheet
+        when {
+            params { module_args = '' }
+            process { inputs('PRJ042', [okBundle('deseq2')], local(moduleTestDir, 'templates/webfont.qmd')) }
+        }
+        then {
+            def h = htmlOf(process)
+            def problems = selfContainedProblems(h, false)
+            assertAll(
+                { assert process.success },
+                { assert problems.any { it == '@import in a data: stylesheet' } }
+            )
+        }
+    }
+
     test("stub") {
         options "-stub"
         when {
@@ -421,8 +690,17 @@ nextflow_process {
             process { inputs('PRJ042', [okBundle('deseq2')], template(moduleDir)) }
         }
         then {
+            // the template's generated branding blocks hold exactly the files of assets/branding/
+            // (embed_branding.py writes them; nobody edits the base64 by hand)
+            def assets = "${moduleDir}/assets"
+            def tpl = new File("${assets}/magic_de_report.qmd").text
+            def embedded = (tpl =~ /data:(?:image\/svg\+xml|font\/ttf);base64,([A-Za-z0-9+\/=]+)/).collect { m -> sha256(m[1].decodeBase64()) }.sort()
+            def files = ['MaGIC_Logo_0f344c.svg', 'MaGIC_Logo_KO.svg', 'MaGIC_Icon_0f344c.svg', 'MaGIC_LockUp_0f344c.svg', 'MaGIC_LockUp_KO.svg',
+                         'font/Yantramanav-Regular.ttf', 'font/Yantramanav-Bold.ttf'].collect { f -> sha256(new File("${assets}/branding/${f}").bytes) }.sort()
             assertAll(
                 { assert process.success },
+                { assert embedded == files },
+                { assert new File("${assets}/branding/font/OFL.txt").text.contains('SIL OPEN FONT LICENSE') },
                 { assert snapshot(process.out).match() }
             )
         }

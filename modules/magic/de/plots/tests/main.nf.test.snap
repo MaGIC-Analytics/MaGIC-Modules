@@ -5,6 +5,8 @@
                 "files": [
                     "SRP254919.pca.pdf",
                     "SRP254919.pca.png",
+                    "SRP254919.pca.scores.tsv",
+                    "SRP254919.pca.variance.tsv",
                     "SRP254919.requested_genes.tsv",
                     "SRP254919.sample_distance.pdf",
                     "SRP254919.sample_distance.png",
@@ -97,6 +99,28 @@
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition, batch."
                         },
                         {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
+                        },
+                        {
                             "id": "de_plots.requested_genes",
                             "type": "table",
                             "format": "tsv",
@@ -105,7 +129,7 @@
                             "kind": "requested_genes",
                             "contrast_id": null,
                             "title": "Requested genes",
-                            "caption": "5 requested gene(s): 3 found in the VST matrix, 2 not found. Matched on gene_id, gene_id without version suffix, or gene_name."
+                            "caption": "5 requested gene(s): 3 found in the VST matrix, 2 not found. Matched on gene_id, gene_id without version suffix, or gene_name. expression_status: expressed (in the VST matrix, that is it passed the DESeq2 expression filter), low_expression (in the count matrix but below that filter), not_in_annotation (not in the count matrix), not_assessed (not in the VST matrix and no count matrix given); max_count: largest rounded count over the samples."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -426,18 +450,18 @@
                 }
             },
             [
-                "requested\tgene_id\tgene_name\tstatus",
-                "Cdh4\tENSMUSG00000000305\tCdh4\tfound",
-                "ENSMUSG00000076613\tENSMUSG00000076613\tIghg2b\tfound",
-                "NOT_A_GENE_1\tNA\tNA\tnot_found",
-                "Jchain\tENSMUSG00000067149\tJchain\tfound",
-                "NOT_A_GENE_2\tNA\tNA\tnot_found"
+                "requested\tgene_id\tgene_name\tstatus\texpression_status\tmax_count",
+                "Cdh4\tENSMUSG00000000305\tCdh4\tfound\texpressed\tNA",
+                "ENSMUSG00000076613\tENSMUSG00000076613\tIghg2b\tfound\texpressed\tNA",
+                "NOT_A_GENE_1\tNA\tNA\tnot_found\tnot_assessed\tNA",
+                "Jchain\tENSMUSG00000067149\tJchain\tfound\texpressed\tNA",
+                "NOT_A_GENE_2\tNA\tNA\tnot_found\tnot_assessed\tNA"
             ],
             [
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:31:42.638757558",
+        "timestamp": "2026-12-14T02:32:38.878401081",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -449,6 +473,8 @@
                 "files": [
                     "SRP254919.pca.pdf",
                     "SRP254919.pca.png",
+                    "SRP254919.pca.scores.tsv",
+                    "SRP254919.pca.variance.tsv",
                     "SRP254919.sample_distance.pdf",
                     "SRP254919.sample_distance.png",
                     "SRP254919.upset.pdf",
@@ -532,6 +558,28 @@
                             "contrast_id": null,
                             "title": "Sample distances",
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition, batch."
+                        },
+                        {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -789,7 +837,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:27:23.871193312",
+        "timestamp": "2026-12-14T02:32:19.496037536",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -802,6 +850,8 @@
                     "manifest.json",
                     "test.pca.pdf",
                     "test.pca.png",
+                    "test.pca.scores.tsv",
+                    "test.pca.variance.tsv",
                     "test.sample_distance.pdf",
                     "test.sample_distance.png"
                 ],
@@ -862,6 +912,28 @@
                             "contrast_id": null,
                             "title": "Sample distances",
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition."
+                        },
+                        {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
                         }
                     ],
                     "metrics": {
@@ -877,7 +949,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:33:40.493513515",
+        "timestamp": "2026-12-14T02:34:58.644568386",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -896,6 +968,8 @@
                     "manifest.json",
                     "test.pca.pdf",
                     "test.pca.png",
+                    "test.pca.scores.tsv",
+                    "test.pca.variance.tsv",
                     "test.sample_distance.pdf",
                     "test.sample_distance.png"
                 ],
@@ -956,6 +1030,28 @@
                             "contrast_id": null,
                             "title": "Sample distances",
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition."
+                        },
+                        {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -1037,7 +1133,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:32:40.563585658",
+        "timestamp": "2026-12-14T02:33:53.485464187",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1049,6 +1145,8 @@
                 "files": [
                     "SRP254919.pca.pdf",
                     "SRP254919.pca.png",
+                    "SRP254919.pca.scores.tsv",
+                    "SRP254919.pca.variance.tsv",
                     "SRP254919.sample_distance.pdf",
                     "SRP254919.sample_distance.png",
                     "batch_effect/SRP254919.batch_effect.volcano.pdf",
@@ -1116,6 +1214,28 @@
                             "contrast_id": null,
                             "title": "Sample distances",
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition, batch."
+                        },
+                        {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -1200,7 +1320,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:31:49.34843093",
+        "timestamp": "2026-12-14T02:32:58.249244028",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1243,8 +1363,12 @@
                     "manifest.json",
                     "test.pca.pdf",
                     "test.pca.png",
+                    "test.pca.scores.tsv",
+                    "test.pca.variance.tsv",
                     "test.pca_batch_corrected.pdf",
                     "test.pca_batch_corrected.png",
+                    "test.pca_batch_corrected.scores.tsv",
+                    "test.pca_batch_corrected.variance.tsv",
                     "test.sample_distance.pdf",
                     "test.sample_distance.png",
                     "test.upset.pdf",
@@ -1329,6 +1453,50 @@
                             "contrast_id": null,
                             "title": "Sample distances",
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition, batch."
+                        },
+                        {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
+                        },
+                        {
+                            "id": "de_plots.pca_batch_corrected_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca_batch_corrected.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_batch_corrected_scores",
+                            "contrast_id": null,
+                            "title": "PCA, batch-corrected: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_batch_corrected_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca_batch_corrected.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_batch_corrected_variance",
+                            "contrast_id": null,
+                            "title": "PCA, batch-corrected: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the batch-corrected VST matrix explains."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -1696,7 +1864,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:32:59.824261501",
+        "timestamp": "2026-12-14T02:34:14.223116",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1719,6 +1887,8 @@
                     "manifest.json",
                     "test.pca.pdf",
                     "test.pca.png",
+                    "test.pca.scores.tsv",
+                    "test.pca.variance.tsv",
                     "test.sample_distance.pdf",
                     "test.sample_distance.png"
                 ],
@@ -1779,6 +1949,28 @@
                             "contrast_id": null,
                             "title": "Sample distances",
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition, batch."
+                        },
+                        {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "test.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -1909,7 +2101,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:33:30.398347073",
+        "timestamp": "2026-12-14T02:34:47.42659639",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1958,6 +2150,8 @@
                 "files": [
                     "SRP254919.pca.pdf",
                     "SRP254919.pca.png",
+                    "SRP254919.pca.scores.tsv",
+                    "SRP254919.pca.variance.tsv",
                     "SRP254919.requested_genes.tsv",
                     "SRP254919.sample_distance.pdf",
                     "SRP254919.sample_distance.png",
@@ -2050,6 +2244,28 @@
                             "caption": "Euclidean distances between samples on the VST matrix (all 691 genes), rows and columns clustered, annotated by condition, batch."
                         },
                         {
+                            "id": "de_plots.pca_scores",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.scores.tsv",
+                            "section": "eda",
+                            "kind": "pca_scores",
+                            "contrast_id": null,
+                            "title": "PCA: sample coordinates",
+                            "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+                        },
+                        {
+                            "id": "de_plots.pca_variance",
+                            "type": "table",
+                            "format": "tsv",
+                            "path": "SRP254919.pca.variance.tsv",
+                            "section": "eda",
+                            "kind": "pca_variance",
+                            "contrast_id": null,
+                            "title": "PCA: variance explained",
+                            "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
+                        },
+                        {
                             "id": "de_plots.requested_genes",
                             "type": "table",
                             "format": "tsv",
@@ -2058,7 +2274,7 @@
                             "kind": "requested_genes",
                             "contrast_id": null,
                             "title": "Requested genes",
-                            "caption": "1 requested gene(s): 1 found in the VST matrix, 0 not found. Matched on gene_id, gene_id without version suffix, or gene_name."
+                            "caption": "1 requested gene(s): 1 found in the VST matrix, 0 not found. Matched on gene_id, gene_id without version suffix, or gene_name. expression_status: expressed (in the VST matrix, that is it passed the DESeq2 expression filter), low_expression (in the count matrix but below that filter), not_in_annotation (not in the count matrix), not_assessed (not in the VST matrix and no count matrix given); max_count: largest rounded count over the samples."
                         },
                         {
                             "id": "de_plots.volcano.hND6_vs_mCherry.png",
@@ -2382,7 +2598,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-10T21:28:07.892121561",
+        "timestamp": "2026-12-14T02:33:15.574621989",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

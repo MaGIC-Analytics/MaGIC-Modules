@@ -1,0 +1,175 @@
+{
+  "schema_version": "1.0",
+  "module": "de_plots",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {
+    "alpha": 0.05,
+    "lfc_threshold": 0,
+    "top_n": 20,
+    "color_by": "condition",
+    "n_requested_genes": 0
+  },
+  "artifacts": [
+    {
+      "id": "de_plots.pca.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.pca.png",
+      "section": "eda",
+      "kind": "pca",
+      "contrast_id": null,
+      "title": "PCA",
+      "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+    },
+    {
+      "id": "de_plots.pca.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.pca.pdf",
+      "section": "eda",
+      "kind": "pca",
+      "contrast_id": null,
+      "title": "PCA",
+      "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+    },
+    {
+      "id": "de_plots.volcano.treatedA_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treatedA_vs_control/PRJ042.treatedA_vs_control.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedA_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treatedA_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treatedA_vs_control/PRJ042.treatedA_vs_control.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedA_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treatedB_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treatedB_vs_control/PRJ042.treatedB_vs_control.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedB_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedB_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treatedB_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treatedB_vs_control/PRJ042.treatedB_vs_control.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedB_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedB_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treated_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treated_vs_control/PRJ042.treated_vs_control.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treated_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treated_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treated_vs_control/PRJ042.treated_vs_control.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treated_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.control_vs_treated.png",
+      "type": "plot",
+      "format": "png",
+      "path": "control_vs_treated/PRJ042.control_vs_treated.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "control_vs_treated",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for control_vs_treated."
+    },
+    {
+      "id": "de_plots.volcano.control_vs_treated.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "control_vs_treated/PRJ042.control_vs_treated.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "control_vs_treated",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for control_vs_treated."
+    },
+    {
+      "id": "de_plots.venn.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.venn.png",
+      "section": "multi_contrast",
+      "kind": "venn",
+      "contrast_id": null,
+      "title": "DEG overlap (Venn)",
+      "caption": "Overlap of the DEG sets of the 4 contrasts with at least one DEG."
+    },
+    {
+      "id": "de_plots.venn.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.venn.pdf",
+      "section": "multi_contrast",
+      "kind": "venn",
+      "contrast_id": null,
+      "title": "DEG overlap (Venn)",
+      "caption": "Overlap of the DEG sets of the 4 contrasts with at least one DEG."
+    },
+    {
+      "id": "de_plots.upset.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.upset.png",
+      "section": "multi_contrast",
+      "kind": "upset",
+      "contrast_id": null,
+      "title": "DEG overlap (UpSet)",
+      "caption": "Intersections of the DEG sets of the 4 contrasts with at least one DEG."
+    },
+    {
+      "id": "de_plots.upset.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.upset.pdf",
+      "section": "multi_contrast",
+      "kind": "upset",
+      "contrast_id": null,
+      "title": "DEG overlap (UpSet)",
+      "caption": "Intersections of the DEG sets of the 4 contrasts with at least one DEG."
+    }
+  ],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30
+  },
+  "warnings": []
+}

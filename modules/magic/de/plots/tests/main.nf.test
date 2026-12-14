@@ -22,8 +22,9 @@ nextflow_process {
     // Nextflow text for one golden table, for use inside a `process { """ ... """ }` block
     def gold = { String name -> "file(params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919.${name}', checkIfExists: true)" }
     def goldResults = { List ids -> '[ ' + ids.sort(false) { a, b -> "SRP254919.${a}.deseq2.results.tsv" <=> "SRP254919.${b}.deseq2.results.tsv" }.collect { gold("${it}.deseq2.results.tsv") }.join(', ') + ' ]' }
-    def goldTuple = { String batchCorrected, String results ->
-        "[ [ id:'SRP254919' ], ${gold('vst.tsv')}, ${batchCorrected}, ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, ${results} ]"
+    // The last tuple element is the optional count matrix ([] by default: expression status not_assessed)
+    def goldTuple = { String batchCorrected, String results, String counts = '[]' ->
+        "[ [ id:'SRP254919' ], ${gold('vst.tsv')}, ${batchCorrected}, ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, ${results}, ${counts} ]"
     }
     // host path of a golden table, for then-blocks
     def goldPath = { String name -> System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919.' + name }
@@ -31,13 +32,13 @@ nextflow_process {
     // Nextflow text joining the DESEQ2 outputs into the DE_PLOTS tuple (a single results file is a bare path)
     def JOIN_BATCH = """DESEQ2.out.vst.join(DESEQ2.out.vst_batch_corrected).join(DESEQ2.out.normalized_counts)
                     .join(DESEQ2.out.sample_metadata).join(DESEQ2.out.contrasts).join(DESEQ2.out.results)
-                    .map { meta, vst, bc, norm, md, con, res -> [ meta, vst, bc, norm, md, con, res instanceof List ? res : [ res ] ] }"""
+                    .map { meta, vst, bc, norm, md, con, res -> [ meta, vst, bc, norm, md, con, res instanceof List ? res : [ res ], ${COUNTS} ] }"""
     def JOIN_PLAIN = """DESEQ2.out.vst.join(DESEQ2.out.normalized_counts)
                     .join(DESEQ2.out.sample_metadata).join(DESEQ2.out.contrasts).join(DESEQ2.out.results)
-                    .map { meta, vst, norm, md, con, res -> [ meta, vst, [], norm, md, con, res instanceof List ? res : [ res ] ] }"""
+                    .map { meta, vst, norm, md, con, res -> [ meta, vst, [], norm, md, con, res instanceof List ? res : [ res ], ${COUNTS} ] }"""
     def JOIN_NO_RESULTS = """DESEQ2.out.vst.join(DESEQ2.out.normalized_counts)
                     .join(DESEQ2.out.sample_metadata).join(DESEQ2.out.contrasts)
-                    .map { meta, vst, norm, md, con -> [ meta, vst, [], norm, md, con, [] ] }"""
+                    .map { meta, vst, norm, md, con -> [ meta, vst, [], norm, md, con, [], ${COUNTS} ] }"""
 
     def writeFile = { Object launch, String name, String text ->
         def dir = new File("${launch}/inputs")
@@ -128,6 +129,24 @@ nextflow_process {
         problems
     }
 
+    // Axis percentages "PCn (x.x% of variance)" written in a PCA PDF (its content streams are
+    // deflated; the text is in TJ arrays), in order of appearance
+    def pdfAxisPercents = { File f ->
+        def text = new String(f.bytes, 'ISO-8859-1')
+        def out = []
+        (text =~ /(?s)stream\r?\n(.*?)endstream/).each { m ->
+            def inflater = new java.util.zip.Inflater()
+            inflater.setInput(m[1].getBytes('ISO-8859-1'))
+            def buf = new ByteArrayOutputStream()
+            def chunk = new byte[65536]
+            try {
+                while (!inflater.finished()) { int n = inflater.inflate(chunk); if (n == 0 && inflater.needsInput()) break; buf.write(chunk, 0, n) }
+            } catch (java.util.zip.DataFormatException e) { return }
+            (new String(buf.toByteArray(), 'ISO-8859-1') =~ /\((PC[12]) \\\(([0-9.]+)%/).each { t -> out << [t[1], t[2]] }
+        }
+        out
+    }
+
     // Snapshot: parsed manifest, sorted relative file list, versions (never image bytes)
     def structure = { Object bundle ->
         def root = new File(bundle.toString())
@@ -212,6 +231,20 @@ nextflow_process {
                 { assert ofKind(m, 'pca_batch_corrected').every { it.section == 'eda' && it.contrast_id == null } },
                 { assert ofKind(m, 'top_deg_heatmap').size() > 0 },
                 { assert ofKind(m, 'top_deg_heatmap').every { it.caption.contains('batch-corrected VST') } },
+                // PCA coordinate tables (task 18): one scores and one variance table per matrix, written from the
+                // same computation as the figure, so the PDF axis labels equal the variance table
+                { assert ['pca_scores', 'pca_variance', 'pca_batch_corrected_scores', 'pca_batch_corrected_variance'].every { k ->
+                    ofKind(m, k).collect { [it.id, it.type, it.format, it.section, it.contrast_id] } == [["de_plots.${k}".toString(), 'table', 'tsv', 'eda', null]] } },
+                { assert ['pca', 'pca_batch_corrected'].every { stem ->
+                    def scores = tsv("${b}/SRP254919.${stem}.scores.tsv")
+                    def variance = tsv("${b}/SRP254919.${stem}.variance.tsv")
+                    def header = new File("${b}/SRP254919.${stem}.scores.tsv").readLines()[0].split('\t') as List
+                    def total = variance.sum { it.variance_percent as double }
+                    def pdf = pdfAxisPercents(new File("${b}/SRP254919.${stem}.pdf"))
+                    scores.collect { it.sample } == SRP && header == ['sample'] + (1..6).collect { "PC${it}".toString() } &&
+                        variance.collect { it.component } == (1..6).collect { "PC${it}".toString() } && Math.abs(total - 100d) < 1e-6 &&
+                        pdf == [['PC1', String.format('%.1f', variance[0].variance_percent as double)], ['PC2', String.format('%.1f', variance[1].variance_percent as double)]]
+                } },
                 { assert commonProblems(b) == [] }
             )
         }
@@ -246,7 +279,10 @@ nextflow_process {
                 { assert table != null },
                 { assert table.id == 'de_plots.requested_genes' && table.type == 'table' && table.format == 'tsv' && table.section == 'eda' && table.contrast_id == null },
                 { assert table.path == 'SRP254919.requested_genes.tsv' },
-                { assert new File("${b}/SRP254919.requested_genes.tsv").readLines()[0] == 'requested\tgene_id\tgene_name\tstatus' },
+                { assert new File("${b}/SRP254919.requested_genes.tsv").readLines()[0] == 'requested\tgene_id\tgene_name\tstatus\texpression_status\tmax_count' },
+                // no count matrix given: found genes are expressed, the others cannot be told apart
+                { assert rows.collect { it.expression_status } == ['expressed', 'expressed', 'not_assessed', 'expressed', 'not_assessed'] },
+                { assert rows.every { it.max_count == 'NA' } },
                 // requested-gene pages: box plots in each contrast's folder, ids unchanged
                 { assert GOLDEN_IDS.every { c -> ofKind(m, 'gene_expression').find { it.id == "de_plots.gene_expression.${c}.requested_p1.png".toString() }.path == "${c}/SRP254919.${c}.gene_expression.requested.p1.png".toString() } },
                 { assert ofKind(m, 'gene_expression').every { it.caption.contains('box-and-whisker') && it.title in ['Top DEG expression', 'Requested gene expression'] } },
@@ -261,6 +297,41 @@ nextflow_process {
                 { assert !m.params.values().any { v -> v instanceof String && ['Cdh4', 'ENSMUSG00000076613', 'Jchain', 'NOT_A_GENE'].any { g -> v.contains(g) } } },
                 { assert commonProblems(b) == [] },
                 { assert snapshot(structure(b), new File("${b}/SRP254919.requested_genes.tsv").readLines(), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("golden - requested genes - expression status from the count matrix") {
+        // With the count matrix (the SRP254919 counts the golden bundle was fitted on): Cdh4 is in the VST
+        // matrix (expressed); Rp1 (ENSMUSG00000025900) is in the count matrix but not in the VST matrix,
+        // that is below the DESEQ2 filter (count >= 10 in >= 3 samples; its counts are 17 3 2 9 285 3, so
+        // max_count 285); NOT_A_GENE_1 is in neither (not_in_annotation)
+        def genes
+        setup {
+            genes = writeFile(launchDir, 'genes_of_interest.txt', 'Cdh4\nRp1\nNOT_A_GENE_1\n')
+        }
+        when {
+            params { module_args = '' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS), COUNTS)}
+                input[1] = file('${genes}', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def rows = tsv("${b}/SRP254919.requested_genes.tsv")
+            assertAll(
+                { assert process.success },
+                { assert rows.collect { [it.requested, it.gene_id, it.status, it.expression_status] } == [
+                    ['Cdh4', 'ENSMUSG00000000305', 'found', 'expressed'], ['Rp1', 'NA', 'not_found', 'low_expression'],
+                    ['NOT_A_GENE_1', 'NA', 'not_found', 'not_in_annotation']] },
+                { assert rows[1].max_count == '285' && rows[2].max_count == 'NA' && rows[0].max_count ==~ /[0-9]+/ },
+                { assert m.warnings.contains('requested_genes_not_found:2') },
+                { assert m.artifacts.find { it.kind == 'requested_genes' }.caption.contains('expression_status') },
+                { assert commonProblems(b) == [] }
             )
         }
     }
@@ -346,7 +417,8 @@ nextflow_process {
                 { assert ofKind(m, 'volcano').every { a -> a.caption.contains(countsText(goldPath("${a.contrast_id}.deseq2.results.tsv"), 0.05d, 0.0d) + ' at padj < 0.05.') } },
                 { assert !m.artifacts.any { it.caption.contains('log2FC| >=') || it.caption.contains('log2FoldChange| >=') } },
                 // layout: whole-analysis files at the top, one folder per contrast, no plots/ or tables/
-                { assert top == ['SRP254919.pca.pdf', 'SRP254919.pca.png', 'SRP254919.requested_genes.tsv', 'SRP254919.sample_distance.pdf',
+                { assert top == ['SRP254919.pca.pdf', 'SRP254919.pca.png', 'SRP254919.pca.scores.tsv', 'SRP254919.pca.variance.tsv',
+                                 'SRP254919.requested_genes.tsv', 'SRP254919.sample_distance.pdf',
                                  'SRP254919.sample_distance.png', 'SRP254919.upset.pdf', 'SRP254919.upset.png', 'SRP254919.venn.pdf',
                                  'SRP254919.venn.png', 'manifest.json'] },
                 { assert root.listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() == GOLDEN_IDS.sort(false) },
@@ -417,7 +489,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'SRP254919' ], ${gold('vst.tsv')}, [], ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')},
                     file('${con}', checkIfExists: true),
-                    [ file('${res}', checkIfExists: true), ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, ${gold('batch_effect.deseq2.results.tsv')} ] ]
+                    [ file('${res}', checkIfExists: true), ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, ${gold('batch_effect.deseq2.results.tsv')} ], [] ]
                 input[1] = []
                 """
             }
@@ -444,7 +516,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'SRP254919' ], ${gold('vst.tsv')}, [], ${gold('normalized_counts.tsv')}, ${gold('sample_metadata.tsv')},
                     file('${con}', checkIfExists: true),
-                    [ ${gold('hND6_vs_mCherry.deseq2.results.tsv')}, ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, file('${res}', checkIfExists: true) ] ]
+                    [ ${gold('hND6_vs_mCherry.deseq2.results.tsv')}, ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, file('${res}', checkIfExists: true) ], [] ]
                 input[1] = []
                 """
             }
@@ -709,7 +781,8 @@ nextflow_process {
                 { assert deseq2Results(d) == [] },
                 { assert tsv("${d}/tables/test.contrasts.resolved.tsv").collect { it.resolved_as } == ['skipped'] },
                 { assert m.status == 'ok' && m.status_reason == null },
-                { assert m.artifacts.collect { it.id } == ['de_plots.pca.png', 'de_plots.pca.pdf', 'de_plots.sample_distance.png', 'de_plots.sample_distance.pdf'] },
+                { assert m.artifacts.collect { it.id } == ['de_plots.pca.png', 'de_plots.pca.pdf', 'de_plots.sample_distance.png', 'de_plots.sample_distance.pdf',
+                                                         'de_plots.pca_scores', 'de_plots.pca_variance'] },
                 { assert inSection(m, 'contrast') == [] && inSection(m, 'multi_contrast') == [] },
                 { assert m.warnings == [] },
                 { assert m.metrics.n_samples == 6 },
@@ -844,7 +917,7 @@ nextflow_process {
             process {
                 """
                 input[0] = [ [ id:'SRP254919' ], file('${vst}', checkIfExists: true), [], file('${norm}', checkIfExists: true),
-                    ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, [] ]
+                    ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, [], [] ]
                 input[1] = []
                 """
             }

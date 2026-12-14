@@ -53,6 +53,7 @@ metadata_file      <- nf_text("${sample_metadata}")
 contrasts_file     <- nf_text("${contrasts}")
 results_text       <- nf_text("${results}")
 genes_file         <- nf_text("${genes_of_interest}")
+counts_file        <- nf_text("${counts}")
 args_text          <- nf_text(r"---(${task.ext.args})---")
 
 # ---------------------------------------------------------------------------------------------
@@ -210,7 +211,8 @@ tested <- contrasts[["resolved_as"]] != "skipped"
 # '.' or '..', or that names a top-level file of this bundle (compared without case, for
 # case-insensitive file systems), cannot be such a folder and is rejected before anything is written.
 TOP_LEVEL_NAMES <- c("manifest.json", paste0(prefix, ".requested_genes.tsv"),
-                     paste0(prefix, ".", rep(c("pca", "pca_batch_corrected", "sample_distance", "venn", "upset"), each = 2), ".", c("png", "pdf")))
+                     paste0(prefix, ".", rep(c("pca", "pca_batch_corrected", "sample_distance", "venn", "upset"), each = 2), ".", c("png", "pdf")),
+                     paste0(prefix, ".", rep(c("pca", "pca_batch_corrected"), each = 2), ".", c("scores", "variance"), ".tsv"))
 unsafe_ids <- results_ids[results_ids %in% c(".", "..") | tolower(results_ids) %in% tolower(TOP_LEVEL_NAMES)]
 if (length(unsafe_ids) > 0) {
     input_error("contrast ID(s) that cannot be a folder of the bundle ('.', '..' or the name of a top-level file of ",
@@ -334,6 +336,44 @@ for (token in requested) {
     }
 }
 requested_found <- unique(requested_found)
+
+# Expression status of each requested token (additive columns of the requested-genes table; the
+# columns requested, gene_id, gene_name and status keep their meaning): expressed = matched in the
+# VST matrix, which holds exactly the genes that passed the DESEQ2 expression filter;
+# low_expression = not in the VST matrix but in the count matrix given to DESEQ2 (so below that
+# filter); not_in_annotation = in neither; not_assessed = not in the VST matrix and no count matrix
+# was given. max_count: the largest rounded count of the matched gene(s) over the samples of the
+# analysis (NA when the token matches no gene of the count matrix or no count matrix was given).
+counts_info <- NULL
+if (counts_file != "" && length(requested) > 0) {
+    cdf <- read_tsv_text(counts_file, "counts")
+    if (!"gene_id" %in% names(cdf)) input_error("the counts file '", basename(counts_file), "' has no 'gene_id' column")
+    count_samples <- intersect(samples, names(cdf))
+    if (length(count_samples) == 0) input_error("the counts file '", basename(counts_file), "' has none of the samples of '", basename(metadata_file), "'")
+    cvalues <- suppressWarnings(vapply(count_samples, function(s) as.numeric(cdf[[s]]), numeric(nrow(cdf))))
+    cvalues <- matrix(cvalues, nrow = nrow(cdf), ncol = length(count_samples))
+    counts_info <- list(
+        id = cdf[["gene_id"]],
+        unversioned = sub(paste0("[.][0-9]+", DOLLAR), "", cdf[["gene_id"]]),
+        name = if ("gene_name" %in% names(cdf)) cdf[["gene_name"]] else rep(NA_character_, nrow(cdf)),
+        max = apply(round(cvalues), 1, function(v) if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE)))
+}
+count_hits <- function(token) {
+    if (is.null(counts_info)) return(integer(0))
+    which(counts_info[["id"]] == token | counts_info[["unversioned"]] == token | (!is.na(counts_info[["name"]]) & counts_info[["name"]] == token))
+}
+for (k in seq_along(requested_rows)) {
+    r <- requested_rows[[k]]
+    hits <- count_hits(r[["requested"]][1])
+    if (r[["status"]][1] == "found") {
+        r[["expression_status"]] <- "expressed"
+        r[["max_count"]] <- if (is.null(counts_info)) NA_real_ else counts_info[["max"]][match(r[["gene_id"]], counts_info[["id"]])]
+    } else {
+        r[["expression_status"]] <- if (is.null(counts_info)) "not_assessed" else if (length(hits) > 0) "low_expression" else "not_in_annotation"
+        r[["max_count"]] <- if (length(hits) > 0) max(counts_info[["max"]][hits], na.rm = TRUE) else NA_real_
+    }
+    requested_rows[[k]] <- r
+}
 n_not_found <- sum(vapply(requested_rows, function(r) r[["status"]][1] == "not_found", logical(1)))
 if (n_invalid > 0) {
     warn_requested <- c(warn_requested, paste0("requested_genes_invalid:", n_invalid))
@@ -354,7 +394,10 @@ write_requested_table <- function() {
     write_tsv(do.call(rbind, requested_rows), path)
     add_artifact("de_plots.requested_genes", "table", "tsv", path, "eda", "requested_genes", "Requested genes",
                  paste0(length(requested), " requested gene(s): ", length(requested) - n_not_found, " found in the VST matrix, ",
-                        n_not_found, " not found. Matched on gene_id, gene_id without version suffix, or gene_name."))
+                        n_not_found, " not found. Matched on gene_id, gene_id without version suffix, or gene_name.",
+                        " expression_status: expressed (in the VST matrix, that is it passed the DESeq2 expression filter),",
+                        " low_expression (in the count matrix but below that filter), not_in_annotation (not in the count matrix),",
+                        " not_assessed (not in the VST matrix and no count matrix given); max_count: largest rounded count over the samples."))
 }
 
 if (n_genes == 0) {
@@ -401,13 +444,37 @@ colour_text <- function() {
 # ---------------------------------------------------------------------------------------------
 # EDA: PCA, batch-corrected PCA, sample distances
 # ---------------------------------------------------------------------------------------------
-draw_pca <- function(mat, label) {
+# The PCA is computed once per matrix; the figure and the coordinate tables are written from
+# the same result, so the interactive PCA of the report shows exactly the static figure's points.
+compute_pca <- function(mat) {
     variances <- apply(mat, 1, stats::var)
     top <- order(-variances, rownames(mat), method = "radix")[seq_len(min(500L, nrow(mat)))]
     pca <- stats::prcomp(t(mat[top, , drop = FALSE]), center = TRUE, scale. = FALSE)
     total <- sum(pca[["sdev"]]^2)
     percent <- if (total > 0) pca[["sdev"]]^2 / total * 100 else rep(0, length(pca[["sdev"]]))
-    scores <- pca[["x"]]
+    list(scores = pca[["x"]], percent = percent, n_genes = length(top))
+}
+
+PCA_MAX_COMPONENTS <- 10L
+write_pca_tables <- function(result, name, id_stem, title, matrix_text) {
+    k <- min(PCA_MAX_COMPONENTS, ncol(result[["scores"]]))
+    scores <- data.frame(sample = rownames(result[["scores"]]), result[["scores"]][, seq_len(k), drop = FALSE], check.names = FALSE)
+    names(scores) <- c("sample", paste0("PC", seq_len(k)))
+    path <- file.path(bundle, paste0(prefix, ".", name, ".scores.tsv"))
+    write_tsv(scores, path)
+    add_artifact(paste0(id_stem, "_scores"), "table", "tsv", path, "eda", paste0(name, "_scores"), paste0(title, ": sample coordinates"),
+                 paste0("Coordinates of every sample on the first ", k, " principal components of ", matrix_text, " (the ", result[["n_genes"]],
+                        " most variable genes, centred, not scaled); the same computation as the PCA figure."))
+    variance <- data.frame(component = paste0("PC", seq_along(result[["percent"]])), variance_percent = result[["percent"]])
+    path <- file.path(bundle, paste0(prefix, ".", name, ".variance.tsv"))
+    write_tsv(variance, path)
+    add_artifact(paste0(id_stem, "_variance"), "table", "tsv", path, "eda", paste0(name, "_variance"), paste0(title, ": variance explained"),
+                 paste0("Percentage of the total variance of the ", result[["n_genes"]], " genes used that each principal component of ", matrix_text, " explains."))
+}
+
+draw_pca <- function(result, label) {
+    percent <- result[["percent"]]
+    scores <- result[["scores"]]
     pc2 <- if (ncol(scores) >= 2) scores[, 2] else rep(0, nrow(scores))
     df <- data.frame(sample = rownames(scores), PC1 = scores[, 1], PC2 = pc2)
     if (length(color_by) >= 1) {
@@ -451,10 +518,13 @@ draw_distance <- function() {
 if (n_samples >= 3) {
     caption_pca <- paste0("First two principal components of the VST matrix (the ", min(500L, n_genes),
                           " most variable genes, centred, not scaled)", colour_text(), ".")
-    save_figure(function() print_quiet(draw_pca(vst[["values"]], "PCA (VST)")), "pca", "de_plots.pca", "eda", "pca", "PCA",
+    pca_vst <- compute_pca(vst[["values"]])
+    save_figure(function() print_quiet(draw_pca(pca_vst, "PCA (VST)")), "pca", "de_plots.pca", "eda", "pca", "PCA",
                 caption_pca, 7, 6)
+    pca_bc <- NULL
     if (!is.null(vst_bc)) {
-        save_figure(function() print_quiet(draw_pca(vst_bc[["values"]], "PCA (batch-corrected VST)")), "pca_batch_corrected",
+        pca_bc <- compute_pca(vst_bc[["values"]])
+        save_figure(function() print_quiet(draw_pca(pca_bc, "PCA (batch-corrected VST)")), "pca_batch_corrected",
                     "de_plots.pca_batch_corrected", "eda", "pca_batch_corrected", "PCA, batch-corrected",
                     paste(sub("of the VST matrix", "of the batch-corrected VST matrix", caption_pca, fixed = TRUE),
                           "The batch-corrected matrix is for exploration only."), 7, 6)
@@ -464,6 +534,8 @@ if (n_samples >= 3) {
                 paste0("Euclidean distances between samples on the VST matrix (all ", n_genes, " genes), rows and columns clustered",
                        if (length(color_by) > 0) paste0(", annotated by ", quote_list(color_by)) else "", "."),
                 side + 1, side)
+    write_pca_tables(pca_vst, "pca", "de_plots.pca", "PCA", "the VST matrix")
+    if (!is.null(pca_bc)) write_pca_tables(pca_bc, "pca_batch_corrected", "de_plots.pca_batch_corrected", "PCA, batch-corrected", "the batch-corrected VST matrix")
 } else {
     warn_samples <- "too_few_samples_for_eda"
     announce("too_few_samples_for_eda", paste0(n_samples, " sample(s); PCA and sample distances need at least 3"))

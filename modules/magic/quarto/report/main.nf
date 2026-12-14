@@ -32,7 +32,7 @@ process QUARTO_REPORT {
 
     # Options from ext.args: --title and --subtitle only, each limited to a safe character set
     # (the values go into params.yml and the HTML title).
-    magic_report_title='MAGIC RNA-seq differential expression report'
+    magic_report_title='MaGIC RNA-seq differential expression report'
     magic_report_subtitle=''
     magic_report_re='^[A-Za-z0-9 _.,:()/+-]{0,120}\$'
     magic_report_options() {

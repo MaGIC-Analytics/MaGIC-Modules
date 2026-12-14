@@ -160,6 +160,125 @@ def main():
     write_json(HERE / "bundles" / "other_analysis" / "PRJ043.de_plots" / "manifest.json",
                manifest("de_plots", analysis_id="PRJ043", metrics={"n_samples": 6, "n_genes": 30}))
 
+    # -- task 18: interactive PCA, requested-gene statuses, navigation, the Venn/UpSet rule --------
+    plots = ok / "PRJ042.de_plots" / "plots"
+    samples = ["PRJ042_S%02d" % i for i in range(1, 7)]
+    groups = ["control", "control", "control", "treated", "treated", "treated"]
+    batches = ["b1", "b1", "b2", "b1", "b2", "b2"]
+
+    def copy_figure(src_stem, root, rel_stem):
+        for ext in ("png", "pdf"):
+            (root / (rel_stem + "." + ext)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(plots / (src_stem + "." + ext), root / (rel_stem + "." + ext))
+
+    def figure(root, src_stem, rel_stem, aid, section, kind, title, caption, contrast_id=None):
+        copy_figure(src_stem, root, rel_stem)
+        return [artifact(aid + "." + ext, "plot", ext, rel_stem + "." + ext, section, kind, title, caption, contrast_id)
+                for ext in ("png", "pdf")]
+
+    def pca_tables(root, stem, sample_names, matrix_text):
+        k = len(sample_names)
+        rows = [["sample"] + ["PC%d" % (j + 1) for j in range(k)]]
+        for i, name in enumerate(sample_names):
+            # deterministic synthetic scores: groups apart on PC1, batches apart on PC2
+            rows.append([name] + ["%.6f" % ((-3.0 if groups[i] == "control" else 3.0) + 0.1 * i if j == 0 else
+                                            (1.5 if batches[i] == "b1" else -1.5) if j == 1 else 0.01 * (i - j)) for j in range(k)])
+        percent = [60.0, 25.0, 8.0, 4.0, 2.0, 1.0][:k]
+        write_text(root / ("PRJ042.%s.scores.tsv" % stem), tsv(rows))
+        write_text(root / ("PRJ042.%s.variance.tsv" % stem), tsv([["component", "variance_percent"]] + [["PC%d" % (j + 1), p] for j, p in enumerate(percent)]))
+        title = "PCA" if stem == "pca" else "PCA, batch-corrected"
+        return [
+            artifact("de_plots.%s_scores" % stem, "table", "tsv", "PRJ042.%s.scores.tsv" % stem, "eda", "%s_scores" % stem,
+                     title + ": sample coordinates", "Coordinates of every sample on the first %d principal components of %s (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure." % (k, matrix_text)),
+            artifact("de_plots.%s_variance" % stem, "table", "tsv", "PRJ042.%s.variance.tsv" % stem, "eda", "%s_variance" % stem,
+                     title + ": variance explained", "Percentage of the total variance of the 500 genes used that each principal component of %s explains." % matrix_text)]
+
+    def de_plots_bundle(root, contrast_ids, venn, interactive, sample_names=samples):
+        arts = figure(root, "PRJ042.pca", "PRJ042.pca", "de_plots.pca", "eda", "pca", "PCA",
+                      "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition.")
+        if interactive:
+            arts += figure(root, "PRJ042.pca", "PRJ042.pca_batch_corrected", "de_plots.pca_batch_corrected", "eda", "pca_batch_corrected",
+                           "PCA, batch-corrected", "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. The batch-corrected matrix is for exploration only.")
+            arts += pca_tables(root, "pca", sample_names, "the VST matrix") + pca_tables(root, "pca_batch_corrected", sample_names, "the batch-corrected VST matrix")
+            arts += figure(root, "PRJ042.sample_distance", "PRJ042.sample_distance", "de_plots.sample_distance", "eda", "sample_distance",
+                           "Sample distances", "Euclidean distances between samples on the VST matrix (all 30 genes), rows and columns clustered.")
+            write_text(root / "PRJ042.requested_genes.tsv", tsv([
+                ["requested", "gene_id", "gene_name", "status", "expression_status", "max_count"],
+                ["GENE_A", "ENSG00000000001", "GENE_A", "found", "expressed", 812],
+                ["GENE_B", "NA", "NA", "not_found", "low_expression", 6],
+                ["GENE_C", "NA", "NA", "not_found", "not_in_annotation", "NA"]]))
+            arts.append(artifact("de_plots.requested_genes", "table", "tsv", "PRJ042.requested_genes.tsv", "eda", "requested_genes",
+                                 "Requested genes", "3 requested gene(s): 1 found in the VST matrix, 2 not found."))
+        for cid in contrast_ids:
+            arts += figure(root, "PRJ042.treatedA_vs_control.volcano", "%s/PRJ042.%s.volcano" % (cid, cid), "de_plots.volcano." + cid,
+                           "contrast", "volcano", "Volcano plot", "Unshrunk log2 fold change against -log10 adjusted p-value for %s." % cid, cid)
+            if interactive and cid == contrast_ids[0]:
+                arts += figure(root, "PRJ042.treatedA_vs_control.top_deg_heatmap", "%s/PRJ042.%s.top_deg_heatmap" % (cid, cid),
+                               "de_plots.top_deg_heatmap." + cid, "contrast", "top_deg_heatmap", "Top DEGs", "Top DEGs of %s." % cid, cid)
+        if venn:
+            arts += figure(root, "PRJ042.venn", "PRJ042.venn", "de_plots.venn", "multi_contrast", "venn", "DEG overlap (Venn)",
+                           "Overlap of the DEG sets of the %d contrasts with at least one DEG." % len(contrast_ids))
+        arts += figure(root, "PRJ042.upset", "PRJ042.upset", "de_plots.upset", "multi_contrast", "upset", "DEG overlap (UpSet)",
+                       "Intersections of the DEG sets of the %d contrasts with at least one DEG." % len(contrast_ids))
+        write_json(root / "manifest.json", manifest("de_plots", params={"alpha": 0.05, "lfc_threshold": 0, "top_n": 20, "color_by": "condition",
+                                                                         "n_requested_genes": 3 if interactive else 0},
+                                                    artifacts=arts, metrics={"n_samples": len(sample_names), "n_genes": 30}))
+
+    def deseq2_bundle(root, contrast_ids, sample_names=samples, condition=groups, batch_name="batch"):
+        write_text(root / "tables" / "PRJ042.sample_metadata.tsv",
+                   tsv([["sample", "condition", batch_name]] + [[n, c, b] for n, c, b in zip(sample_names, condition, batches)]))
+        write_text(root / "tables" / "PRJ042.contrasts.resolved.tsv", tsv(
+            [["contrast_id", "variable", "reference", "target", "formula", "comparison", "resolved_formula", "resolved_as", "shrinkage_used", "note"]] +
+            [[cid, "condition", "control", "treated", "NA", "NA", "~batch + condition", "contrast", "ashr", "NA"] for cid in contrast_ids]))
+        write_text(root / "tables" / "PRJ042.de_summary.tsv", tsv([["contrast_id", "n_tested", "n_up", "n_down", "alpha", "lfc_threshold"]] +
+                                                               [[cid, 30, 4, 3, 0.05, 0] for cid in contrast_ids]))
+        write_json(root / "manifest.json", manifest("deseq2", params={
+            "alpha": 0.05, "lfc_threshold": 0, "shrink": "ashr", "batch_col": "batch", "min_count": 10, "min_samples": 3,
+            "min_replicates": 2, "allow_missing_samples": False, "input_type": "counts", "sf_type": "ratio"},
+            artifacts=[
+                artifact("deseq2.sample_metadata", "table", "tsv", "tables/PRJ042.sample_metadata.tsv", "eda", "sample_metadata",
+                         "Sample metadata", "Metadata rows used, in matrix column order."),
+                artifact("deseq2.contrasts_resolved", "table", "tsv", "tables/PRJ042.contrasts.resolved.tsv", "multi_contrast",
+                         "contrasts_resolved", "Resolved contrasts", "One row per input contrast row, in input order."),
+                artifact("deseq2.de_summary", "table", "tsv", "tables/PRJ042.de_summary.tsv", "multi_contrast", "de_summary",
+                         "DE summary", "Tested contrasts only.")],
+            metrics={"n_samples": len(sample_names), "n_genes": 30, "sf_type_used": "ratio",
+                     "contrasts": [{"contrast_id": cid, "n_tested": 30, "n_up": 4, "n_down": 3, "alpha": 0.05, "lfc_threshold": 0} for cid in contrast_ids]}))
+
+    five = ["treatedA_vs_control", "treatedB_vs_control", "treated_vs_control", "control_vs_treated", "batch_b2_vs_b1"]
+    de_plots_bundle(HERE / "bundles" / "interactive" / "PRJ042.de_plots", five, venn=False, interactive=True)
+    deseq2_bundle(HERE / "bundles" / "interactive" / "PRJ042.deseq2", five)
+    de_plots_bundle(HERE / "bundles" / "contrasts4" / "PRJ042.de_plots", five[:4], venn=True, interactive=False)
+    de_plots_bundle(HERE / "bundles" / "contrasts7" / "PRJ042.de_plots", five + ["contrast_6", "contrast_7"], venn=False, interactive=False)
+    # hostile strings in the data the interactive PCA shows: a sample name (it is never an ID that
+    # DE_PLOTS would accept, but the report must not trust the table), a group label and a column name
+    hostile_samples = [HOSTILE.replace("alert(1)", "alert(3)")] + samples[1:]
+    hostile_groups = ["control", "control", "control"] + ["treated<img src=x onerror=alert(2)></script>&amp;\"'"] * 3
+    root = HERE / "bundles" / "hostile_pca"
+    groups_saved = list(groups)
+    groups[:] = hostile_groups
+    de_plots_bundle(root / "PRJ042.de_plots", five[:2], venn=True, interactive=True, sample_names=hostile_samples)
+    deseq2_bundle(root / "PRJ042.deseq2", five[:2], sample_names=hostile_samples, condition=hostile_groups, batch_name="batch<b>\"x")
+    groups[:] = groups_saved
+
+    # -- a template that imports a web font: the self-containment check must catch it --------------
+    write_text(HERE / "templates" / "webfont.qmd", "\n".join([
+        "---",
+        'title: "`r params$title`"',
+        "engine: knitr",
+        "format:",
+        "  html:",
+        "    embed-resources: true",
+        "    theme: flatly",
+        "params:",
+        '  title: "Web font"',
+        '  subtitle: ""',
+        '  bundles_dir: "bundles"',
+        "---",
+        "",
+        "The flatly theme imports its web font from a remote address: a negative case for the self-containment check.",
+        ""]))
+
     # -- a caller's own template, named report.qmd -------------------------------------------------
     write_text(HERE / "templates" / "report.qmd", "\n".join([
         "---",

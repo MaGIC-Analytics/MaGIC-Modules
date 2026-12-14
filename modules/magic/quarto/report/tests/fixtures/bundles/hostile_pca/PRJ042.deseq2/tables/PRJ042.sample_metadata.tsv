@@ -1,0 +1,7 @@
+sample	condition	batch<b>"x
+<script>alert(3)</script>	control	b1
+PRJ042_S02	control	b1
+PRJ042_S03	control	b2
+PRJ042_S04	treated<img src=x onerror=alert(2)></script>&amp;"'	b1
+PRJ042_S05	treated<img src=x onerror=alert(2)></script>&amp;"'	b2
+PRJ042_S06	treated<img src=x onerror=alert(2)></script>&amp;"'	b2

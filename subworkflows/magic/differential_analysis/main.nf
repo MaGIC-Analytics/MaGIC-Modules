@@ -69,6 +69,7 @@ workflow DIFFERENTIAL_ANALYSIS {
         .join(DESEQ2.out.sample_metadata, failOnMismatch: true, failOnDuplicate: true)
         .join(DESEQ2.out.contrasts, failOnMismatch: true, failOnDuplicate: true)
         .join(ch_results, failOnMismatch: true, failOnDuplicate: true)
+        .join(ch_matrix.map { meta, counts, _txi -> [ meta, counts ] }, failOnMismatch: true, failOnDuplicate: true)
 
     ch_vst_metadata = DESEQ2.out.vst
         .join(DESEQ2.out.sample_metadata, failOnMismatch: true, failOnDuplicate: true)

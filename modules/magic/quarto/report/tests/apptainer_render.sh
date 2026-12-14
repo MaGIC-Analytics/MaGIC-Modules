@@ -8,13 +8,15 @@
 #      of links, with cp -a; their targets lie under $WS) into a fresh directory under
 #      $WS/.nfx-home/apptainer/task_07/, and nothing the first run produced;
 #   3. runs it with apptainer exec --cleanenv --no-home on the read-only image;
-#   4. applies the self-containment checks of the task 07 brief (section 6) to the HTML and checks
+#   4. applies the self-containment checks of the task 07 brief (section 6, refined by task 18 as in
+#      main.nf.test) to the HTML and checks
 #      that the redirect directories .tmp, .cache, .local/share and .run were created there (all
 #      hidden: Quarto's project walk skips only hidden paths) and that no tmp/ was.
 # Exit status 0 and the HTML path on standard output on success; non-zero on any failure.
 #
 # Environment (all optional): WS (default: derived from this file's location), NFT_WORKDIR
-# (default $WS/.nfx-home/nft/task_07), R_IMG (default ghcr.io/magic-analytics/magic-r-report:1.0.0).
+# (default $WS/.nfx-home/nft/task_07), R_IMG (default ghcr.io/magic-analytics/magic-r-report:1.0.0),
+# REPLAY_BASE (where the replay directory is made; default $WS/.nfx-home/apptainer/task_07).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,7 +38,7 @@ done < <(find "$NFT_WORKDIR" -name .command.sh -printf '%T@ %p\0' 2>/dev/null | 
 [[ -n "$src" ]] || die "no QUARTO_REPORT .command.sh with the title '$TITLE' under $NFT_WORKDIR"
 
 # 2. a fresh directory with the script and the staged inputs only
-base="$WS/.nfx-home/apptainer/task_07"
+base="${REPLAY_BASE:-$WS/.nfx-home/apptainer/task_07}"
 export APPTAINER_CACHEDIR="$base/cache"
 export APPTAINER_TMPDIR="$base/tmp"
 mkdir -p "$APPTAINER_CACHEDIR" "$APPTAINER_TMPDIR"
@@ -71,14 +73,27 @@ mapfile -t htmls < <(find "$dir" -maxdepth 1 -name '*.html')
 [[ ${#htmls[@]} -eq 1 ]] || die "expected exactly one HTML file in $dir, found ${#htmls[@]}"
 [[ ! -e "$dir/report_files" ]] || die "report_files/ was left beside the report"
 MAGIC_WS="$WS" python3 - "${htmls[0]}" "$TITLE" <<'PY' || die "self-containment checks failed for ${htmls[0]}"
-import os, re, sys
+import base64, os, re, sys, urllib.parse
 path, title = sys.argv[1], sys.argv[2]
 html = open(path, encoding="utf-8").read()
 problems = []
 for src in re.findall(r"""<(?:script|link|img|iframe|source|embed|object)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']""", html):
     if not (src.startswith("data:") or src.startswith("#")):
         problems.append("external src/href: " + src[:80])
-text = re.sub(r"""data:[^"'\s)]*""", "data:", html)
+# the same rules as the nf-test check (task 18): embedded third-party libraries identified by
+# their banner are left out of the pattern search; CSS in data: URIs and <style> is decoded
+LIBRARIES = {"plotly.js v2.25.2": re.compile(r"\A\s*/\*\*\s*\*\s*plotly\.js v2\.25\.2\s")}
+rest = re.sub(r"(?s)<script>(.*?)</script>",
+              lambda m: "<script></script>" if any(r.search(m.group(1)) for r in LIBRARIES.values()) else m.group(0), html)
+css = [base64.b64decode(b).decode("utf-8", "replace") if b64 else urllib.parse.unquote(b)
+       for b64, b in re.findall(r"""data:text/css(;base64)?,([^"'\s)]*)""", html)]
+css += re.findall(r"(?s)<style[^>]*>(.*?)</style>", re.sub(r"""data:[^"'\s)]*""", "data:", html))
+for sheet in css:
+    if "@import" in sheet:
+        problems.append("@import in CSS")
+    if re.search(r"""url\(\s*["']?\s*(?:https?:)?//""", sheet):
+        problems.append("remote url( in CSS")
+text = re.sub(r"""data:[^"'\s)]*""", "data:", rest)
 # 'file:' alone hits embedded library code (Bootstrap Icons, jQuery); a file URI has 'file:/'.
 for pattern in ["file:/", "url(http", 'url("http', "url('http", "fonts.googleapis", "cdn.", "report_files/", "bundles/", os.environ["MAGIC_WS"]]:
     if pattern in text:

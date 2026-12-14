@@ -1,0 +1,6 @@
+contrast_id	variable	reference	target	formula	comparison	resolved_formula	resolved_as	shrinkage_used	note
+treatedA_vs_control	condition	control	treated	NA	NA	~batch + condition	contrast	ashr	NA
+treatedB_vs_control	condition	control	treated	NA	NA	~batch + condition	contrast	ashr	NA
+treated_vs_control	condition	control	treated	NA	NA	~batch + condition	contrast	ashr	NA
+control_vs_treated	condition	control	treated	NA	NA	~batch + condition	contrast	ashr	NA
+batch_b2_vs_b1	condition	control	treated	NA	NA	~batch + condition	contrast	ashr	NA

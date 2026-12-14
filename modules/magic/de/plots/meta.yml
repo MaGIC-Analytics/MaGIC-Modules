@@ -5,8 +5,13 @@ description: |
   `deseq2` module, as one bundle directory `<prefix>.de_plots/` (every figure as a 150 dpi PNG
   and a PDF, and a `manifest.json`, schema 1.0). Layout: the whole-analysis files sit at the top
   of the bundle (`<prefix>.pca`, `<prefix>.pca_batch_corrected`, `<prefix>.sample_distance`,
-  `<prefix>.venn`, `<prefix>.upset` as `.png` and `.pdf`, and `<prefix>.requested_genes.tsv` when
-  genes were requested); every file of one contrast is in the folder `<contrast_id>/`
+  `<prefix>.venn`, `<prefix>.upset` as `.png` and `.pdf`, the PCA coordinate tables
+  `<prefix>.pca.scores.tsv` and `<prefix>.pca.variance.tsv` (and `<prefix>.pca_batch_corrected.*`
+  when the batch-corrected VST is given; the same computation as the PCA figures, first 10
+  components), and `<prefix>.requested_genes.tsv` when genes were requested, with the columns
+  `requested`, `gene_id`, `gene_name`, `status` (found / not_found in the VST matrix),
+  `expression_status` (expressed / low_expression / not_in_annotation / not_assessed) and
+  `max_count`); every file of one contrast is in the folder `<contrast_id>/`
   (`<prefix>.<contrast_id>.volcano`, `.top_deg_heatmap`, `.gene_expression.top.p<k>` and
   `.gene_expression.requested.p<k>`). A contrast without a file has no folder. A contrast ID
   that is `.` or `..` or the name of a top-level file of the bundle (case ignored) is an input
@@ -127,6 +132,17 @@ input:
           List of per-contrast DE tables `<prefix>.<contrast_id>.deseq2.results.tsv`, one per
           tested contrast; may be empty (`[]`) when no contrast could be tested
         pattern: "*.deseq2.results.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - counts:
+        type: file
+        description: |
+          Optional (`[]`): the gene count matrix given to `deseq2` (columns `gene_id`, optional
+          `gene_name`, then samples). Used only for the expression status of the requested genes:
+          a requested gene that is not in the VST matrix is `low_expression` when it is in this
+          matrix (below the `deseq2` expression filter) and `not_in_annotation` when it is not;
+          without it the status is `not_assessed`
+        pattern: "*.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475 # TSV
   - genes_of_interest:

@@ -1,0 +1,4 @@
+requested	gene_id	gene_name	status	expression_status	max_count
+GENE_A	ENSG00000000001	GENE_A	found	expressed	812
+GENE_B	NA	NA	not_found	low_expression	6
+GENE_C	NA	NA	not_found	not_in_annotation	NA

@@ -1,0 +1,296 @@
+{
+  "schema_version": "1.0",
+  "module": "de_plots",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {
+    "alpha": 0.05,
+    "lfc_threshold": 0,
+    "top_n": 20,
+    "color_by": "condition",
+    "n_requested_genes": 3
+  },
+  "artifacts": [
+    {
+      "id": "de_plots.pca.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.pca.png",
+      "section": "eda",
+      "kind": "pca",
+      "contrast_id": null,
+      "title": "PCA",
+      "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+    },
+    {
+      "id": "de_plots.pca.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.pca.pdf",
+      "section": "eda",
+      "kind": "pca",
+      "contrast_id": null,
+      "title": "PCA",
+      "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+    },
+    {
+      "id": "de_plots.pca_batch_corrected.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.pca_batch_corrected.png",
+      "section": "eda",
+      "kind": "pca_batch_corrected",
+      "contrast_id": null,
+      "title": "PCA, batch-corrected",
+      "caption": "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. The batch-corrected matrix is for exploration only."
+    },
+    {
+      "id": "de_plots.pca_batch_corrected.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.pca_batch_corrected.pdf",
+      "section": "eda",
+      "kind": "pca_batch_corrected",
+      "contrast_id": null,
+      "title": "PCA, batch-corrected",
+      "caption": "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. The batch-corrected matrix is for exploration only."
+    },
+    {
+      "id": "de_plots.pca_scores",
+      "type": "table",
+      "format": "tsv",
+      "path": "PRJ042.pca.scores.tsv",
+      "section": "eda",
+      "kind": "pca_scores",
+      "contrast_id": null,
+      "title": "PCA: sample coordinates",
+      "caption": "Coordinates of every sample on the first 6 principal components of the VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+    },
+    {
+      "id": "de_plots.pca_variance",
+      "type": "table",
+      "format": "tsv",
+      "path": "PRJ042.pca.variance.tsv",
+      "section": "eda",
+      "kind": "pca_variance",
+      "contrast_id": null,
+      "title": "PCA: variance explained",
+      "caption": "Percentage of the total variance of the 500 genes used that each principal component of the VST matrix explains."
+    },
+    {
+      "id": "de_plots.pca_batch_corrected_scores",
+      "type": "table",
+      "format": "tsv",
+      "path": "PRJ042.pca_batch_corrected.scores.tsv",
+      "section": "eda",
+      "kind": "pca_batch_corrected_scores",
+      "contrast_id": null,
+      "title": "PCA, batch-corrected: sample coordinates",
+      "caption": "Coordinates of every sample on the first 6 principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled); the same computation as the PCA figure."
+    },
+    {
+      "id": "de_plots.pca_batch_corrected_variance",
+      "type": "table",
+      "format": "tsv",
+      "path": "PRJ042.pca_batch_corrected.variance.tsv",
+      "section": "eda",
+      "kind": "pca_batch_corrected_variance",
+      "contrast_id": null,
+      "title": "PCA, batch-corrected: variance explained",
+      "caption": "Percentage of the total variance of the 500 genes used that each principal component of the batch-corrected VST matrix explains."
+    },
+    {
+      "id": "de_plots.sample_distance.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.sample_distance.png",
+      "section": "eda",
+      "kind": "sample_distance",
+      "contrast_id": null,
+      "title": "Sample distances",
+      "caption": "Euclidean distances between samples on the VST matrix (all 30 genes), rows and columns clustered."
+    },
+    {
+      "id": "de_plots.sample_distance.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.sample_distance.pdf",
+      "section": "eda",
+      "kind": "sample_distance",
+      "contrast_id": null,
+      "title": "Sample distances",
+      "caption": "Euclidean distances between samples on the VST matrix (all 30 genes), rows and columns clustered."
+    },
+    {
+      "id": "de_plots.requested_genes",
+      "type": "table",
+      "format": "tsv",
+      "path": "PRJ042.requested_genes.tsv",
+      "section": "eda",
+      "kind": "requested_genes",
+      "contrast_id": null,
+      "title": "Requested genes",
+      "caption": "3 requested gene(s): 1 found in the VST matrix, 2 not found."
+    },
+    {
+      "id": "de_plots.volcano.treatedA_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treatedA_vs_control/PRJ042.treatedA_vs_control.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedA_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treatedA_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treatedA_vs_control/PRJ042.treatedA_vs_control.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedA_vs_control."
+    },
+    {
+      "id": "de_plots.top_deg_heatmap.treatedA_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treatedA_vs_control/PRJ042.treatedA_vs_control.top_deg_heatmap.png",
+      "section": "contrast",
+      "kind": "top_deg_heatmap",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Top DEGs",
+      "caption": "Top DEGs of treatedA_vs_control."
+    },
+    {
+      "id": "de_plots.top_deg_heatmap.treatedA_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treatedA_vs_control/PRJ042.treatedA_vs_control.top_deg_heatmap.pdf",
+      "section": "contrast",
+      "kind": "top_deg_heatmap",
+      "contrast_id": "treatedA_vs_control",
+      "title": "Top DEGs",
+      "caption": "Top DEGs of treatedA_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treatedB_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treatedB_vs_control/PRJ042.treatedB_vs_control.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedB_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedB_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treatedB_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treatedB_vs_control/PRJ042.treatedB_vs_control.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treatedB_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treatedB_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treated_vs_control.png",
+      "type": "plot",
+      "format": "png",
+      "path": "treated_vs_control/PRJ042.treated_vs_control.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treated_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.treated_vs_control.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "treated_vs_control/PRJ042.treated_vs_control.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "treated_vs_control",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for treated_vs_control."
+    },
+    {
+      "id": "de_plots.volcano.control_vs_treated.png",
+      "type": "plot",
+      "format": "png",
+      "path": "control_vs_treated/PRJ042.control_vs_treated.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "control_vs_treated",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for control_vs_treated."
+    },
+    {
+      "id": "de_plots.volcano.control_vs_treated.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "control_vs_treated/PRJ042.control_vs_treated.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "control_vs_treated",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for control_vs_treated."
+    },
+    {
+      "id": "de_plots.volcano.batch_b2_vs_b1.png",
+      "type": "plot",
+      "format": "png",
+      "path": "batch_b2_vs_b1/PRJ042.batch_b2_vs_b1.volcano.png",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "batch_b2_vs_b1",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for batch_b2_vs_b1."
+    },
+    {
+      "id": "de_plots.volcano.batch_b2_vs_b1.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "batch_b2_vs_b1/PRJ042.batch_b2_vs_b1.volcano.pdf",
+      "section": "contrast",
+      "kind": "volcano",
+      "contrast_id": "batch_b2_vs_b1",
+      "title": "Volcano plot",
+      "caption": "Unshrunk log2 fold change against -log10 adjusted p-value for batch_b2_vs_b1."
+    },
+    {
+      "id": "de_plots.upset.png",
+      "type": "plot",
+      "format": "png",
+      "path": "PRJ042.upset.png",
+      "section": "multi_contrast",
+      "kind": "upset",
+      "contrast_id": null,
+      "title": "DEG overlap (UpSet)",
+      "caption": "Intersections of the DEG sets of the 5 contrasts with at least one DEG."
+    },
+    {
+      "id": "de_plots.upset.pdf",
+      "type": "plot",
+      "format": "pdf",
+      "path": "PRJ042.upset.pdf",
+      "section": "multi_contrast",
+      "kind": "upset",
+      "contrast_id": null,
+      "title": "DEG overlap (UpSet)",
+      "caption": "Intersections of the DEG sets of the 5 contrasts with at least one DEG."
+    }
+  ],
+  "metrics": {
+    "n_samples": 6,
+    "n_genes": 30
+  },
+  "warnings": []
+}
