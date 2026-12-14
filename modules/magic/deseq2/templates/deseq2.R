@@ -1,8 +1,7 @@
 #!/usr/bin/env Rscript
 
 # DESEQ2 (magic): count matrix (optionally with the tximport list), sample metadata and a
-# contrasts table to one bundle directory <prefix>.deseq2/ (PLAN.md 6.4 to 6.7, 7.2, 14.6,
-# 14.10, 14.11; task 03 brief section 5).
+# contrasts table to one bundle directory <prefix>.deseq2/.
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
@@ -57,7 +56,8 @@ c_sort  <- function(x) sort(x, method = "radix")                       # byte (C
 c_order <- function(...) order(..., method = "radix", na.last = TRUE)
 quote_list <- function(x) paste(x, collapse = ", ")
 
-# Warnings: collected per kind so the manifest order of PLAN.md 14.11 item 13 is fixed
+# Warnings: collected per kind so their order in the manifest is fixed: head, contrast-row codes,
+# batch, fallbacks, then the per-contrast codes (apeglm_fallback_ashr, no_degs)
 warn_head     <- character(0)   # samples_missing_from_matrix, design_unfittable_after_drop
 warn_batch    <- character(0)   # batch_col_missing, batch_correction_skipped_*
 warn_fallback <- character(0)   # size_factors_poscounts_fallback, dispersion_fit_fallback, vst_small_matrix_fallback, vst_log2_fallback
@@ -140,7 +140,7 @@ parse_integer <- function(name, lower) {
 
 alpha          <- parse_number("alpha", 0, FALSE, 1)
 lfc_threshold  <- parse_number("lfc_threshold", 0, TRUE)
-# DEG rule (PLAN.md 14.17 item 6; the same in de/plots, pathway and string/ppi): padj < alpha,
+# DEG rule (the same in de/plots, pathway and string/ppi): padj < alpha,
 # log2FoldChange neither NA nor 0, |log2FoldChange| >= lfc_threshold; n_up and n_down count the
 # DEGs with log2FoldChange > 0 and < 0, so n_up + n_down is the number of DEGs. The text names
 # no fold-change cut-off when the threshold is 0.
@@ -242,7 +242,7 @@ for (i in seq_len(n_contrasts)) {
     }
 }
 
-# --- count matrix (PLAN.md 6.1)
+# --- count matrix
 if (counts_file == "") input_error("no count matrix was given")
 matrix_df <- tryCatch(
     utils::read.delim(counts_file, header = TRUE, sep = TAB, quote = "", comment.char = "",
@@ -293,7 +293,7 @@ if (txi_file != "") {
     input_type <- "txi"
 }
 
-# --- metadata samples missing from the matrix (PLAN.md 14.10 item 2)
+# --- metadata samples missing from the matrix
 removed <- c_sort(setdiff(metadata[["sample"]], matrix_samples))
 if (length(removed) > 0 && !allow_missing) {
     input_error("metadata sample(s) without a column in the count matrix: ", quote_list(removed),
@@ -309,7 +309,7 @@ if (length(removed) > 0) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Designs (PLAN.md 6.4 rules 1, 2, 3, 8; 14.6 items 2, 4; 14.10 item 2; 14.11 item 1)
+# Designs
 # ---------------------------------------------------------------------------------------------
 batch_exists <- !is.na(batch_col) && batch_col %in% names(metadata)
 if (!is.na(batch_col) && !batch_exists) {
@@ -340,7 +340,7 @@ for (col in design_vars) {
     if (length(bad_values) > 0) input_error("metadata column '", col, "' is used in a design and has values that do not match ", VALUE_PATTERN, ": '", paste(bad_values, collapse = "', '"), "'")
 }
 
-# Every design variable is a factor with C-sorted levels, also when it looks numeric (14.11 item 18)
+# Every design variable is a factor with C-sorted levels, also when it looks numeric
 as_design_frame <- function(md) {
     out <- data.frame(row.names = md[["sample"]])
     for (col in design_vars) out[[col]] <- factor(md[[col]], levels = c_sort(unique(md[[col]])))
@@ -375,7 +375,7 @@ design_problem <- function(f, frame) {
     NULL
 }
 
-# Rank and residual-df check on the metadata as given, before any removal (14.6 item 4)
+# Rank and residual-df check on the metadata as given, before any removal
 frame_full <- as_design_frame(metadata_full)
 for (key in group_keys) {
     problem <- design_problem(group_formula[[key]], frame_full)
@@ -387,7 +387,7 @@ for (key in group_keys) {
 }
 
 # After removal: a design whose factor lost a level, whose matrix lost full rank or that has no
-# residual degrees of freedom left is unfittable (14.11 item 1; user, 2026-12-08)
+# residual degrees of freedom left is unfittable
 frame_used <- as_design_frame(metadata_used)
 frame_used[] <- lapply(frame_used, droplevels)
 group_problem <- setNames(vector("list", length(group_keys)), group_keys)
@@ -452,7 +452,7 @@ kept_ids <- gene_ids_all[gene_order][keep[gene_order]]
 log_err(length(kept_ids), " of ", n_genes_input, " genes pass the filter (count >= ", min_count, " in >= ", min_samples, " samples)")
 
 # ---------------------------------------------------------------------------------------------
-# Size-factor type (PLAN.md 14.18 item 4), decided once, before any fit, for every fit of the run
+# Size-factor type, decided once, before any fit, for every fit of the run
 # ---------------------------------------------------------------------------------------------
 # The median of ratios ("ratio") takes each gene's log geometric mean over all samples, so it
 # cannot be computed when every gene has a zero in at least one sample. The condition is checked
@@ -588,7 +588,7 @@ resolved_table <- function(resolved_formula, resolved_as, shrinkage_used) {
 sample_metadata_frame <- metadata_used
 
 # ---------------------------------------------------------------------------------------------
-# Empty: no gene passes the filter (14.6 item 5); no fit is made
+# Empty: no gene passes the filter; no fit is made
 # ---------------------------------------------------------------------------------------------
 if (length(kept_ids) == 0) {
     log_err("no gene passes the filter; status empty / no_genes_pass_filter")
@@ -598,7 +598,7 @@ if (length(kept_ids) == 0) {
     write_tsv(data.frame(sample = character(0), size_factor = numeric(0)), table_path("size_factors.tsv"))
     if (length(removed) > 0) write_tsv(data.frame(sample = removed), table_path("samples_removed.tsv"))
     saveRDS(NULL, file.path(bundle, paste0(prefix, ".dds.rds")))
-    # every contrast is listed as skipped (user, 2026-12-08); no new warning code is added
+    # every contrast is listed as skipped; no new warning code is added
     filter_note <- paste0("skipped: no gene passed the expression filter (count >= ", min_count, " in >= ", min_samples, " samples)")
     for (i in seq_len(n_contrasts)) row_note[[i]] <- c(filter_note, row_note[[i]])
     write_tsv(resolved_table(keys, rep("skipped", n_contrasts), rep(NA_character_, n_contrasts)), table_path("contrasts.resolved.tsv"))
@@ -613,8 +613,8 @@ if (length(kept_ids) == 0) {
     add_artifact("dds", file.path(bundle, paste0(prefix, ".dds.rds")), "data", "rds", "eda", "DESeq2 object", "Placeholder (NULL): no gene passed the expression filter, so no model was fitted.")
     add_artifact("contrasts_resolved", table_path("contrasts.resolved.tsv"), "table", "tsv", "multi_contrast", "Resolved contrasts", "One row per input contrast row, in input order; every contrast is skipped because no gene passed the expression filter.")
     add_artifact("de_summary", table_path("de_summary.tsv"), "table", "tsv", "multi_contrast", "DE summary", "No contrast was tested.")
-    # conditions that arose before the filter are always recorded (user, 2026-12-08), in the order of
-    # PLAN.md 14.11 item 13; rows skipped only because no gene passed the filter get no code
+    # conditions that arose before the filter are always recorded, in the usual warning order;
+    # rows skipped only because no gene passed the filter get no code
     write_manifest("empty", "no_genes_pass_filter", list(), replicate_groups(NULL),
                    c(warn_head, row_warn[!is.na(row_warn)], warn_batch))
     write_versions()
@@ -634,7 +634,7 @@ names(fit_plan) <- fit_keys
 append_note <- function(i, text) row_note[[i]] <<- c(row_note[[i]], text)
 
 # base level per variable inside each fit: the first row of the group, in input order, naming it
-# whose reference still has samples (rule 8, PLAN.md 14.6 item 2; user, 2026-12-08). Rows passed
+# whose reference still has samples. Rows passed
 # over because their reference has no remaining sample, and the row that sets the level, get a note.
 base_setter <- list()   # "<key>|<variable>" -> contrast row index that set the base level
 fit_relevels <- function(key) {

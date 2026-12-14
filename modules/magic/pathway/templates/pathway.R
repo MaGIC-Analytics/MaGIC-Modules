@@ -2,9 +2,7 @@
 
 # PATHWAY (magic): per-contrast DESeq2 result tables to one bundle directory <prefix>.pathway/
 # with GSEA (fgsea) and ORA (clusterProfiler::enricher) results on the gene-set tables bundled in
-# magic-r-enrich, on a custom gene-set directory, and on extra GMT files (PLAN.md 6.7, 6.8, 7.4,
-# 14.7, 14.8, 14.10, 14.11, 14.17 items 5 and 6; task 05 brief sections 4 and 5; task 12c brief
-# sections 1.3 and 1.4). Runs offline: it reads only staged inputs and the bundled data; it loads
+# magic-r-enrich, on a custom gene-set directory, and on extra GMT files. Runs offline: it reads only staged inputs and the bundled data; it loads
 # no gene-set download package and no organism or KEGG function.
 #
 # Layout: one folder per database key, <db>/tables/ and <db>/plots/; every file name carries
@@ -77,7 +75,7 @@ quietly <- function(expr, what) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Options (ext.args): --key value pairs only (task 05 brief 4.2)
+# Options (ext.args): --key value pairs only
 # ---------------------------------------------------------------------------------------------
 KNOWN_OPTIONS <- c("species", "dbs", "rank", "alpha", "lfc_threshold", "min_size", "max_size", "top_n", "ora_min_degs", "gmt_id_type")
 tokens <- if (args_text == "") character(0) else strsplit(trimws(args_text), "[[:space:]]+")[[1]]
@@ -127,7 +125,7 @@ lfc_threshold <- parse_number("lfc_threshold", "0", 0, TRUE)
 min_size      <- parse_integer("min_size", "10", 1L)
 max_size      <- parse_integer("max_size", "500", 1L)
 top_n         <- parse_integer("top_n", "20", 1L)
-ora_min_degs  <- parse_integer("ora_min_degs", "25", 0L)   # PLAN.md 14.14 item 2; 0 disables the rule
+ora_min_degs  <- parse_integer("ora_min_degs", "25", 0L)   # 0 disables the rule
 if (max_size < min_size) input_error("--max_size (", max_size, ") must be >= --min_size (", min_size, ")")
 dbs_raw <- if (is.null(opt[["dbs"]])) NA_character_ else opt[["dbs"]]
 dbs_requested <- NULL
@@ -235,7 +233,7 @@ write_manifest <- function(status, status_reason, mapped_fraction, contrast_metr
 }
 
 # ---------------------------------------------------------------------------------------------
-# No result table at all (PLAN.md 14.10 item 2): checked after the options, before any gene set
+# No result table at all: checked after the options, before any gene set
 # ---------------------------------------------------------------------------------------------
 result_files <- if (results_text == "") character(0) else strsplit(trimws(results_text), "[[:space:]]+")[[1]]
 if (length(result_files) == 0) {
@@ -246,7 +244,7 @@ if (length(result_files) == 0) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Contrast IDs from the file names (PLAN.md 14.6 item 7) and the DE tables (PLAN.md 6.5)
+# Contrast IDs from the file names, and the DE tables
 # ---------------------------------------------------------------------------------------------
 SUFFIX <- ".deseq2.results.tsv"
 DE_COLUMNS <- c("gene_id", "gene_name", "baseMean", "log2FoldChange", "lfcSE", "stat", "pvalue", "padj", "log2FoldChange_shrunk")
@@ -331,7 +329,7 @@ if (has_table) {
 }
 table_keys <- if (has_table) unique(gs[["db_key"]]) else character(0)
 
-# databases to analyse from the table, in order (PLAN.md 14.8 item 4)
+# databases to analyse from the table, in order
 if (is.null(dbs_requested)) {
     selected <- c(DEFAULT_KEYS[DEFAULT_KEYS %in% table_keys], c_sort(setdiff(table_keys, DEFAULT_KEYS)))
 } else {
@@ -364,7 +362,7 @@ has_custom <- has_gmt && length(custom_sets) > 0
 dbs_analysed <- c(selected, if (has_gmt) "custom")
 
 # ---------------------------------------------------------------------------------------------
-# Gene identifier join (PLAN.md 6.8, 14.8 item 1; task 05 brief work item 5)
+# Gene identifier join
 # ---------------------------------------------------------------------------------------------
 all_sids  <- unique(unlist(lapply(de_tables, function(d) d[["sid"]])))
 all_names <- unique(unlist(lapply(de_tables, function(d) d[["gene_name"]])))
@@ -581,7 +579,7 @@ for (cid in contrast_ids) {
         for (direction in names(queries)) {
             # the query size as enricher computes it: distinct query genes found in the database's sets
             # (every query gene has a non-NA padj, so it lies in the universe). A combination below
-            # --ora_min_degs is not tested (PLAN.md 14.14 item 2).
+            # --ora_min_degs is not tested.
             n_query <- length(intersect(unique(queries[[direction]]), annotated))
             n_query_of[direction] <- n_query
             if (n_query < ora_min_degs) {
@@ -616,7 +614,7 @@ for (cid in contrast_ids) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Status (task 05 brief work item 7)
+# Status
 # ---------------------------------------------------------------------------------------------
 is_significant <- function(p) !is.na(p) & p < alpha
 n_tested <- sum(vapply(contrast_ids, function(cid) nrow(gsea_tables[[cid]]) + nrow(ora_tables[[cid]]), numeric(1)))
@@ -761,7 +759,7 @@ for (cid in contrast_ids) {
         }
     }
 
-    # top_pathways (PLAN.md 6.7, 14.7 item 6): one entry per (db, gs_name), best padj first
+    # top_pathways: one entry per (db, gs_name), best padj first
     cand <- rbind(
         data.frame(db = g_sig[["db"]], gs_name = g_sig[["gs_name"]], method = rep("gsea", nrow(g_sig)),
                    direction = g_sig[["direction"]], nes = g_sig[["nes"]], padj = g_sig[["padj"]]),

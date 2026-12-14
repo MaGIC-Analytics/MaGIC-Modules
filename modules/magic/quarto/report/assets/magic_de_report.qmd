@@ -678,7 +678,7 @@ if (length(bundles) == 0L) {
 } else {
   aid <- ids[1]
   emit_html(tags$p("Analysis: ", tags$code(aid), sprintf(" (%d result folder(s))", length(bundles))))
-  # Differential expression summary first (user, 2026-12-13)
+  # Differential expression summary first, above the module status table
   if (length(de_metrics)) {
     emit_md("### Differential expression summary")
     emit_text("de_summary")

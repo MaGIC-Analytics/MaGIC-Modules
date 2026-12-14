@@ -32,7 +32,7 @@ STATUS_REASONS = [
     "no_enriched_sets", "no_degs", "no_edges", "no_modules", "no_plots", "stub",
 ]
 
-# The example manifest of PLAN.md section 6.7, verbatim.
+# A complete pathway example manifest, kept verbatim as a reference case.
 PLAN_EXAMPLE = json.loads("""
 {
   "schema_version": "1.0",
@@ -683,7 +683,7 @@ class TestFileSystemRules(ValidatorTestCase):
 
 
 def published_de_plots_manifest():
-    """A de_plots manifest in the per-contrast layout (task 12c, PLAN.md 14.17 item 4)."""
+    """A de_plots manifest in the per-contrast layout."""
     m = base_manifest()
     m["module"] = "de_plots"
     m["params"] = {"alpha": 0.05, "lfc_threshold": 0, "top_n": 20}
@@ -699,7 +699,7 @@ def published_de_plots_manifest():
 
 
 def published_pathway_manifest():
-    """A pathway manifest in the per-database layout (task 12c, PLAN.md 14.17 item 5)."""
+    """A pathway manifest in the per-database layout."""
     m = base_manifest()
     cid = "treated_vs_control"
     m["artifacts"] = []
@@ -715,7 +715,7 @@ def published_pathway_manifest():
 
 
 class TestPublishedOption(ValidatorTestCase):
-    """--published (task 12c, PLAN.md 14.17 item 11): any directory name; every other rule kept."""
+    """--published: any directory name; every other rule kept."""
 
     def run_codes(self, *args):
         code, out, _ = self.run_cli(*args)

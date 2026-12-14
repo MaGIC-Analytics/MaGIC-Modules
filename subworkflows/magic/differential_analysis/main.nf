@@ -2,7 +2,7 @@
 // DIFFERENTIAL_ANALYSIS: DESeq2, DE plots, pathway enrichment, the optional GSVA, WGCNA and
 // STRING modules, and the Quarto report, for one or more analyses in one run.
 //
-// Isolation rule (PLAN.md 7.8): every per-analysis channel is paired by join on the whole meta
+// Isolation rule: every per-analysis channel is paired by join on the whole meta
 // map and gathered by groupTuple on the whole meta map. No positional or pooling operator is
 // used, and no field of the meta map is read, so analyses that share an id but differ in any
 // other key stay apart. The reference inputs are value channels and are the only inputs

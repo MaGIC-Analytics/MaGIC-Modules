@@ -1,7 +1,7 @@
 # DESEQ2 module-local test fixtures
 
 Fixtures for cases of `modules/magic/deseq2/tests/main.nf.test` that `magic-testdata` does not
-hold (PLAN.md 14.1 item 9; task 15 Part B). Samples `PRJ042_S01` to `PRJ042_S05`.
+hold. Samples `PRJ042_S01` to `PRJ042_S05`.
 
 ## `salmon_every_gene_zero/`
 

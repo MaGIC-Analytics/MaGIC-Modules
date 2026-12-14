@@ -2,7 +2,7 @@
 
 # GSVA (magic): VST matrix and sample metadata to one bundle directory <prefix>.gsva/ with
 # sample-level gene-set scores (GSVA or ssGSEA, GSVA 2.x parameter-object API) per gene-set
-# database (PLAN.md 6.7, 6.8, 7.5, 14.7, 14.8; task 06 brief sections 4 and 5 item 5). Gene sets
+# database. Gene sets
 # come from the bundled MSigDB table of the magic-r-enrich image, a staged gene-set directory,
 # and/or GMT files; nothing is downloaded.
 #
@@ -110,7 +110,7 @@ if (!is.na(dbs_text)) {
 kcdf <- if (method == "gsva") "Gaussian" else NA_character_
 
 # ---------------------------------------------------------------------------------------------
-# Inputs: VST matrix (PLAN.md 6.1) and sample metadata (PLAN.md 6.6)
+# Inputs: VST matrix and sample metadata
 # ---------------------------------------------------------------------------------------------
 read_tsv_chr <- function(path, what) {
     if (path == "") input_error("no ", what, " file was given")
@@ -266,7 +266,7 @@ if (is.null(genesets) && !has_gmt) {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Gene identifier join (PLAN.md 6.8, 14.8 item 1) and duplicates (row variance)
+# Gene identifier join and duplicates (row variance)
 # ---------------------------------------------------------------------------------------------
 gene_id   <- vst_df[["gene_id"]]
 gene_name <- vst_df[["gene_name"]]

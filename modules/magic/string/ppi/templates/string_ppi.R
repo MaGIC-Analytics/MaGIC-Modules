@@ -1,8 +1,7 @@
 #!/usr/bin/env Rscript
 
 # STRING_PPI (magic): per-contrast DE tables to one bundle directory <prefix>.string_ppi/ with a
-# STRING protein-interaction network of the top DEGs of each contrast (PLAN.md 6.7, 6.9, 7.5,
-# 14.7, 14.8; task 06 brief sections 4 and 5 item 4). The network is built from the bundled (or
+# STRING protein-interaction network of the top DEGs of each contrast. The network is built from the bundled (or
 # a staged) edges/nodes table with igraph; no STRING client package and no network access are used.
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
@@ -104,7 +103,7 @@ score_cut     <- parse_integer("score", 0L, 1000L)
 top_n         <- parse_integer("top_n", 1L)
 alpha         <- parse_number("alpha", 0, FALSE, 1)
 lfc_threshold <- parse_number("lfc_threshold", 0, TRUE)
-# DEG rule (PLAN.md 14.17 item 6; the same in deseq2, de/plots and pathway): padj < alpha,
+# DEG rule (the same in deseq2, de/plots and pathway): padj < alpha,
 # log2FoldChange neither NA nor 0, |log2FoldChange| >= lfc_threshold; direction up for
 # log2FoldChange > 0, down for < 0. The text names no fold-change cut-off when the threshold is 0.
 deg_rule_text <- paste0("padj < ", alpha, if (lfc_threshold > 0) paste0(", |log2FoldChange| >= ", lfc_threshold) else "")
@@ -213,7 +212,7 @@ missing_files <- c("edges.tsv.gz", "nodes.tsv.gz")[!file.exists(file.path(tables
 if (length(missing_files) > 0) input_error(where, " lacks ", paste(missing_files, collapse = " and "))
 
 # ---------------------------------------------------------------------------------------------
-# 3. Contrast IDs from the file names (PLAN.md 14.6 item 7)
+# 3. Contrast IDs from the file names
 # ---------------------------------------------------------------------------------------------
 SUFFIX <- ".deseq2.results.tsv"
 contrast_ids <- vapply(result_files, function(f) {

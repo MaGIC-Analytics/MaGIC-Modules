@@ -48,7 +48,7 @@ nextflow_process {
     }
     def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
 
-    // Self-containment (brief of task 7 section 6; task 18 ruling 9). Returns the list of problems.
+    // Self-containment of the report HTML. Returns the list of problems.
     // 1. No src/href of a resource tag outside data: and #.
     // 2. Embedded third-party library scripts are identified positively by their banner (name and
     //    version) and left out of the pattern search, because their code names remote addresses it
@@ -115,8 +115,8 @@ nextflow_process {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Task 18 structure readers. Text blocks are found by their hook data-magic-text="<name>";
-    // their wording is never asserted (the user edits it).
+    // Structure readers. Text blocks are found by their hook data-magic-text="<name>";
+    // their wording is never asserted, so it can be edited in the template without a test change.
     // ---------------------------------------------------------------------------------------
     def textHooks = { String s -> (s =~ /data-magic-text="([a-z_0-9]+)"/).collect { m -> m[1] } }
     // the block names of the template's TEXT list (as edited), read from the template itself
@@ -242,7 +242,7 @@ nextflow_process {
                 { assert ['gsva.gsva_summary_table', 'wgcna.soft_threshold_table', 'wgcna.module_eigengene_table',
                           'wgcna.module_trait_table', 'wgcna.wgcna_summary_table', 'string_ppi.ppi_summary_table'].every { it in arts } },
                 { assert selfContained(h, true) },
-                // task 18: icons with text alternatives, folded details, theme toggle, synchronised navigation, text blocks
+                // icons with text alternatives, folded details, theme toggle, synchronised navigation, text blocks
                 { assert statusIcons(s) == [['ok', 'Completed']] * 6 },
                 { assert detailClasses(s).size() == 6 && detailClasses(s).every { it.split(' ').contains('collapse') && !it.split(' ').contains('show') } },
                 { assert themeToggle(h) },
@@ -517,7 +517,7 @@ nextflow_process {
     }
 
     // ---------------------------------------------------------------------------------------
-    // Task 18: the reworked report
+    // Interactive report: PCA, navigation, the Venn/UpSet rule, text blocks
     // ---------------------------------------------------------------------------------------
 
     test("interactive report - every section") {

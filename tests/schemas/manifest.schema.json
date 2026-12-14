@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "MAGIC bundle manifest, schema version 1.0",
-  "description": "manifest.json at the root of every bundle directory written by the magic downstream modules (deseq2, de_plots, pathway, gsva, wgcna, string_ppi). Encodes PLAN.md section 6.7 as amended by section 14.7 (and 14.6, 14.10, 14.11). Cross-field rules (E_ID, E_TOP, E_METRIC, E_PAIR and the file-system rules) are enforced by validate_manifest.py, not by this schema.",
+  "title": "MaGIC bundle manifest, schema version 1.0",
+  "description": "manifest.json at the root of every bundle directory written by the magic downstream modules (deseq2, de_plots, pathway, gsva, wgcna, string_ppi). Cross-field rules (E_ID, E_TOP, E_METRIC, E_PAIR and the file-system rules) are enforced by validate_manifest.py, not by this schema.",
   "type": "object",
   "required": [
     "schema_version",

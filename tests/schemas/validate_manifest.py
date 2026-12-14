@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate MAGIC bundle directories against manifest.schema.json (version 1.0).
+"""Validate MaGIC bundle directories against manifest.schema.json (version 1.0).
 
 Usage:
     python3 validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
@@ -29,7 +29,7 @@ Patterns are evaluated with Python's re module after rewriting each unescaped "$
 character class to "\\Z", so that "$" means end of string as in ECMA-262 (Python's "$" would
 also match before a final newline).
 
-Rule codes (PLAN.md 6.7 and 14.7; brief of task 02, section 4.6):
+Rule codes:
     E_JSON     manifest.json exists, is UTF-8, strict JSON (no NaN/Infinity, no duplicate keys)
     E_SCHEMA   conforms to the schema file
     E_DIRNAME  bundle directory name ends with "." + module (not applied with --published)
@@ -590,7 +590,7 @@ def format_problem(bundle, problem):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Validate MAGIC bundle directories against the manifest schema.")
+        description="Validate MaGIC bundle directories against the manifest schema.")
     parser.add_argument("--schema", default=DEFAULT_SCHEMA, help="schema file (default: %(default)s)")
     parser.add_argument("--schema-only", action="store_true", help="apply E_JSON and E_SCHEMA only")
     parser.add_argument("--published", action="store_true",

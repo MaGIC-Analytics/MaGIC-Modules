@@ -1,9 +1,9 @@
 # PATHWAY module-local test fixtures
 
-Small fixtures for the `PATHWAY` tests that `magic-testdata` does not hold (PLAN.md 14.1 item 9;
-task 05 brief work item 9). Everything here is synthetic or derived from the public golden
-`DESEQ2` bundle `magic-testdata/rnaseq/de/golden/SRP254919.deseq2/` (GEO GSE147920, mouse; see
-that bundle's README). Total size about 40 KB; no file over 12 KB.
+Small fixtures for the `PATHWAY` tests that `magic-testdata` does not hold. Everything here is
+synthetic or derived from the public golden `DESEQ2` bundle
+`magic-testdata/rnaseq/de/golden/SRP254919.deseq2/` (GEO GSE147920, mouse; see that bundle's
+README). Total size about 40 KB; no file over 12 KB.
 
 All files are written by one deterministic, standard-library script:
 
@@ -12,8 +12,8 @@ python3 make_fixtures.py <workspace>/magic-testdata/rnaseq/de/golden/SRP254919.d
 ```
 
 It writes into this directory (no random numbers; gzip without a timestamp; `\n` line endings)
-and prints the hand-computed values quoted below, which it derives by the rules of the task 05
-brief (work item 5) independently of the module code.
+and prints the hand-computed values quoted below, which it derives independently of the module
+code.
 
 "Golden table" below means `SRP254919.hND6_vs_mCherry.deseq2.results.tsv` (691 genes).
 
@@ -49,7 +49,7 @@ Two sets, `NOMATCH_SET_1` and `NOMATCH_SET_2`, of 15 members each, named `NOMATC
 
 ## mini_db/genesets.tsv.gz (test 6) and bad_key_db/genesets.tsv.gz (test 18)
 
-A gene-set table in the PLAN.md 6.8 format (`db_key`, `collection`, `subcollection`, `gs_name`,
+A gene-set table in the format the module reads (`db_key`, `collection`, `subcollection`, `gs_name`,
 `ensembl_gene`, `gene_symbol`). Gene `n` has the synthetic Ensembl ID `ENSG9` followed by `n` in
 10 digits (`ENSG90000000001`) and the symbol `TOYGENE<n>`. Rows sorted, 95 rows.
 
@@ -64,11 +64,11 @@ A gene-set table in the PLAN.md 6.8 format (`db_key`, `collection`, `subcollecti
 | `toy_b` | `TOY_B_SMALL` | 33, 34, 35 (below `--min_size 5`) |
 
 `bad_key_db/genesets.tsv.gz` is the same table with the key `toy_a` renamed `toy.a`, which fails
-the `db_key` pattern `^[a-z0-9_]{1,64}$` (PLAN.md 14.11 item 8).
+the `db_key` pattern `^[a-z0-9_]{1,64}$`.
 
 ## PRJ042.id_rules.deseq2.results.tsv (tests 6, 17, 18)
 
-A synthetic DE table (PLAN.md 6.5 columns) for `mini_db`, 66 rows; with `meta.id = 'PRJ042'`
+A synthetic DE table (the columns of a `DESEQ2` results table) for `mini_db`, 66 rows; with `meta.id = 'PRJ042'`
 its contrast ID is `id_rules`. Regular gene `n` (1 to 60) has `stat = 9 - (n - 1) * 18 / 59`
 (9 down to -9), `log2FoldChange = 0.35 * stat`, `lfcSE = 0.35`, `pvalue` two-sided normal,
 `padj` Benjamini-Hochberg over the rows whose `padj` is not forced to `NA`,
@@ -100,7 +100,7 @@ Hand-computed values (test 6):
   explicitly (it was the default when this fixture was made; the default is now 0). `TOY_A_TOP` has direction `up`, `TOY_A_BOTTOM`
   direction `down`. Test 6 runs with `--ora_min_degs 0` (no minimum), so all three ORA lists
   are tested.
-- ORA minimum (PLAN.md 14.14 item 2), counted per database as the ORA query size `n_query`: the
+- ORA minimum (`--ora_min_degs`), counted per database as the ORA query size `n_query`: the
   genes of the DEG list that occur in that database's sets.
 
   | List | genes | in `toy_a` sets | in `toy_b` sets |
@@ -127,7 +127,7 @@ One set, `ALPHA_BAND`, of the golden genes with `0.05 <= padj < A` and
 `abs(log2FoldChange) >= 1`, as Ensembl IDs, for `A` = the `--alpha` of test 16.
 
 - `A` = **0.6**; `--lfc_threshold` is 1.0, given explicitly by test 16 (it was the default when this fixture was made); test 16 passes `--ora_min_degs 0`
-  because the `custom` list holds only the 7 `ALPHA_BAND` genes. The brief's starting value 0.2 gives one
+  because the `custom` list holds only the 7 `ALPHA_BAND` genes. A starting value of 0.2 gives one
   gene (`Gm4737`) and `--lfc_threshold 0` does not add any (the golden table has no gene with
   `0.05 <= padj < 0.2` and `abs(log2FoldChange) < 1`); 0.6 is the first round value that gives at
   least 5.

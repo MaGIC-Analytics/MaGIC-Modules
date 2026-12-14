@@ -58,7 +58,7 @@ nextflow_process {
         def up = 0; def down = 0
         tsv(p).each { r ->
             def padj = num(r.padj); def l = num(r.log2FoldChange)
-            // DEG rule (PLAN.md 14.17 item 6): padj < alpha, log2FC neither NA nor 0, |log2FC| >= lfc
+            // DEG rule: padj < alpha, log2FC neither NA nor 0, |log2FC| >= lfc
             if (padj != null && l != null && l != 0 && padj < alpha && Math.abs(l) >= lfc) { if (l > 0) up++ else down++ }
         }
         [up, down]
@@ -145,7 +145,8 @@ nextflow_process {
     }
     def warningCount = { Object bundle, String code -> errLines(bundle).count { it.startsWith("DESEQ2 WARNING: ${code} ") } }
 
-    // Structure snapshot of a bundle: no checksum of numeric content (PLAN 14.6; brief 5 item 16)
+    // Structure snapshot of a bundle: file list, table headers, row counts and first-column IDs,
+    // the manifest; no checksum of numeric content
     def md5 = { String s -> java.security.MessageDigest.getInstance('MD5').digest(s.getBytes('UTF-8')).encodeHex().toString() }
     def structure = { Object bundle ->
         def root = new File(bundle.toString())
@@ -243,7 +244,7 @@ nextflow_process {
     }
 
     test("mus_musculus - counts only - lfc_threshold 1") {
-        // the inputs of "counts only" with the threshold that was the default before task 12c: the
+        // the inputs of "counts only" with --lfc_threshold 1: the
         // DE tables are unchanged and the DEG counts follow |log2FC| >= 1
         def con
         setup {
@@ -1245,7 +1246,7 @@ nextflow_process {
                 { assert m.status == 'ok' },
                 { assert m.params.sf_type == 'ratio' && m.metrics.sf_type_used == 'poscounts' },
                 { assert m.warnings.count { it == 'size_factors_poscounts_fallback' } == 1 },
-                // PLAN.md 14.11 item 13 order: the fallback codes, this one first
+                // warning order: the fallback codes, this one first
                 { assert m.warnings.indexOf('size_factors_poscounts_fallback') < m.warnings.indexOf('vst_small_matrix_fallback') },
                 { assert !m.warnings.any { it.startsWith('low_replication') || it.startsWith('contrast_skipped_') } },
                 // announced once although the run makes two fits

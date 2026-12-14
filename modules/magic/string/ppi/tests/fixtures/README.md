@@ -1,13 +1,13 @@
 # STRING_PPI test fixtures (synthetic)
 
 Every file here is **synthetic**: invented gene identifiers (`ENSG999…`, `ENSG888…`) and gene
-names (`TOYA` …), written by hand for the `string/ppi` module tests (task 06 brief, work item 8;
-PLAN.md 14.1 item 9). No real expression data, no real STRING content. The `.gz` files were
-written with the host `gzip -n` (no name or timestamp), so they are byte-stable.
+names (`TOYA` …), written by hand for the `string/ppi` module tests. No real expression data,
+no real STRING content. The `.gz` files were written with the host `gzip -n` (no name or
+timestamp), so they are byte-stable.
 
 ## DE tables
 
-`toy.contrast_a.deseq2.results.tsv`: 16 rows in the PLAN.md 6.5 column order (`gene_id`,
+`toy.contrast_a.deseq2.results.tsv`: 16 rows in the column order of a `DESEQ2` results table (`gene_id`,
 `gene_name`, `baseMean`, `log2FoldChange`, `lfcSE`, `stat`, `pvalue`, `padj`,
 `log2FoldChange_shrunk`), `NA` written as `NA`. `contrast_a.deseq2.results.tsv` and
 `toy.contrast+b.deseq2.results.tsv` are byte-identical copies, used for the duplicate-ID test
@@ -33,15 +33,15 @@ written with the host `gzip -n` (no name or timestamp), so they are byte-stable.
 | `ENSG99900000010` | TOYJ | -0.2 | -0.5 | 0.95 | no | background |
 | `ENSG99900000008` | TOYH | 4 | 1.33333 | NA | no | `padj` is `NA` |
 
-DEG rule with `--lfc_threshold 1` (the module default before task 12c, given explicitly by the
+DEG rule with `--lfc_threshold 1` (given explicitly by the
 tests that use the hand-computed values below): `padj < 0.05` and `|log2FoldChange| >= 1`. Eleven
-rows are DEGs. At the module default `--lfc_threshold 0` (PLAN.md 14.17 item 6) TOYG is a twelfth
+rows are DEGs. At the module default `--lfc_threshold 0` TOYG is a twelfth
 DEG (rank 12 by `padj`); it maps to node 07, which has no edge at or above 700, so the custom
 network gains one unconnected node (`n_degs` 12, `n_selected` 12, `n_mapped` 11, 10 nodes,
 `mapped_fraction` 11/12, edges unchanged; test `custom string_db - default threshold 0`).
 With TOYG's `log2FoldChange` set to 0 it is no DEG at the default (test `zero fold change is not
 a DEG`).
-Their rank order (PLAN.md 14.8 item 7: `padj` ascending, then `|log2FoldChange|` descending, then
+Their rank order (`padj` ascending, then `|log2FoldChange|` descending, then
 `gene_id`): `…001.3`, `…002.1`, `…003`, `…104`, `…005.2`, `…005.7`, **A** `…013`, **B** `…011`,
 **C** `…012`, `…014`, `…015`.
 

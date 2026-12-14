@@ -24,7 +24,7 @@ nextflow_process {
         reads
     }
 
-    // Rows of a PLAN 6.1 matrix as maps keyed by column name
+    // Rows of a merged TXIMPORT matrix as maps keyed by column name
     def readMatrix = { Object path ->
         def lines = new File(path.toString()).readLines()
         def header = lines[0].split('\t', -1) as List

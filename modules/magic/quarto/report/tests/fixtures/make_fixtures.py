@@ -160,7 +160,7 @@ def main():
     write_json(HERE / "bundles" / "other_analysis" / "PRJ043.de_plots" / "manifest.json",
                manifest("de_plots", analysis_id="PRJ043", metrics={"n_samples": 6, "n_genes": 30}))
 
-    # -- task 18: interactive PCA, requested-gene statuses, navigation, the Venn/UpSet rule --------
+    # -- interactive PCA, requested-gene statuses, navigation, the Venn/UpSet rule -----------------
     plots = ok / "PRJ042.de_plots" / "plots"
     samples = ["PRJ042_S%02d" % i for i in range(1, 7)]
     groups = ["control", "control", "control", "treated", "treated", "treated"]

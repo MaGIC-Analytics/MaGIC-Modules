@@ -1,6 +1,6 @@
-// Scaffold self-test process (task 02). Not a module: it proves, locally and in CI, that the
+// Scaffold self-test process. Not a module: it proves, locally and in CI, that the
 // shared test configuration, the test-data parameters, the Docker profile and the MagicManifest
-// helper work end to end. It follows the magic module rules (PLAN.md 4.2, 4.3, 14.1 item 2).
+// helper work end to end. It follows the magic module rules.
 
 process SCAFFOLD_SELFTEST {
     tag "${meta.id}"

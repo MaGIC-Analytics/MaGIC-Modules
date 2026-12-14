@@ -1,6 +1,6 @@
-// Scaffold self-test (task 02): shared config, both test-data parameters, the docker profile,
-// nft-utils, and the MagicManifest helper from tests/lib/. Owned by task 02; other tasks never
-// regenerate or edit main.nf.test.snap (PLAN.md 14.11 item 10).
+// Scaffold self-test: shared config, both test-data parameters, the docker profile,
+// nft-utils, and the MagicManifest helper from tests/lib/. Its snapshot changes only when the
+// shared test configuration is meant to change.
 
 nextflow_process {
 

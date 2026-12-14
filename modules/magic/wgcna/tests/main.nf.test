@@ -26,7 +26,7 @@ nextflow_process {
     def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
     def art = { Object bundle, String rel -> "${bundle}/${rel}".toString() }
 
-    // the assertions every non-stub, non-failing test makes (task 06 brief section 6)
+    // the assertions every non-stub, non-failing test makes
     def common = { Object bundle, String aid, String status ->
         def problems = []
         def m = MagicManifest.read(bundle)

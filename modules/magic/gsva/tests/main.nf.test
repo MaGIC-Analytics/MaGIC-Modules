@@ -29,7 +29,7 @@ nextflow_process {
     def scoreTables = { Object bundle -> MagicManifest.read(bundle).artifacts.findAll { it.kind == 'gsva_table' } }
     def allFinite = { Object p -> tsv(p).every { r -> SAMPLES.every { s -> Double.isFinite(r[s] as double) } } }
 
-    // the assertions every non-stub, non-failing test makes (task 06 brief section 6)
+    // the assertions every non-stub, non-failing test makes
     def common = { Object bundle, String aid, String status ->
         def problems = []
         def m = MagicManifest.read(bundle)
@@ -67,8 +67,7 @@ nextflow_process {
     // ---------------------------------------------------------------------------------------
 
     test("gsva - mouse - gsva") {
-        // Only 3 hallmark sets have 10 or more of the 691 golden genes, so --min_size 5 is added
-        // (task 06 brief section 6: "add --min_size 5 only if fewer than 5 sets pass at 10").
+        // Only 3 hallmark sets have 10 or more of the 691 golden genes, so --min_size 5 is added.
         when {
             params { module_args = '--species mouse --dbs hallmark --method gsva --min_size 5' }
             process {

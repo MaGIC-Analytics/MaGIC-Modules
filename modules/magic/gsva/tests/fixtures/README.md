@@ -1,6 +1,6 @@
 # GSVA test fixtures (synthetic gene sets over public mouse genes)
 
-Small fixtures for the `gsva` module tests (task 06 brief, work item 8; PLAN.md 14.1 item 9).
+Small fixtures for the `gsva` module tests.
 The gene sets are **synthetic**: invented set names (`TOYA_SET1` …, `CUSTOM_SET1` …) whose
 members are genes taken from the golden VST matrix
 `magic-testdata/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919.vst.tsv` (public data,
@@ -19,7 +19,7 @@ the matrix; `g[0]` is `ENSMUSG00000000305` / `Cdh4`).
 | `custom_sets.gmt` | `CUSTOM_SET1` = g[56..67], `CUSTOM_SET2` = g[0..5] + g[68..73] (12 genes each), as gene symbols; description field `synthetic test set` |
 | `custom_sets_ensembl.gmt` | the same two sets as `ENSMUSG` IDs; the first member of `CUSTOM_SET1` carries the version suffix `.4` (`ENSMUSG00000059187.4`) |
 | `dup.vst.tsv` | the golden VST with one row inserted as the first data row: `gene_id` `ENSMUSG00000000305.9`, `gene_name` `Cdh4` (a duplicate of `TOYA_SET1` member g[0]; both rows get the key `ENSMUSG00000000305`), values = the original values moved halfway to their mean (`(v + mean) / 2`, 6 significant digits), so its variance (0.1432) is a quarter of the original row's (0.5728). Every other line is byte-identical to the golden file. |
-| `expected/SRP254919.toy_a.gsva_scores.tsv` | the `toy_a` score table the module wrote for the **unmodified** golden VST and metadata with `geneset_db_custom/`, no GMT and `--species other --dbs toy_a` (default `--method gsva`, sizes 10 to 500, 2 CPUs), copied from that run (2026-12-08, image `magic-r-enrich:1.0.0`); reproduced byte for byte on `magic-r-enrich:1.0.1` (task 15, 2026-12-11), the image the module now names. The duplicate-row test must reproduce it byte for byte. |
+| `expected/SRP254919.toy_a.gsva_scores.tsv` | the `toy_a` score table the module wrote for the **unmodified** golden VST and metadata with `geneset_db_custom/`, no GMT and `--species other --dbs toy_a` (default `--method gsva`, sizes 10 to 500, 2 CPUs), copied from that run (2026-12-08, image `magic-r-enrich:1.0.0`); reproduced byte for byte on `magic-r-enrich:1.0.1` (2026-12-11), the image the module now names. The duplicate-row test must reproduce it byte for byte. |
 
 ## Hand-computed `mapped_fraction`
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env Rscript
 
 # WGCNA (magic): VST matrix and sample metadata to one bundle directory <prefix>.wgcna/ with
-# co-expression modules (signed hybrid network) and their correlation with sample traits
-# (PLAN.md 6.7, 7.5, 14.7, 14.8 item 6; task 06 brief sections 4 and 5 item 6).
+# co-expression modules (signed hybrid network) and their correlation with sample traits.
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
@@ -21,7 +20,7 @@ TAB    <- intToUtf8(9L)
 NL     <- intToUtf8(10L)
 DOLLAR <- intToUtf8(36L)
 
-# Fixed network settings (PLAN.md 14.8 item 6; not options)
+# Fixed network settings (not options)
 NETWORK_TYPE     <- "signed hybrid"
 TOM_TYPE         <- "signed"
 RSQUARED_CUT     <- 0.85
@@ -96,7 +95,7 @@ top_var_genes <- parse_integer("top_var_genes", 1L)
 traits_text   <- opt[["traits"]]
 
 # ---------------------------------------------------------------------------------------------
-# Inputs: VST matrix (PLAN.md 6.1) and sample metadata (PLAN.md 6.6)
+# Inputs: VST matrix and sample metadata
 # ---------------------------------------------------------------------------------------------
 read_tsv_chr <- function(path, what) {
     if (path == "") input_error("no ", what, " file was given")

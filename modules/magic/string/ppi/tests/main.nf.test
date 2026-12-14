@@ -31,7 +31,7 @@ nextflow_process {
     def tablesOf = { Object bundle, String kind -> MagicManifest.read(bundle).artifacts.findAll { it.kind == kind } }
     def art = { Object bundle, String rel -> "${bundle}/${rel}".toString() }
 
-    // the assertions every non-stub, non-failing test makes (task 06 brief section 6)
+    // the assertions every non-stub, non-failing test makes
     def common = { Object bundle, String aid, String status ->
         def problems = []
         def m = MagicManifest.read(bundle)
@@ -70,8 +70,7 @@ nextflow_process {
 
     test("string_ppi - mouse golden - bundled") {
         // The golden DEGs at --alpha 0.05 are four immunoglobulin genes of which one maps to
-        // STRING, so no edge exists; --alpha 0.25 is the smallest change that reaches `ok`
-        // (task 06 brief section 6, last paragraph).
+        // STRING, so no edge exists; --alpha 0.25 is the smallest change that reaches `ok`.
         when {
             params { module_args = '--species mouse --alpha 0.25' }
             process {
@@ -154,8 +153,7 @@ nextflow_process {
     }
 
     test("string_ppi - custom string_db") {
-        // --lfc_threshold 1: the hand-computed expectations of fixtures/README.md use it (it was the
-        // default before task 12c); a positive threshold keeps the old lists
+        // --lfc_threshold 1: the hand-computed expectations of fixtures/README.md use it
         when {
             params { module_args = '--species other --lfc_threshold 1' }
             process {

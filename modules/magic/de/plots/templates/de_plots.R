@@ -1,9 +1,7 @@
 #!/usr/bin/env Rscript
 
 # DE_PLOTS (magic): the tables written by DESEQ2 to one bundle directory <prefix>.de_plots/ with
-# EDA, per-contrast and multi-contrast figures and a manifest.json (PLAN.md 6.7, 7.3, 14.6 item 7,
-# 14.7, 14.8 item 8, 14.10 item 2, 14.11 item 1, 14.17 items 4, 6 and 7; task 04 brief sections 4
-# and 5; task 12c brief sections 1.1, 1.2 and 1.4).
+# EDA, per-contrast and multi-contrast figures and a manifest.json.
 #
 # Layout: whole-analysis files (PCA, sample distances, Venn, UpSet, requested-genes table) at the
 # top of the bundle; every file of one contrast in the folder <contrast_id>/. File names keep the
@@ -145,7 +143,7 @@ if (length(bad_samples) > 0) input_error("sample IDs in '", basename(metadata_fi
 if (anyDuplicated(samples)) input_error("duplicated sample IDs in '", basename(metadata_file), "'")
 n_samples <- length(samples)
 
-# --- matrices (PLAN.md 6.1)
+# --- matrices
 read_matrix <- function(path, what) {
     df <- read_tsv_text(path, what)
     for (col in c("gene_id", "gene_name")) if (!col %in% names(df)) input_error("the ", what, " file '", basename(path), "' has no '", col, "' column")
@@ -188,7 +186,7 @@ if (is.null(color_by_option)) {
 }
 color_by_param <- if (!is.null(color_by_option)) color_by_option else if (length(color_by) > 0) paste(color_by, collapse = ",") else NULL
 
-# --- results files and their contrast IDs (PLAN.md 14.6 item 7)
+# --- results files and their contrast IDs
 SUFFIX <- ".deseq2.results.tsv"
 results_files <- if (results_text == "") character(0) else strsplit(trimws(results_text), "[[:space:]]+")[[1]]
 results_ids <- vapply(results_files, function(f) {
@@ -319,8 +317,8 @@ write_manifest <- function() {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Requested genes: match on gene_id, gene_id without its version suffix, or gene_name
-# (PLAN.md 14.8 item 8); a token matching several genes keeps them all, in gene_id order
+# Requested genes: match on gene_id, gene_id without its version suffix, or gene_name;
+# a token matching several genes keeps them all, in gene_id order
 # ---------------------------------------------------------------------------------------------
 vst_ids <- rownames(vst[["values"]])
 unversioned <- sub(paste0("[.][0-9]+", DOLLAR), "", vst_ids)

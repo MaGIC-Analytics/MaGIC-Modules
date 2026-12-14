@@ -1,21 +1,18 @@
 # magic-modules CI: manifest schema and validator, nf-core lint, nf-test.
 #
-# STATUS: this workflow has NEVER been run. It was written in task 02 of the magic-rnaseq v1.0
-# build and could not be executed locally. It needs:
+# It needs:
 #   - the ghcr.io/magic-analytics/magic-r-* images published and public on GHCR (module tests
-#     pull them; they are built locally until the push gate);
-#   - MaGIC-Analytics/MaGIC-TestData readable by this workflow. It will be public (PLAN.md 14.12
-#     item 2); if it is not, define the repository secret MAGIC_CI_READ_TOKEN (a read-only
-#     token) and the checkout below uses it instead of github.token.
-# It is therefore expected to fail until the push gate of PLAN.md section 10 (after tasks 11
-# and 13). MaGIC-Modules itself is public, so checking it out needs no token.
+#     pull them);
+#   - MaGIC-Analytics/MaGIC-TestData readable by this workflow. If it is not public, define the
+#     repository secret MAGIC_CI_READ_TOKEN (a read-only token) and the checkouts below use it
+#     instead of github.token.
+# MaGIC-Modules itself is public, so checking it out needs no token.
 #
 # Test-data layout: module tests read magic fixtures through params.magic_testdata_base, set
 # from MAGIC_TESTDATA_BASE (tests/config/nf-test.config). Bundle fixtures are directories, which
 # raw.githubusercontent.com cannot serve, so every job that needs fixtures checks out
 # MaGIC-TestData beside this repository and MAGIC_TESTDATA_BASE points at that checkout: an
-# absolute path with no trailing slash, the same form the local nfx wrapper exports
-# (PLAN.md 4.5 and 14.4 item 1).
+# absolute path with no trailing slash, the same form the local nfx wrapper exports.
 
 name: ci
 

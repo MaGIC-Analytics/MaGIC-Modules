@@ -21,7 +21,7 @@ nextflow_workflow {
     def MAGIC = System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de'
     def MODULE_KEYS = ['deseq2', 'de_plots', 'pathway', 'gsva', 'wgcna', 'string_ppi']
     def DEFAULT_KEYS = ['deseq2', 'de_plots', 'pathway']
-    // The eight warning codes the default report template boxes (PLAN.md 14.11 items 7 and 15, 14.18 item 4)
+    // The eight warning codes the default report template shows as warning boxes
     def BOXED = ['samples_missing_from_matrix', 'design_unfittable_after_drop', 'contrast_skipped_low_replicates',
                  'contrast_skipped_unfittable_design', 'low_replication', 'size_factors_poscounts_fallback',
                  'dispersion_fit_fallback', 'vst_log2_fallback']
@@ -94,7 +94,7 @@ nextflow_workflow {
         }
     }
 
-    // Hook check of the brief (section 6) for one analysis: [] when every rule holds
+    // Report hook check (data-magic-* attributes) for one analysis: [] when every rule holds
     def hookProblems = { Object html, List dirs ->
         def s = stripData(new File(html.toString()).getText('UTF-8'))
         def problems = []
@@ -127,7 +127,7 @@ nextflow_workflow {
         problems
     }
 
-    // Snapshot structure of a bundle (task 03 convention: no checksum of numeric content):
+    // Snapshot structure of a bundle (no checksum of numeric content):
     // sorted file list, per table its header, row count and md5 of the sorted first column,
     // the parsed manifest with replicate correlations rounded to 3 decimals
     def md5 = { String t -> java.security.MessageDigest.getInstance('MD5').digest(t.getBytes('UTF-8')).encodeHex().toString() }
@@ -149,7 +149,7 @@ nextflow_workflow {
     def failureText = { wf -> (wf.stdout + wf.stderr + [wf.errorReport ?: '']).join('\n') }
 
     // ---------------------------------------------------------------------------------------
-    // Contract check (brief work item 14): DIFFERENTIAL_ANALYSIS from ../main directly, real
+    // Contract check: DIFFERENTIAL_ANALYSIS from ../main directly, real
     // bundles written by the module code through the report. Re-run alone after a module fix:
     //   nf-test test subworkflows/magic/differential_analysis/tests/contract.nf.test --profile docker
     // ---------------------------------------------------------------------------------------
@@ -220,7 +220,7 @@ nextflow_workflow {
                 { assert workflow.success : failureText(workflow) },
                 { assert dirs.size() == 6 && bk.keySet().toList().sort() == MODULE_KEYS.sort(false) },
                 { assert dirs.collectEntries { d -> [(keyOf(d)): MagicManifest.validate(d)] } == MODULE_KEYS.collectEntries { [(it): []] } },
-                // ok, except where the data honestly gives empty (recorded in the report of task 11)
+                // ok, except where the data honestly gives empty
                 { assert man.findAll { k, m -> !(m.status in ['ok', 'empty']) } == [:] },
                 { assert man['deseq2'].status == 'ok' && man['de_plots'].status == 'ok' },
                 { assert man['wgcna'].status == 'ok' },
@@ -239,7 +239,7 @@ nextflow_workflow {
                 { assert !(raw =~ /<(?:script|link|img)\b[^>]*?\s(?:src|href)\s*=\s*["'](?:https?:|file:)/).find() },
                 { assert cids.every { hasId(html, it) } },
                 { assert hookProblems(rep[0][1], dirs) == [] },
-                // task 12c: de_plots has one folder per contrast, pathway one per database
+                // de_plots has one folder per contrast, pathway one per database
                 { assert plots.artifacts.every { a -> a.contrast_id == null ? !a.path.contains('/') : a.path.startsWith(a.contrast_id + '/') && a.path.count('/') == 1 } },
                 { assert new File(bk['de_plots'].toString()).listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() == cids.sort(false) },
                 { assert pathwayDbs.size() >= 2 && pathway.artifacts.every { a -> a.path.tokenize('/')[0] in pathwayDbs && a.path.tokenize('/')[1] in ['tables', 'plots'] } },

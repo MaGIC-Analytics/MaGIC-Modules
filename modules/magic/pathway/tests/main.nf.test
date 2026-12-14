@@ -10,7 +10,7 @@ nextflow_process {
     tag "pathway"
 
     // ---------------------------------------------------------------------------------------
-    // Inputs. The golden DESeq2 tables (task 03) are read through params.magic_testdata_base
+    // Inputs. The golden DESeq2 tables are read through params.magic_testdata_base
     // inside the `when` text; module-local fixtures through moduleTestDir (fixtures/README.md).
     // ---------------------------------------------------------------------------------------
     def GOLDEN_DIR = "params.magic_testdata_base + '/rnaseq/de/golden/SRP254919.deseq2/tables/SRP254919."
@@ -36,7 +36,7 @@ nextflow_process {
     def CUSTOM_ENSEMBL_MAPPED_FRACTION = 96.0d / 691.0d
     def ALPHA_BAND_A = 0.6d
     def ALPHA_BAND_SIZE = '7'
-    // ORA combinations below --ora_min_degs (PLAN.md 14.14 item 2): one warning per contrast, database and
+    // ORA combinations below --ora_min_degs: one warning per contrast, database and
     // direction, in that order
     def oraSkips = { List cids, List dbs, List directions ->
         cids.collectMany { c -> dbs.collectMany { d -> directions.collect { x -> "ora_skipped_few_degs:${c}:${d}:${x}".toString() } } }
@@ -60,7 +60,7 @@ nextflow_process {
         out.sort()
     }
     def tableFiles = { Object bundle, String kind -> files(bundle).findAll { it.endsWith(".${kind}.tsv") }.collect { "${bundle}/${it}".toString() } }
-    // per-database layout (task 12c 1.3): <db>/tables/<prefix>.<cid>.<db>.{gsea,ora}.tsv
+    // per-database layout: <db>/tables/<prefix>.<cid>.<db>.{gsea,ora}.tsv
     def dbsOf = { Object bundle -> new File(bundle.toString()).listFiles().findAll { it.isDirectory() }.collect { it.name }.sort() }
     def gsea = { Object bundle, String prefix, String cid, String db -> "${bundle}/${db}/tables/${prefix}.${cid}.${db}.gsea.tsv".toString() }
     def ora  = { Object bundle, String prefix, String cid, String db -> "${bundle}/${db}/tables/${prefix}.${cid}.${db}.ora.tsv".toString() }
@@ -79,7 +79,7 @@ nextflow_process {
     def plotFilesOk = { Object bundle, Map m ->
         m.artifacts.findAll { it.type == 'plot' }.every { a -> def f = new File("${bundle}/${a.path}"); f.isFile() && f.length() > 0 }
     }
-    // top_pathways rules of PLAN.md 6.7 and 14.7 item 6
+    // top_pathways rules: at most 5, significant, distinct (db, gs_name), padj non-decreasing, nes null for ORA
     def topRulesOk = { Map m, double alpha ->
         m.metrics.contrasts.every { c ->
             def t = c.top_pathways
@@ -92,7 +92,7 @@ nextflow_process {
                 t.collect { [it.db, it.gs_name] }.unique().size() == t.size()
         }
     }
-    // dot-plot ids and paths of PLAN.md 14.11 item 4, in the database folders of task 12c 1.3
+    // dot-plot ids and paths, in the database folders
     def dotplotFormOk = { Map m, String prefix ->
         m.artifacts.findAll { it.kind in ['gsea_dotplot', 'ora_dotplot'] }.every { a ->
             def matcher = (a.path =~ /^([a-z0-9_]+)\/plots\/\Q${prefix}.${a.contrast_id}.\E([a-z0-9_]+)\.(gsea_dotplot|ora_dotplot)\.(png|pdf)$/)
@@ -100,7 +100,7 @@ nextflow_process {
                 a.id == "pathway.${a.kind}.${a.contrast_id}.${matcher.group(2)}.${a.format}"
         }
     }
-    // Layout of task 12c 1.3, [] when every rule holds: every artifact at
+    // Per-database layout, [] when every rule holds: every artifact at
     // <db>/{tables,plots}/<prefix>.<cid>.<db>.<suffix> with id pathway.<kind>.<cid>.<db>[.<format>];
     // the folders are exactly the databases with a row; each folder holds the GSEA and ORA table of
     // every contrast; a table's db column is its folder; nothing else besides manifest.json
@@ -350,8 +350,7 @@ nextflow_process {
 
     // 6
     test("custom geneset_db - identifier rules") {
-        // --lfc_threshold 1: the hand-computed DEG lists of fixtures/README.md use it (the default
-        // before task 12c)
+        // --lfc_threshold 1: the hand-computed DEG lists of fixtures/README.md use it
         when {
             params { module_args = '--species other --min_size 5 --ora_min_degs 0 --lfc_threshold 1' }
             process {
@@ -676,8 +675,7 @@ nextflow_process {
     // 16
     test("one alpha - non-default") {
         when {
-            // --lfc_threshold 1: the fixture's band was built for it (fixtures/README.md); a positive
-            // threshold keeps the lists of before task 12c
+            // --lfc_threshold 1: the fixture's band was built for it (fixtures/README.md)
             params { module_args = "--species mouse --dbs hallmark --min_size 5 --gmt_id_type ensembl --alpha ${ALPHA_BAND_A} --ora_min_degs 0 --lfc_threshold 1" }
             process {
                 """

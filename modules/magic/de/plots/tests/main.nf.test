@@ -12,7 +12,7 @@ nextflow_process {
     tag "deseq2"
 
     // ---------------------------------------------------------------------------------------
-    // Golden DESEQ2 bundle (PLAN.md 14.4 item 3): meta.id and prefix SRP254919
+    // Golden DESEQ2 bundle: meta.id and prefix SRP254919
     // ---------------------------------------------------------------------------------------
     def GOLDEN_IDS = ['hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted', 'batch_effect']
     def SRP = ['SRX8042381', 'SRX8042382', 'SRX8042383', 'SRX8042384', 'SRX8042385', 'SRX8042386']
@@ -58,8 +58,8 @@ nextflow_process {
         lines.drop(1).collect { l -> [h, l.split('\t', -1) as List].transpose().collectEntries { kv -> [(kv[0]): kv[1]] } }
     }
     def num = { String s -> s == 'NA' ? null : Double.parseDouble(s) }
-    // DEG gene IDs of a results table (PLAN.md 6.4 rule 10 and 14.17 item 6: padj < alpha, unshrunk
-    // log2FC neither NA nor 0, and |log2FC| >= lfc)
+    // DEG gene IDs of a results table (padj < alpha, unshrunk log2FC neither NA nor 0, and
+    // |log2FC| >= lfc)
     def degIds = { Object p, double alpha, double lfc ->
         tsv(p).findAll { r -> def padj = num(r.padj); def l = num(r.log2FoldChange); padj != null && l != null && l != 0 && padj < alpha && Math.abs(l) >= lfc }.collect { it.gene_id }
     }
@@ -86,8 +86,8 @@ nextflow_process {
     }
     def deseq2Results = { File b -> new File(b, 'tables').list().findAll { it.endsWith('.deseq2.results.tsv') }.sort() }
 
-    // Common assertions of brief item 9: validator, paths, PNG/PDF pairs and signatures, one PDF
-    // page per figure, every file of the bundle listed; layout of task 12c 1.1: an artifact with a
+    // Common assertions: validator, paths, PNG/PDF pairs and signatures, one PDF
+    // page per figure, every file of the bundle listed; layout: an artifact with a
     // contrast_id lies in the folder <contrast_id>/, every other one at the top, every folder is a
     // contrast with at least one file. Returns the list of problems ([] = fine).
     def commonProblems = { Object bundle ->
@@ -195,7 +195,7 @@ nextflow_process {
                 { assert (ofKind(m, 'upset').size() == 2) == (n >= 2) },
                 { assert (ofKind(m, 'venn').size() == 2) == (n >= 2 && n <= 4) },
                 { assert pngSize(new File(b.toString(), 'SRP254919.pca.png')) == [1050, 900] },
-                // --lfc_threshold 1 keeps the rule and the captions of before task 12c
+                // with --lfc_threshold 1 the captions name the fold-change cut-off
                 { assert ofKind(m, 'volcano').every { a -> a.caption.contains(countsText(goldPath("${a.contrast_id}.deseq2.results.tsv"), 0.05d, 1.0d) + ' at padj < 0.05 and |log2FC| >= 1.') } },
                 { assert ids.containsAll(['de_plots.pca.png', 'de_plots.pca.pdf', 'de_plots.sample_distance.png', 'de_plots.volcano.batch_effect.png',
                                           'de_plots.volcano.batch_effect.pdf', 'de_plots.top_deg_heatmap.hND6_vs_mCherry.png',
@@ -231,7 +231,7 @@ nextflow_process {
                 { assert ofKind(m, 'pca_batch_corrected').every { it.section == 'eda' && it.contrast_id == null } },
                 { assert ofKind(m, 'top_deg_heatmap').size() > 0 },
                 { assert ofKind(m, 'top_deg_heatmap').every { it.caption.contains('batch-corrected VST') } },
-                // PCA coordinate tables (task 18): one scores and one variance table per matrix, written from the
+                // PCA coordinate tables: one scores and one variance table per matrix, written from the
                 // same computation as the figure, so the PDF axis labels equal the variance table
                 { assert ['pca_scores', 'pca_variance', 'pca_batch_corrected_scores', 'pca_batch_corrected_variance'].every { k ->
                     ofKind(m, k).collect { [it.id, it.type, it.format, it.section, it.contrast_id] } == [["de_plots.${k}".toString(), 'table', 'tsv', 'eda', null]] } },
@@ -391,7 +391,7 @@ nextflow_process {
     }
 
     test("golden - default threshold 0 - per-contrast folders and box plots") {
-        // default --lfc_threshold 0: a DEG is padj < 0.05 with any non-zero fold change (PLAN.md 14.17 item 6);
+        // default --lfc_threshold 0: a DEG is padj < 0.05 with any non-zero fold change;
         // on the golden tables every gene with padj < 0.05 has |log2FC| > 1, so the lists equal those at 1
         when {
             params { module_args = '--genes Jchain' }

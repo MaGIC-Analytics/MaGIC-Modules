@@ -3,7 +3,7 @@ import groovy.json.JsonSlurper
 import java.nio.file.Path
 
 /**
- * Shared nf-test helper for MAGIC bundle manifests (PLAN.md 14.7 item 10).
+ * Shared nf-test helper for MaGIC bundle manifests.
  *
  * nf-test 0.9.5 puts the classes of `libDir` (root nf-test.config: "tests/lib") on the test
  * classpath, so every test under modules/magic/, subworkflows/magic/ and tests/scaffold/ can call:

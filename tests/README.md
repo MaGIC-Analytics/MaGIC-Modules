@@ -1,11 +1,10 @@
 # magic-modules test scaffold
 
-Interface for every task that adds or tests a module or subworkflow here (tasks 03 to 07 and
-11 of the magic-rnaseq v1.0 build). Owned by task 02, together with `nf-test.config`,
-`tests/config/`, `tests/lib/`, `tests/schemas/` (the summary schema is not here: it is
-`magic-rnaseq/assets/summary.schema.json`, with the local module `SUMMARY_JSON`, PLAN.md 14.14 item 1),
-`tests/scaffold/` and `.github/workflows/`. Do not edit these files from another task; if one
-needs a change, stop and ask the user.
+How the modules and subworkflows of this repository are tested, and the shared pieces every
+test uses: `nf-test.config`, `tests/config/`, `tests/lib/`, `tests/schemas/` (the summary
+schema is not here: it is `magic-rnaseq/assets/summary.schema.json`, with that pipeline's local
+module `SUMMARY_JSON`), `tests/scaffold/` and `.github/workflows/`. A change to one of these
+files affects every test of the repository.
 
 Contents: 1 running tests and lint, 2 test data, 3 manifest helper, 4 validator, 5 manifest
 schema 1.0, 6 fixture map, 7 module-local fixtures and network-free tests, 8 snapshots,
@@ -16,10 +15,10 @@ schema 1.0, 6 fixture map, 7 module-local fixtures and network-free tests, 8 sna
 Everything runs through the `nfx` wrapper (never a host install):
 
 ```bash
-WS=/home/alex/github/modules-workspace
+WS=/path/to/workspace                                     # holds magic-modules, magic-containers, magic-testdata
 NFX="$WS/magic-containers/containers/magic-devtools/nfx"
 cd "$WS/magic-modules"
-export NFT_WORKDIR="$WS/.nfx-home/nft/task_NN"          # one directory per task, under $WS
+export NFT_WORKDIR="$WS/.nfx-home/nft/<name>"            # optional: one directory per parallel run, under $WS
 
 $NFX nf-test test modules/magic/<tool>/tests/main.nf.test --profile docker
 $NFX nf-test test modules/magic/<tool>/tests/main.nf.test --profile docker --update-snapshot   # first recording only
@@ -28,13 +27,14 @@ $NFX nf-core subworkflows lint <name>
 $NFX nextflow lint modules/magic/<tool>/main.nf
 ```
 
-- Profile flag: `--profile docker` (PLAN.md 14.1 item 4). The root `nf-test.config` already
+- Profile flag: `--profile docker`. The root `nf-test.config` already
   defaults to `docker`; a `--profile X` on the command line replaces that default.
-- Wave 4 tasks share this working tree: run **only your own paths**. Never `nf-test test`
-  without a path, never `--all`, never `--fix`, never `--update-snapshot` on someone else's test.
+- Several runs sharing one working tree: give each its own `NFT_WORKDIR` and run **only the
+  paths you work on**. Never `nf-test test` without a path, never `--all`, never `--fix`,
+  never `--update-snapshot` on a test you did not change.
 - nf-test keeps its plugins (`nft-utils@2.0.0`, `nft-csv@0.1.0`) in `magic-modules/.nf-test/plugins`
-  whatever `NFT_WORKDIR` says. Task 02's own runs downloaded them (the priming run of PLAN.md
-  14.2 item 4 and section 15), so parallel runs do not race on the download. `.nf-test/` and
+  whatever `NFT_WORKDIR` says. Run one test alone first in a fresh checkout so that the plugins
+  are downloaded once; parallel runs then do not race on the download. `.nf-test/` and
   `.nf-test.log` are git-ignored.
 - The test working directories land in `$NFT_WORKDIR` (the root `nf-test.config` has
   `workDir = System.getenv("NFT_WORKDIR") ?: ".nf-test"`).
@@ -44,14 +44,12 @@ $NFX nextflow lint modules/magic/<tool>/main.nf
   `--network` flag), `apptainer`, `singularity`.
 - `nextflow lint` skips files named `nf-test.config` by default; to lint the shared test
   configuration use `$NFX nextflow lint -exclude .nextflow tests/config/nf-test.config`.
-- Accepted lint messages (PLAN.md 14.1 item 3): Nextflow's "The `when` section is deprecated"
+- Accepted lint messages: Nextflow's "The `when` section is deprecated"
   warning; `test_snap_versions` on the
-  `differential_analysis` subworkflow. (The `SUMMARY_JSON` versions-topic warning
-  no longer arises here: that module is `magic-rnaseq/modules/local/summary_json`, PLAN.md 14.14
-  items 1 and 7.)
+  `differential_analysis` subworkflow.
 - `nf-core modules lint` accepts `ghcr.io/...` container names because `.nf-core.yml` has
   `container-registry: [ghcr.io]` (lint reports "Container prefix is correct:
-  ghcr.io/magic-analytics/magic-r-de:1.0.1"; first seen in task 02's probe, on `1.0.0`). That probe showed that lint fails
+  ghcr.io/magic-analytics/magic-r-de:1.0.1"). Lint fails
   `has_meta_topics` when `main.nf` emits `topic: versions` and `meta.yml` declares no `topics:`
   section; `nf-core modules lint <tool> --fix` writes that section (inspect the result).
 - Self-test of the scaffold: `$NFX nf-test test tests/scaffold/main.nf.test --profile docker`
@@ -101,7 +99,7 @@ then {
 ## 3. Manifest helper (`tests/lib/MagicManifest.groovy`)
 
 nf-test 0.9.5 puts the classes of `libDir = "tests/lib"` (root `nf-test.config`) on the test
-classpath. Task 02's scaffold test proves that the class loads and works when nf-test is
+classpath. The scaffold self-test (`tests/scaffold/`) proves that the class loads and works when nf-test is
 started from the repository root. Use it in every module and subworkflow test that produces a
 bundle; there is no other sanctioned pattern:
 
@@ -172,8 +170,7 @@ so it accepts a warning such as `"vst_log2_fallback\n"`, which this validator re
 
 ## 5. Manifest schema 1.0 (`tests/schemas/manifest.schema.json`)
 
-Normative field table: section 4.6 of `tasks/task_02_modules_scaffold_and_fixtures.md`
-(PLAN.md 14.7), encoding PLAN.md 6.7 as amended by 14.6, 14.7, 14.10 and 14.11. `ID` means
+The fields of the schema (the schema file itself is authoritative). `ID` means
 `^[A-Za-z0-9_.-]{1,64}$`.
 
 | Field | Constraint |
@@ -205,7 +202,7 @@ Normative field table: section 4.6 of `tasks/task_02_modules_scaffold_and_fixtur
 | `metrics.replicate_correlation` | array of objects with exactly `group` (1 to 200 chars), `n` (integer >= 0), `min_spearman` (number in [-1, 1] or `null`) |
 | `warnings` | array of strings `^[a-z][a-z0-9_]{0,63}(:[^\u0000-\u001F]{1,200})?$`: a code, optionally `:` and 1 to 200 characters of detail without control characters (free text, so consumers must escape it) |
 
-### 5.1 Closed `status_reason` vocabulary (PLAN.md 14.7 item 2)
+### 5.1 Closed `status_reason` vocabulary
 
 `no_reference_data`, `no_contrasts`, `no_contrasts_testable`, `too_few_samples`,
 `too_few_genes`, `no_genes_pass_filter`, `no_mapped_genes`, `no_sets_tested`,
@@ -216,24 +213,24 @@ Stub manifests (every module's `stub:` block): `status: "skipped"`, `status_reas
 
 ### 5.2 Warnings
 
-Form `code` or `code:detail`. Codes PLAN.md fixes (the schema checks only the form):
+Form `code` or `code:detail`. The codes the modules write (the schema checks only the form):
 
 - `DESEQ2`: `apeglm_fallback_ashr:<id>`, `batch_col_missing`,
   `batch_correction_skipped_confounded`, `batch_correction_skipped_single_level`,
-  `vst_small_matrix_fallback`, `dispersion_fit_fallback`, `vst_log2_fallback`, `no_degs:<id>`
-  (14.6 item 5); `samples_missing_from_matrix:<n>`, `contrast_skipped_low_replicates:<id>`,
-  `low_replication:<id>` (14.10 item 2); `contrast_skipped_unfittable_design:<id>`,
-  `design_unfittable_after_drop` (14.11 item 1); `size_factors_poscounts_fallback` (14.18 item 4:
-  `--sf_type ratio` fell back to `poscounts` because every gene has a zero in some sample).
-- `PATHWAY` and `GSVA`: `db_not_found:<key>` (14.8, 14.11 item 8).
+  `vst_small_matrix_fallback`, `dispersion_fit_fallback`, `vst_log2_fallback`, `no_degs:<id>`,
+  `samples_missing_from_matrix:<n>`, `contrast_skipped_low_replicates:<id>`,
+  `low_replication:<id>`, `contrast_skipped_unfittable_design:<id>`,
+  `design_unfittable_after_drop`, `size_factors_poscounts_fallback` (`--sf_type ratio` fell
+  back to `poscounts` because every gene has a zero in some sample).
+- `PATHWAY` and `GSVA`: `db_not_found:<key>`.
 
-**Order of `warnings` in a `deseq2` manifest** (PLAN.md 14.11 item 13; the validator does not
+**Order of `warnings` in a `deseq2` manifest** (the validator does not
 check it, the fixtures and `DESEQ2` follow it):
 
 1. `samples_missing_from_matrix`, then `design_unfittable_after_drop`;
 2. per contrast row, in input order, that row's `contrast_skipped_*` or `low_replication` code;
 3. the `batch_*` codes;
-4. `size_factors_poscounts_fallback` (added by task 15, first of this group because size factors
+4. `size_factors_poscounts_fallback` (first of this group because size factors
    come before dispersions), `dispersion_fit_fallback`, `vst_small_matrix_fallback`,
    `vst_log2_fallback`;
 5. `apeglm_fallback_ashr:<id>` and `no_degs:<id>`, in contrast row order.
@@ -244,7 +241,7 @@ A matrix of fewer than 1000 genes always records `vst_small_matrix_fallback` bef
 **`replicate_correlation` groups** are listed in C-locale order (byte order of UTF-8, which is
 Python's `sorted()` of `str`): `B` before `b`, `control` before `treatedA`.
 
-### 5.3 Artifact id rule (`E_ID`, PLAN.md 14.7 item 4)
+### 5.3 Artifact id rule (`E_ID`)
 
 `<module>.<kind>[.<contrast_id>][.<db_key>]`, with `.png` / `.pdf` appended for plots; the two
 files of one figure differ only in that suffix. The check: the id starts with `<module>.<kind>`;
@@ -278,8 +275,8 @@ written to `params` as the **single string it arrived as**:
 "params": { "species": "human", "dbs": "hallmark,c2", "geneset_source": "bundled" }
 ```
 
-never `"dbs": ["hallmark", "c2"]`. This applies to `--dbs` (tasks 05 and 06), `--genes` and
-`--color_by` (task 04), `--traits` (task 06) and any other list option. In R, keep the raw
+never `"dbs": ["hallmark", "c2"]`. This applies to `--dbs` (`pathway`, `gsva`), `--genes` and
+`--color_by` (`de/plots`), `--traits` (`wgcna`) and any other list option. In R, keep the raw
 option text (`opt$dbs`) for the manifest and split a copy for the analysis; `jsonlite` would
 serialise a split character vector as a JSON array, which the validator rejects with
 `E_SCHEMA` at `/params/dbs`. An absent option is `null`, not `""` and not `[]`.
@@ -316,8 +313,8 @@ contrasts `treatedA_vs_control`, `treatedB_vs_control`; 30 genes `TOYG0000000000
 | `ok/` | all six module keys, `status: ok` | valid | happy path; `deseq2` warnings `low_replication:treatedA_vs_control`, `low_replication:treatedB_vs_control`, `vst_small_matrix_fallback`; replicate groups 0.97 / 0.93 / 0.91 |
 | `skipped/` | `PRJ042.wgcna` `skipped` / `too_few_samples` | valid | skipped path |
 | `empty/` | `PRJ042.pathway` `empty` / `no_enriched_sets`: GSEA and ORA tables per contrast (no significant set), no plots, `top_pathways: []` | valid | empty path |
-| `de_warnings/` | `PRJ042.deseq2` `ok`: `treatedA_vs_control` tested, `treatedB_vs_control` skipped, `PRJ042_S07` removed (`deseq2.samples_removed`), both small-matrix fallbacks | valid | PLAN.md 14.10 items 2, 3, 5; 14.11 items 2, 13 |
-| `no_contrasts/` | `PRJ042.deseq2` `empty` / `no_contrasts_testable` (S04, S06 removed); `PRJ042.de_plots` `ok` (pca, sample_distance only); `PRJ042.pathway`, `PRJ042.string_ppi` `skipped` / `no_contrasts` | valid | PLAN.md 14.10 item 2, last bullets |
+| `de_warnings/` | `PRJ042.deseq2` `ok`: `treatedA_vs_control` tested, `treatedB_vs_control` skipped, `PRJ042_S07` removed (`deseq2.samples_removed`), both small-matrix fallbacks | valid | removed samples, a skipped contrast, fallbacks, `deseq2` warning order |
+| `no_contrasts/` | `PRJ042.deseq2` `empty` / `no_contrasts_testable` (S04, S06 removed); `PRJ042.de_plots` `ok` (pca, sample_distance only); `PRJ042.pathway`, `PRJ042.string_ppi` `skipped` / `no_contrasts` | valid | no testable contrast: the downstream modules skip |
 | `hostile_valid/` | `PRJ042.pathway` with a `<script>` gene-set name, a 130-character name, HTML in captions, a quote and a backtick in a `note:` warning; `PRJ042.deseq2` with 51 replicate groups, the first `ctrl <b>grp</b>` | valid | consumers must escape and cap |
 | `hostile_invalid/` | `PRJ042.deseq2` with contrast ID `bad id;rm -rf`; `PRJ042.pathway` with seven `top_pathways` | invalid (`E_SCHEMA` only) | negative cases |
 
@@ -338,14 +335,14 @@ Sample status (pass the file, not the directory, as `sample_status`):
 `fixtures/sample_status/hostile_id/failed_samples.tsv` (`PRJ042_S07` and
 `PRJ042_S08; DROP TABLE filtering no_reads`).
 
-Golden `DESEQ2` bundle: `golden/SRP254919.deseq2/` (task 03; documented in `golden/README.md`).
+Golden `DESEQ2` bundle: `golden/SRP254919.deseq2/` (documented in `golden/README.md`).
 
 ## 7. Module-local fixtures and network-free tests
 
-- PLAN.md 14.1 item 9: a module may keep small synthetic fixtures, each under 500 KB, in
+- A module may keep small synthetic fixtures, each under 500 KB, in
   `modules/magic/<module>/tests/fixtures/`, with a `README.md` stating the derivation, for cases
   `magic-testdata` does not hold. Address them as `"${moduleTestDir}/fixtures/<file>"`.
-- PLAN.md 14.1 item 10: to prove a module needs no network, its `tests/nextflow.config` sets
+- To prove a module needs no network, its `tests/nextflow.config` sets
   `process.containerOptions = '--network none'` (optionally inside `withName`). This works
   because the shared Docker `runOptions` carry no `--network` flag.
 - A module's `tests/nextflow.config` holds assignments and blocks only (strict syntax), e.g.
@@ -361,16 +358,13 @@ Golden `DESEQ2` bundle: `golden/SRP254919.deseq2/` (task 03; documented in `gold
 - `sanitizeOutput(process.out)` and `getAllFilesFromPath(dir, relative: true, includeDir: true)`
   come from `nft-utils@2.0.0` (`getAllFilesFromDir` still works but is deprecated).
 - Run each new test twice; the second run must not rewrite the snapshot.
-- Ownership (PLAN.md 14.11 item 10): a later task never regenerates or edits another task's
-  snapshot file, including `tests/scaffold/main.nf.test.snap`. If another task's test fails,
-  stop, show the failing assertion and the diff, and ask the user. The one exception stays
-  (PLAN.md 14.1 item 8, kept by 14.11 item 19): during the freeze, task 11 may update
-  `modules/magic/*/tests/*.snap` for version-string changes and record first snapshots of tests
-  blocked by a missing package, each listed in its report.
+- A snapshot changes only when the output it records is meant to change. Never re-record the
+  snapshot of a test you did not change (including `tests/scaffold/main.nf.test.snap`) to make
+  it pass: a failing snapshot means an output changed; find out why first.
 
 ## 9. Pipelines that install these modules
 
 A pipeline that installs these modules or subworkflows must exclude
-`modules/magic/**/tests/*` and `subworkflows/magic/**/tests/*` in its own `nf-test.config`
-(PLAN.md 14.4 item 7), because those tests need this repository's helper, validator and
+`modules/magic/**/tests/*` and `subworkflows/magic/**/tests/*` in its own `nf-test.config`,
+because those tests need this repository's helper, validator and
 `magic_testdata_base` parameter.

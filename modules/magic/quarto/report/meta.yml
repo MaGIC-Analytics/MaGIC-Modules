@@ -5,7 +5,7 @@ description: |
   bundle directories written by the magic downstream modules (`deseq2`, `de_plots`, `pathway`,
   `gsva`, `wgcna`, `string_ppi`), with Quarto and the knitr engine. The default template,
   `assets/magic_de_report.qmd`, is driven only by each bundle's `manifest.json` (schema 1.0) and
-  reads only the files its artifacts list. Layout (task 18): MaGIC branding (wordmark, lock-up,
+  reads only the files its artifacts list. Layout: MaGIC branding (wordmark, lock-up,
   favicon, Yantramanav typeface, all embedded), light and dark themes with a toggle that follows
   the reader's system setting; the plain-language warning boxes for removed samples (named),
   contrasts skipped for too few replicates or an unfittable design, low replication, an

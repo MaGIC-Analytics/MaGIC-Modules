@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Derivation of the PATHWAY module-local test fixtures (task 05; see README.md here).
+"""Derivation of the PATHWAY module-local test fixtures (see README.md here).
 
 Standard library only, deterministic (no random numbers, gzip without timestamp, '\\n' endings).
 
@@ -184,7 +184,7 @@ def main():
         lines.append("\t".join(r[c] if isinstance(r[c], str) else fmt(r[c]) for c in DE_COLUMNS))
     write_text(os.path.join(out, "PRJ042.id_rules.deseq2.results.tsv"), "\n".join(lines) + "\n")
 
-    # hand-computed values of test 6, by the rules of the brief (work item 5), independent of the module
+    # hand-computed values of test 6, independent of the module
     table_ens = {ens(g) for key in sets for _, genes in sets[key] for g in genes}
     table_sym = {sym(g) for key in sets for _, genes in sets[key] for g in genes}
     strip = lambda x: x.split(".")[0] if x.startswith("ENSG") else x

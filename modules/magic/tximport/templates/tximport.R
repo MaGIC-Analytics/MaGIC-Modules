@@ -2,8 +2,7 @@
 
 # TXIMPORT (magic): Salmon quantification directories and a transcript-to-gene table to the
 # merged tables nf-core/rnaseq writes (gene counts, TPM and lengths, gene counts scaled and
-# length-scaled, transcript counts and TPM) plus the gene-level tximport list
-# (PLAN.md 6.1 to 6.3, 7.1, 14.16 item 13).
+# length-scaled, transcript counts and TPM) plus the gene-level tximport list.
 #
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab and newline come from intToUtf8().
@@ -85,8 +84,7 @@ if (is.null(quant_ids) || length(quant_ids) == 0) input_error("quants/", samples
 n_matched <- sum(quant_ids %in% tx2gene[["TXNAME"]])
 
 # Exact matching first. Only when it matches nothing, repeat it with a trailing version suffix
-# (a dot followed by digits at the end of the ID) removed on both sides, and say so (user,
-# 2026-12-08). nf-core custom/tx2gene writes unversioned IDs when only a version-free match works.
+# (a dot followed by digits at the end of the ID) removed on both sides, and say so. nf-core custom/tx2gene writes unversioned IDs when only a version-free match works.
 if (n_matched == 0) {
     strip_version <- function(x) sub(paste0("[.][0-9]+", DOLLAR), "", x)
     check_collision <- function(ids, where) {

@@ -1,27 +1,26 @@
 #!/usr/bin/env bash
-# Replay QUARTO_REPORT's real task script under host Apptainer (PLAN.md 14.2 item 8; task 07 V4).
+# Replay QUARTO_REPORT's real task script under host Apptainer.
 #
 # nfx cannot do this (its image has no Apptainer), so this host script:
 #   1. finds, under $NFT_WORKDIR, the newest .command.sh of the nf-test case that sets the title
 #      "MAGIC apptainer replay" (test "all synthetic bundles");
 #   2. copies that .command.sh and the staged inputs (the top-level links and the bundles/ directory
 #      of links, with cp -a; their targets lie under $WS) into a fresh directory under
-#      $WS/.nfx-home/apptainer/task_07/, and nothing the first run produced;
+#      $REPLAY_BASE, and nothing the first run produced;
 #   3. runs it with apptainer exec --cleanenv --no-home on the read-only image;
-#   4. applies the self-containment checks of the task 07 brief (section 6, refined by task 18 as in
-#      main.nf.test) to the HTML and checks
+#   4. applies the self-containment checks of main.nf.test (selfContained) to the HTML and checks
 #      that the redirect directories .tmp, .cache, .local/share and .run were created there (all
 #      hidden: Quarto's project walk skips only hidden paths) and that no tmp/ was.
 # Exit status 0 and the HTML path on standard output on success; non-zero on any failure.
 #
 # Environment (all optional): WS (default: derived from this file's location), NFT_WORKDIR
-# (default $WS/.nfx-home/nft/task_07), R_IMG (default ghcr.io/magic-analytics/magic-r-report:1.0.0),
-# REPLAY_BASE (where the replay directory is made; default $WS/.nfx-home/apptainer/task_07).
+# (default $WS/.nfx-home/nft/magic-modules), R_IMG (default ghcr.io/magic-analytics/magic-r-report:1.0.0),
+# REPLAY_BASE (where the replay directory is made; default $WS/.nfx-home/apptainer/quarto_report).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WS="${WS:-$(cd "$here/../../../../../.." && pwd)}"
-NFT_WORKDIR="${NFT_WORKDIR:-$WS/.nfx-home/nft/task_07}"
+NFT_WORKDIR="${NFT_WORKDIR:-$WS/.nfx-home/nft/magic-modules}"
 R_IMG="${R_IMG:-ghcr.io/magic-analytics/magic-r-report:1.0.0}"
 TITLE="MAGIC apptainer replay"
 
@@ -38,7 +37,7 @@ done < <(find "$NFT_WORKDIR" -name .command.sh -printf '%T@ %p\0' 2>/dev/null | 
 [[ -n "$src" ]] || die "no QUARTO_REPORT .command.sh with the title '$TITLE' under $NFT_WORKDIR"
 
 # 2. a fresh directory with the script and the staged inputs only
-base="${REPLAY_BASE:-$WS/.nfx-home/apptainer/task_07}"
+base="${REPLAY_BASE:-$WS/.nfx-home/apptainer/quarto_report}"
 export APPTAINER_CACHEDIR="$base/cache"
 export APPTAINER_TMPDIR="$base/tmp"
 mkdir -p "$APPTAINER_CACHEDIR" "$APPTAINER_TMPDIR"
@@ -80,7 +79,7 @@ problems = []
 for src in re.findall(r"""<(?:script|link|img|iframe|source|embed|object)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']""", html):
     if not (src.startswith("data:") or src.startswith("#")):
         problems.append("external src/href: " + src[:80])
-# the same rules as the nf-test check (task 18): embedded third-party libraries identified by
+# the same rules as the nf-test check: embedded third-party libraries identified by
 # their banner are left out of the pattern search; CSS in data: URIs and <style> is decoded
 LIBRARIES = {"plotly.js v2.25.2": re.compile(r"\A\s*/\*\*\s*\*\s*plotly\.js v2\.25\.2\s")}
 rest = re.sub(r"(?s)<script>(.*?)</script>",
