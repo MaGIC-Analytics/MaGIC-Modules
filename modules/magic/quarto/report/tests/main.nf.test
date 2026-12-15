@@ -234,7 +234,8 @@ nextflow_process {
                 { assert moduleHooks(s) == OK_KEYS.collect { k -> [k, 'ok'] } },
                 { assert arts.sort(false) == expected.sort(false) },
                 { assert arts.size() == arts.unique(false).size() },
-                { assert h.count('data:image/png;base64,') >= pngs.size() },
+                // the footer's two lock-ups (light and dark) are PNG data URIs as well
+                { assert h.count('data:image/png;base64,') >= pngs.size() + 2 },
                 { assert warningHooks(s) == ['low_replication'] && boxesFirst(s) },
                 { assert boxText(s, 'low_replication').contains('treatedA_vs_control') && boxText(s, 'low_replication').contains('treatedB_vs_control') },
                 { assert phrasesPresent(s, 'low_replication') },
@@ -694,8 +695,8 @@ nextflow_process {
             // (embed_branding.py writes them; nobody edits the base64 by hand)
             def assets = "${moduleDir}/assets"
             def tpl = new File("${assets}/magic_de_report.qmd").text
-            def embedded = (tpl =~ /data:(?:image\/svg\+xml|font\/ttf);base64,([A-Za-z0-9+\/=]+)/).collect { m -> sha256(m[1].decodeBase64()) }.sort()
-            def files = ['MaGIC_Logo_0f344c.svg', 'MaGIC_Logo_KO.svg', 'MaGIC_Icon_0f344c.svg', 'MaGIC_LockUp_0f344c.svg', 'MaGIC_LockUp_KO.svg',
+            def embedded = (tpl =~ /data:(?:image\/svg\+xml|image\/png|font\/ttf);base64,([A-Za-z0-9+\/=]+)/).collect { m -> sha256(m[1].decodeBase64()) }.sort()
+            def files = ['MaGIC_Logo_0f344c.svg', 'MaGIC_Logo_KO.svg', 'MaGIC_Icon_0f344c.svg', 'MaGIC_LockUp_0f344c.png', 'MaGIC_LockUp_KO.png',
                          'font/Yantramanav-Regular.ttf', 'font/Yantramanav-Bold.ttf'].collect { f -> sha256(new File("${assets}/branding/${f}").bytes) }.sort()
             assertAll(
                 { assert process.success },

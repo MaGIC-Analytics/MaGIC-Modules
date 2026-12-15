@@ -15,13 +15,19 @@ nf-test checks that the blocks decode to exactly the files of this folder.
 Files used (all unmodified copies of the core's branding set):
     MaGIC_Logo_0f344c.svg     wordmark, navy, report header on light backgrounds
     MaGIC_Logo_KO.svg         wordmark, white knock-out, report header in dark mode
-    MaGIC_LockUp_0f344c.svg   lock-up, navy, footer on light backgrounds
-    MaGIC_LockUp_KO.svg       lock-up, white knock-out, footer in dark mode
+    MaGIC_LockUp_0f344c.png   lock-up, navy, footer on light backgrounds (754 x 369 px)
+    MaGIC_LockUp_KO.png       lock-up, white knock-out, footer in dark mode (754 x 369 px)
     MaGIC_Icon_0f344c.svg     icon, navy, favicon
     font/Yantramanav-Regular.ttf, font/Yantramanav-Bold.ttf   typeface, weights 400 and 700
     font/OFL.txt              SIL Open Font License 1.1 of the typeface (ship it with the fonts)
 
-To replace a mark: overwrite the SVG of the same name (keep the file name) and run this script.
+The lock-ups are PNG, not SVG: the available vector lock-up spells its tagline "Genomic" (the core
+is the Molecular and Genomics Informatics Core); the PNG lock-up is correct. The footer shows the
+lock-up 64 px high (about 131 px wide), so 754 px of width stays sharp at high pixel densities.
+Use an SVG lock-up again only once one with the correct tagline exists (change the two entries and
+the MIME type in blocks() below).
+
+To replace a mark: overwrite the file of the same name (keep the file name) and run this script.
 To add or replace a font weight: put the TTF in font/, edit FONT_WEIGHTS below and run this script.
 
 Usage (standard library only, Python 3.8 or later):
@@ -49,6 +55,10 @@ def svg(rel):
     return uri(rel, "image/svg+xml")
 
 
+def png(rel):
+    return uri(rel, "image/png")
+
+
 def blocks():
     return {
         "HEADER": "\n".join([
@@ -61,8 +71,8 @@ def blocks():
         ]),
         "FOOTER": "\n".join([
             '<div class="magic-footer" id="magic-footer">',
-            '<span class="magic-mark magic-mark-lockup magic-mark-navy"><img alt="MaGIC, %s" src="%s"></span>' % (NAME, svg("MaGIC_LockUp_0f344c.svg")),
-            '<span class="magic-mark magic-mark-lockup magic-mark-ko"><img alt="MaGIC, %s" src="%s"></span>' % (NAME, svg("MaGIC_LockUp_KO.svg")),
+            '<span class="magic-mark magic-mark-lockup magic-mark-navy"><img alt="MaGIC, %s" src="%s"></span>' % (NAME, png("MaGIC_LockUp_0f344c.png")),
+            '<span class="magic-mark magic-mark-lockup magic-mark-ko"><img alt="MaGIC, %s" src="%s"></span>' % (NAME, png("MaGIC_LockUp_KO.png")),
             "</div>",
         ]),
         "FONTS": "\n".join(["<style>"] + [

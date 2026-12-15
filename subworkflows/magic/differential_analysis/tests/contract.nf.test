@@ -235,7 +235,8 @@ nextflow_workflow {
                 { assert tsv("${bk['de_plots']}/" + man['de_plots'].artifacts.find { it.id == 'de_plots.requested_genes' }.path).size() >= 2 },
                 // report: self-contained, every contrast ID, hook check with six modules
                 { assert rep.size() == 1 },
-                { assert raw.contains('data:image/png;base64,') },
+                // plots embedded: more PNG data URIs than the footer's two lock-ups (light and dark)
+                { assert raw.count('data:image/png;base64,') > 2 },
                 { assert !(raw =~ /<(?:script|link|img)\b[^>]*?\s(?:src|href)\s*=\s*["'](?:https?:|file:)/).find() },
                 { assert cids.every { hasId(html, it) } },
                 { assert hookProblems(rep[0][1], dirs) == [] },
