@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.1",
+  "module": "mock_py_gpu",
+  "analysis_id": "PRJ042",
+  "status": "ok",
+  "status_reason": null,
+  "params": {
+    "seed": 42
+  },
+  "artifacts": [
+    {
+      "id": "mock_py_gpu.checkpoint",
+      "type": "data",
+      "format": "h5ad",
+      "path": "data/PRJ042.h5ad",
+      "section": "single_cell",
+      "kind": "checkpoint",
+      "contrast_id": null,
+      "title": "AnnData checkpoint",
+      "caption": "Synthetic counts, clusters and a two-dimensional embedding."
+    },
+    {
+      "id": "mock_py_gpu.cluster_sizes",
+      "type": "table",
+      "format": "tsv",
+      "path": "tables/PRJ042.cluster_sizes.tsv",
+      "section": "single_cell",
+      "kind": "cluster_sizes",
+      "contrast_id": null,
+      "title": "Cells per cluster",
+      "caption": "Number of cells in each cluster."
+    }
+  ],
+  "metrics": {
+    "n_cells": 60,
+    "n_genes": 12
+  },
+  "warnings": []
+}

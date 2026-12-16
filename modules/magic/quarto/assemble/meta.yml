@@ -1,0 +1,159 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "quarto_assemble"
+description: |
+  Builds the MaGIC-branded multi-page report of one analysis from stage notebooks that
+  `QUARTO_STAGE` has already executed and frozen. It runs in an image with Quarto and `jq` and
+  no R, no Python and no Jupyter, so nothing can be computed again: every page shows the code of
+  its stage (folded) with the results stored in the stage's freeze entry.
+
+  Steps, all inside `secondary/notebooks/` of the task directory (the layout of the published
+  tree): the inputs, staged under the hidden folder `.magic_inputs/`, are copied with `cp -L` /
+  `cp -RL` (no page is rendered through a symbolic link); the hash guard checks, with `jq` and
+  `md5sum`, that the md5 of every `<stage>.qmd` equals the `hash` of
+  `_freeze/<stage>/execute-results/html.json` and stops naming the stage when it differs or the
+  freeze entry is missing (with `freeze: true` Quarto would render an edited notebook with its
+  old results without a warning, and would try to execute a stage that has no freeze entry); the
+  theme folder is copied to `_magic_theme/`; the module writes `_quarto.yml`, `index.qmd` and
+  `jupytext.toml` and runs `quarto render` on the whole project. `HOME`, `TMPDIR` and the XDG
+  folders are at the task root under hidden names.
+
+  `_quarto.yml`: `project: type: website` with `output-dir: ../report` and a `render:` list of
+  exactly `index.qmd` and the stages in name order (a stray `.qmd` in the folder is never
+  rendered); `execute: freeze: true`; `website:` with the title, `search: false`, the favicon,
+  a navy navbar with the knock-out wordmark linking the overview and every stage, and the
+  lock-up in the footer; `format: html:` with `embed-resources: true`, `code-fold: true`, light
+  (`default` + `magic-light.scss`) and dark (`slate` + `magic-dark.scss`) themes with the reader's
+  toggle (starting from the reader's system setting), and the Yantramanav typeface
+  (`fonts.css`). Every file it refers to is in `_magic_theme/`, a folder Quarto does not treat
+  as content, so the published project renders again in place.
+
+  Rebuild rule (the module applies it, and a command-line tool repeats it on the published
+  tree): from `secondary/notebooks/`, with the hidden `HOME`, `TMPDIR` and XDG folders, run
+  `quarto render` in the assembly image, then remove `../report/site_libs` and
+  `../report/search.json`, which Quarto writes even with search off and which no page refers to
+  (the module checks that first). `secondary/report/` then holds the HTML pages only, each
+  self-contained (styles, scripts, figures, marks and typeface embedded as data URIs; only the
+  navigation links between pages remain). `_freeze/site_libs/` and `.quarto/` are left in the
+  project folder and are not outputs.
+
+  `index.qmd` has no code: the title (and subtitle), the analysis ID (`meta.id`, which must match
+  `^[A-Za-z0-9_.-]{1,64}$`), one editable introduction and a list of the stage pages. HTML hooks
+  for tests: `data-magic-analysis-id="<id>"`, `data-magic-text="introduction"` and one link per
+  stage with `data-magic-stage="<stage>"`.
+
+  `ext.args`: `--title` (default `MaGIC analysis report`) and `--subtitle` (default empty); each
+  value must match `^[A-Za-z0-9 _.,:()/+-]{0,120}$`; any other option is an error.
+
+  Never consumes MultiQC output (its versions output feeds the pipeline-wide versions topic that
+  MultiQC waits for).
+keywords:
+  - quarto
+  - report
+  - website
+  - freeze
+  - notebook
+tools:
+  - "quarto":
+      description: "An open-source scientific and technical publishing system built on Pandoc"
+      homepage: "https://quarto.org"
+      documentation: "https://quarto.org/docs/reference/"
+      tool_dev_url: "https://github.com/quarto-dev/quarto-cli"
+      licence: ["MIT"]
+      identifier: ""
+  - "jq":
+      description: "Command-line JSON processor"
+      homepage: "https://jqlang.org"
+      documentation: "https://jqlang.org/manual/"
+      tool_dev_url: "https://github.com/jqlang/jq"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - qmds:
+        type: file
+        description: |
+          The stage notebooks `<stage>.qmd` (the `QUARTO_STAGE` outputs of one analysis, e.g.
+          `QUARTO_STAGE.out.stage.groupTuple()`). Stage names match
+          `^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$` and are not `index`; the page order is the name
+          order.
+        pattern: "*.qmd"
+    - params_files:
+        type: file
+        description: One `<stage>.params.yml` per stage, published beside the notebooks
+        pattern: "*.params.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+    - freezes:
+        type: directory
+        description: |
+          One freeze entry `<stage>/` per stage (`execute-results/html.json`, `figure-html/`). A
+          stage without one, or whose notebook differs from the source it was frozen from, fails
+          the task naming the stage; an entry or params file of no given stage is an error too.
+        pattern: "*"
+  - theme:
+      type: directory
+      description: |
+        The report theme, this module's `assets/theme/` folder; the caller passes it, e.g.
+        `file("${projectDir}/modules/magic/quarto/assemble/assets/theme", checkIfExists: true)`.
+        It is copied to `secondary/notebooks/_magic_theme/` and must hold `magic-light.scss`,
+        `magic-dark.scss` (whose image paths name `_magic_theme/`), `fonts.css`,
+        `MaGIC_Logo_KO.svg` and `MaGIC_Icon_0f344c.svg`. The default folder also holds the navy
+        wordmark, the navy and knock-out PNG lock-ups and the Yantramanav typeface with its
+        licence (`font/`).
+output:
+  report:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "secondary/report":
+          type: directory
+          description: |
+            The report: `index.html` and one `<stage>.html` per stage, self-contained HTML pages
+            and nothing else
+          pattern: "secondary/report"
+  project:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "secondary/notebooks/_quarto.yml":
+          type: file
+          description: The website project file
+          pattern: "secondary/notebooks/_quarto.yml"
+          ontologies:
+            - edam: http://edamontology.org/format_3750 # YAML
+      - "secondary/notebooks/index.qmd":
+          type: file
+          description: The overview page (no code)
+          pattern: "secondary/notebooks/index.qmd"
+      - "secondary/notebooks/jupytext.toml":
+          type: file
+          description: |
+            Jupytext configuration beside the notebooks, so that a notebook opened and saved in
+            JupyterLab keeps its front matter (`notebook_metadata_filter =
+            "-all,kernelspec,jupytext.text_representation.extension,jupytext.text_representation.format_name"`)
+          pattern: "secondary/notebooks/jupytext.toml"
+      - "secondary/notebooks/_magic_theme":
+          type: directory
+          description: The theme folder `_quarto.yml` refers to
+          pattern: "secondary/notebooks/_magic_theme"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of the tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

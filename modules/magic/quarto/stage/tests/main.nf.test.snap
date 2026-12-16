@@ -1,0 +1,71 @@
+{
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "02_mock_r.qmd:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "02_mock_r.params.yml:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        [
+                            [
+                                "html.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                            ]
+                        ]
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,0e25bacd47ea1ff2d742a386f3a5873b"
+                ],
+                "stage": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "02_mock_r.qmd:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "02_mock_r.params.yml:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        [
+                            [
+                                "html.json:md5,d41d8cd98f00b204e9800998ecf8427e"
+                            ]
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,0e25bacd47ea1ff2d742a386f3a5873b"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-16T15:33:59.232327277",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "Python tier - Jupyter engine": {
+        "content": [
+            [
+                "versions.yml:md5,a2bbf8c71ee54a10e2c7582eb4fed3c2"
+            ]
+        ],
+        "timestamp": "2026-12-16T15:33:27.072049312",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "R tier - knitr": {
+        "content": [
+            [
+                "versions.yml:md5,0e25bacd47ea1ff2d742a386f3a5873b"
+            ]
+        ],
+        "timestamp": "2026-12-16T15:33:32.48093582",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Validate MaGIC bundle directories against manifest.schema.json (version 1.0).
+"""Validate MaGIC bundle directories against manifest.schema.json (versions 1.0 and 1.1).
 
 Usage:
-    python3 validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
+    python3 validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json]
+                                 [--modules LIST | --any-module] [--sections LIST | --any-section]
+                                 BUNDLE_DIR [BUNDLE_DIR ...]
 
 Exit status: 0 every bundle valid, 1 at least one bundle invalid, 2 usage error, unreadable
 schema, or a schema keyword this validator does not implement.
@@ -15,6 +17,17 @@ where each error string is the same line as in the default output.
 --published accepts any bundle directory name (E_DIRNAME is not applied): a pipeline publishes
 a bundle under its own folder name (for example `secondary/de/` for `<prefix>.deseq2/`). Every
 other rule is unchanged.
+
+Allow-lists (rule E_VOCAB). The schema fixes only the form of `module` and `artifacts[].section`
+(^[a-z][a-z0-9_]{0,63}$). The names accepted are allow-lists of this validator, by default the
+RNA-seq modules (DEFAULT_MODULES) and their sections (DEFAULT_SECTIONS), so a call without these
+options accepts exactly the names it always did:
+--modules LIST   comma-separated module names that replace DEFAULT_MODULES
+--any-module     any module name of the schema's form
+--sections LIST  comma-separated section names that replace DEFAULT_SECTIONS
+--any-section    any section name of the schema's form
+A name outside the active list is reported as E_VOCAB (a name that does not have the schema's form
+is an E_SCHEMA error and is not reported again). --schema-only does not apply E_VOCAB.
 
 Standard library only; runs on Python 3.10 to 3.14.
 
@@ -44,6 +57,7 @@ Rule codes:
     E_TOP      top_pathways: distinct (db, gs_name), padj non-decreasing, ora entries nes null
     E_METRIC   replicate_correlation: unique groups in C-locale order, min_spearman null if n < 2
     E_PARAM    no params string starts with "/" or contains "://"
+    E_VOCAB    module and every artifact section are in the active allow-lists
 """
 
 import argparse
@@ -53,7 +67,10 @@ import os
 import re
 import sys
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSIONS = ("1.0", "1.1")
+DEFAULT_MODULES = ("deseq2", "de_plots", "pathway", "gsva", "wgcna", "string_ppi")
+DEFAULT_SECTIONS = ("eda", "contrast", "multi_contrast", "pathway", "gsva", "wgcna", "string_ppi")
+NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 DEFAULT_SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manifest.schema.json")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PDF_SIGNATURE = b"%PDF-"
@@ -551,10 +568,27 @@ def check_params(manifest, add):
             add("E_PARAM", ["params", key], "value %s looks like a file path or URL" % describe(value))
 
 
-def validate_bundle(bundle, schema, schema_only=False, published=False):
+def check_vocab(manifest, modules, sections, add):
+    """E_VOCAB: module and sections in the allow-lists (None: any name of the schema's form)."""
+    module = _get(manifest, "module")
+    if modules is not None and isinstance(module, str) and NAME.match(module) and module not in modules:
+        add("E_VOCAB", ["module"], "module %r is not in the accepted list (%s)" % (module, ", ".join(modules)))
+    if sections is None:
+        return
+    for index, art in _artifacts(manifest):
+        section = art.get("section")
+        if isinstance(section, str) and NAME.match(section) and section not in sections:
+            add("E_VOCAB", ["artifacts", index, "section"],
+                "section %r is not in the accepted list (%s)" % (section, ", ".join(sections)))
+
+
+def validate_bundle(bundle, schema, schema_only=False, published=False,
+                    modules=DEFAULT_MODULES, sections=DEFAULT_SECTIONS):
     """Return a list of (rule code, pointer parts, message).
 
     published=True accepts any bundle directory name (no E_DIRNAME rule); every other rule applies.
+    modules and sections are the allow-lists of rule E_VOCAB; None accepts any name of the
+    schema's form.
     """
     problems = []
 
@@ -580,12 +614,24 @@ def validate_bundle(bundle, schema, schema_only=False, published=False):
     check_top_pathways(manifest, add)
     check_replicate_metric(manifest, add)
     check_params(manifest, add)
+    check_vocab(manifest, modules, sections, add)
     return problems
 
 
 def format_problem(bundle, problem):
     code, parts, message = problem
     return "%s: %s: %s: %s" % (bundle, code, pointer(parts), message)
+
+
+def name_list(text):
+    """argparse type of --modules and --sections: comma-separated names of the schema's form."""
+    names = [item.strip() for item in text.split(",") if item.strip()]
+    if not names:
+        raise argparse.ArgumentTypeError("an empty list")
+    bad = [n for n in names if not NAME.match(n)]
+    if bad:
+        raise argparse.ArgumentTypeError("not of the form ^[a-z][a-z0-9_]{0,63}$: %s" % ", ".join(bad))
+    return tuple(names)
 
 
 def main(argv=None):
@@ -596,6 +642,14 @@ def main(argv=None):
     parser.add_argument("--published", action="store_true",
                         help="accept any bundle directory name (published bundles); every other rule applies")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
+    module_group = parser.add_mutually_exclusive_group()
+    module_group.add_argument("--modules", type=name_list, default=DEFAULT_MODULES, metavar="LIST",
+                              help="comma-separated accepted module names (default: %s)" % ",".join(DEFAULT_MODULES))
+    module_group.add_argument("--any-module", action="store_true", help="accept any module name of the schema's form")
+    section_group = parser.add_mutually_exclusive_group()
+    section_group.add_argument("--sections", type=name_list, default=DEFAULT_SECTIONS, metavar="LIST",
+                               help="comma-separated accepted section names (default: %s)" % ",".join(DEFAULT_SECTIONS))
+    section_group.add_argument("--any-section", action="store_true", help="accept any section name of the schema's form")
     parser.add_argument("bundles", nargs="+", metavar="BUNDLE_DIR")
     try:
         args = parser.parse_args(argv)
@@ -606,9 +660,12 @@ def main(argv=None):
     except SchemaError as exc:
         print("validate_manifest: %s" % exc, file=sys.stderr)
         return 2
+    modules = None if args.any_module else args.modules
+    sections = None if args.any_section else args.sections
     report = []
     for bundle in args.bundles:
-        lines = [format_problem(bundle, p) for p in validate_bundle(bundle, schema, args.schema_only, args.published)]
+        problems = validate_bundle(bundle, schema, args.schema_only, args.published, modules, sections)
+        lines = [format_problem(bundle, p) for p in problems]
         report.append({"bundle": bundle, "valid": not lines, "errors": lines})
     valid = all(entry["valid"] for entry in report)
     if args.json:

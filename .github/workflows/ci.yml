@@ -1,8 +1,8 @@
 # magic-modules CI: manifest schema and validator, nf-core lint, nf-test.
 #
 # It needs:
-#   - the ghcr.io/magic-analytics/magic-r-* images published and public on GHCR (module tests
-#     pull them);
+#   - the ghcr.io/magic-analytics/magic-r-*, magic-py-gpu-base, magic-quarto-assemble images
+#     published and public on GHCR (module tests pull them);
 #   - MaGIC-Analytics/MaGIC-TestData readable by this workflow. If it is not public, define the
 #     repository secret MAGIC_CI_READ_TOKEN (a read-only token) and the checkouts below use it
 #     instead of github.token.
@@ -71,6 +71,12 @@ jobs:
             exit 1
           fi
 
+      - name: Skeleton bundles are valid with their module names allowed
+        working-directory: magic-modules
+        run: |
+          python3 tests/schemas/validate_manifest.py --modules mock_py_gpu,mock_r_anndata --sections single_cell \
+            "$MAGIC_TESTDATA_BASE"/scrna/skeleton/bundles/*
+
   lint:
     name: nf-core lint
     runs-on: ubuntu-latest
@@ -121,6 +127,16 @@ jobs:
     name: nf-test
     runs-on: ubuntu-latest
     steps:
+      # The images of the module tests do not fit the hosted runner's free disk space as it comes:
+      # magic-py-gpu-base alone is 11.2 GB unpacked (its largest layer 6.3 GB compressed, held
+      # during the pull), beside about 7 GB of magic R images.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
       - name: Check out MaGIC-Modules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

@@ -1,0 +1,136 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "quarto_stage"
+description: |
+  Renders one stage notebook (`<stage>.qmd`) against published-layout inputs and stores its
+  executed results in Quarto's freeze folder, for `QUARTO_ASSEMBLE` to build a report from
+  without running any code. The notebook is a live reader: it loads its own
+  `<stage>.params.yml`, finds its bundles and primary inputs through the paths listed there,
+  reads each bundle's `manifest.json`, loads the data and draws every figure with its own code.
+
+  The task directory has the layout of the published tree, so every relative path in the params
+  file is valid both in the task and after publishing with `mode: 'copy'` at the output root:
+  bundles are staged as `secondary/<bundle directory>/`, primary inputs as `primary/<name>`, and
+  the notebook is copied (`cp -L`) to `secondary/notebooks/<stage>.qmd` beside a minimal
+  `_quarto.yml` (`project: type: default`, `execute: freeze: true`) and the params file. The
+  render (`quarto render <stage>.qmd`) runs from `secondary/notebooks/`, with `HOME`, `TMPDIR`
+  and the XDG folders at the task root under hidden names (`.tmp`, `.cache`, `.local/share`,
+  `.run`; never a visible `tmp`), so it works on a read-only image with `--cleanenv --no-home`
+  and gives CuPy the writable cache folder it needs at import.
+
+  The notebook's front matter chooses the engine: `engine: knitr` for R, a Jupyter kernel for
+  Python (full `jupyter: kernelspec:` block). The script itself needs neither R nor Python, so the
+  same module runs in the Python tier image (no R) and the R tier image (no Python); a pipeline
+  aliases the module once per tier and sets `container` for each alias in its configuration.
+  `versions.yml` lists Quarto and the engine found in the image (R with knitr and rmarkdown, or
+  Python with ipykernel and nbclient). The default container is the R tier image.
+
+  The stage name is the notebook's base name and must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$`
+  (Quarto skips files that start with an underscore). `meta.id` must match
+  `^[A-Za-z0-9_.-]{1,64}$`.
+
+  Params file `secondary/notebooks/<stage>.params.yml`, a flat YAML mapping in which every key
+  and every string value is double-quoted (YAML 1.1 readers such as R's `yaml` read bare `n`,
+  `y`, `yes`, `no`, `on`, `off` as Booleans), with the reserved keys first:
+  `"stage"` (the stage name), `"analysis_id"` (`meta.id`), `"bundles"` (a mapping from module
+  key to `../<bundle directory>`, `{}` when there is none) and `"primary"` (a list of
+  `../../primary/<name>`, `[]` when there is none), then one key per `ext.args` option.
+
+  `ext.args`: `--key value` pairs. A key matches `^[a-z][a-z0-9_]{0,39}$`, is given once and is
+  not a reserved key; a value matches `^[A-Za-z0-9 _.,:()/+-]{0,120}$`. Integers and decimals
+  (`-3`, `50`, `0.25`; no leading zeros), `true` and `false` are written as YAML scalars,
+  everything else as a double-quoted string (`007` stays the string `"007"`).
+
+  Never consumes MultiQC output (its versions output feeds the pipeline-wide versions topic that
+  MultiQC waits for).
+keywords:
+  - quarto
+  - notebook
+  - freeze
+  - report
+  - single-cell
+tools:
+  - "quarto":
+      description: "An open-source scientific and technical publishing system built on Pandoc"
+      homepage: "https://quarto.org"
+      documentation: "https://quarto.org/docs/reference/"
+      tool_dev_url: "https://github.com/quarto-dev/quarto-cli"
+      licence: ["MIT"]
+      identifier: ""
+  - "knitr":
+      description: "A general-purpose package for dynamic report generation in R"
+      homepage: "https://yihui.org/knitr/"
+      documentation: "https://cran.r-project.org/package=knitr"
+      tool_dev_url: "https://github.com/yihui/knitr"
+      licence: ["GPL-2.0-or-later"]
+      identifier: ""
+  - "ipykernel":
+      description: "IPython kernel for Jupyter, used by Quarto's Jupyter engine"
+      homepage: "https://ipython.org"
+      documentation: "https://ipykernel.readthedocs.io"
+      tool_dev_url: "https://github.com/ipython/ipykernel"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+    - qmd:
+        type: file
+        description: |
+          The stage notebook `<stage>.qmd`: Quarto front matter with a full
+          `jupyter: kernelspec:` block (plus `engine: knitr` for R), code that reads
+          `<stage>.params.yml` from its own folder, and at least one code chunk.
+        pattern: "*.qmd"
+  - bundles:
+      type: directory
+      description: |
+        Bundle directories `<prefix>.<module_key>/`, each with a `manifest.json`, staged as
+        `secondary/<prefix>.<module_key>/`. The module key is the text after the last dot of the
+        directory name and must be unique; a bundle without `manifest.json`, two bundles with one
+        module key or a bundle named `notebooks` fail the task with a named error. May be an empty
+        list.
+      pattern: "*.*"
+  - primary:
+      type: file
+      description: |
+        Primary inputs (files or directories) the notebook reads, staged as `primary/<name>`;
+        names match `^[A-Za-z0-9_.-]{1,200}$`. May be an empty list.
+output:
+  stage:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with analysis-level information, e.g. `[ id:'PRJ042' ]`
+      - "secondary/notebooks/${stage}.qmd":
+          type: file
+          description: The stage notebook, exactly as given; its md5 is the `hash` of the freeze entry
+          pattern: "secondary/notebooks/*.qmd"
+      - "secondary/notebooks/${stage}.params.yml":
+          type: file
+          description: The params file the notebook read
+          pattern: "secondary/notebooks/*.params.yml"
+          ontologies:
+            - edam: http://edamontology.org/format_3750 # YAML
+      - "secondary/notebooks/_freeze/${stage}":
+          type: directory
+          description: |
+            Quarto's freeze entry of the stage: `execute-results/html.json` (with `hash`, the md5
+            of the notebook) and `figure-html/` with the figures the code drew
+          pattern: "secondary/notebooks/_freeze/*"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of the tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

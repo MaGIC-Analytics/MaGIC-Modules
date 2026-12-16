@@ -7,7 +7,7 @@ module `SUMMARY_JSON`), `tests/scaffold/` and `.github/workflows/`. A change to 
 files affects every test of the repository.
 
 Contents: 1 running tests and lint, 2 test data, 3 manifest helper, 4 validator, 5 manifest
-schema 1.0, 6 fixture map, 7 module-local fixtures and network-free tests, 8 snapshots,
+schema 1.0 and 1.1, 6 fixture map, 7 module-local fixtures and network-free tests, 8 snapshots,
 9 pipelines that install these modules.
 
 ## 1. Running tests and lint
@@ -128,7 +128,8 @@ then {
 ## 4. Validator (`tests/schemas/validate_manifest.py`)
 
 ```text
-python3 tests/schemas/validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json] BUNDLE_DIR [BUNDLE_DIR ...]
+python3 tests/schemas/validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json]
+        [--modules LIST | --any-module] [--sections LIST | --any-section] BUNDLE_DIR [BUNDLE_DIR ...]
 exit 0  every bundle valid
 exit 1  at least one bundle invalid
 exit 2  usage error, unreadable schema, or a schema keyword the validator does not implement
@@ -138,7 +139,18 @@ default output: one line per problem, "<bundle dir>: <rule code>: <JSON pointer>
 --published   : accept any bundle directory name (E_DIRNAME not applied), for bundles published
                 under a pipeline's own folder names; every other rule unchanged
 --schema      : defaults to manifest.schema.json beside the script
+--modules     : comma-separated module names accepted by E_VOCAB, replacing the default list
+                deseq2,de_plots,pathway,gsva,wgcna,string_ppi
+--any-module  : any module name of the schema's form
+--sections    : comma-separated section names accepted by E_VOCAB, replacing the default list
+                eda,contrast,multi_contrast,pathway,gsva,wgcna,string_ppi
+--any-section : any section name of the schema's form
 ```
+
+The schema fixes only the form of `module` and `artifacts[].section`; which names are accepted
+is an allow-list of the validator. Without these options it accepts exactly the six RNA-seq
+modules and their sections, as it always did. A name list that is empty or holds a name not of
+the schema's form is a usage error (exit 2).
 
 The JSON pointer is RFC 6901; the empty pointer is the manifest root. Standard library only,
 Python 3.10 to 3.14. The schema file is the single source of truth for `E_SCHEMA`: the validator
@@ -160,6 +172,7 @@ use ECMA-262 end-of-string semantics (`$` does not match before a final newline)
 | `E_TOP` | within one `top_pathways` list: distinct (`db`, `gs_name`); `padj` non-decreasing; every `ora` entry has `nes: null` |
 | `E_METRIC` | `replicate_correlation`: unique `group`s, in C-locale order; `min_spearman` null whenever `n < 2` (null is also allowed for `n >= 2`) |
 | `E_PARAM` | no `params` string starts with `/` or contains `://` |
+| `E_VOCAB` | `module` and every `artifacts[].section` are in the active allow-lists (a name that does not have the schema's form is reported as `E_SCHEMA` only); not applied with `--schema-only` |
 
 Unit tests: `python3 -m unittest discover -s tests/schemas -p 'test_*.py' -v` (host Python,
 standard library; builds its bundles in a temporary directory, honours `TMPDIR`).
@@ -168,7 +181,7 @@ Cross-check against the reference implementation (inside the image only):
 One known, deliberate difference: Python's `jsonschema` lets `$` match before a final newline,
 so it accepts a warning such as `"vst_log2_fallback\n"`, which this validator rejects.
 
-## 5. Manifest schema 1.0 (`tests/schemas/manifest.schema.json`)
+## 5. Manifest schema 1.0 and 1.1 (`tests/schemas/manifest.schema.json`)
 
 The fields of the schema (the schema file itself is authoritative). `ID` means
 `^[A-Za-z0-9_.-]{1,64}$`.
@@ -176,8 +189,8 @@ The fields of the schema (the schema file itself is authoritative). `ID` means
 | Field | Constraint |
 |---|---|
 | top level | object; exactly these nine keys, all required: `schema_version`, `module`, `analysis_id`, `status`, `status_reason`, `params`, `artifacts`, `metrics`, `warnings` |
-| `schema_version` | constant `"1.0"` |
-| `module` | `deseq2`, `de_plots`, `pathway`, `gsva`, `wgcna`, `string_ppi` |
+| `schema_version` | `"1.0"` or `"1.1"` |
+| `module` | `^[a-z][a-z0-9_]{0,63}$`; the validator's default allow-list is `deseq2`, `de_plots`, `pathway`, `gsva`, `wgcna`, `string_ppi` (`E_VOCAB`) |
 | `analysis_id` | string, `ID` |
 | `status` | `ok`, `empty`, `skipped` |
 | `status_reason` | `null` or one of the closed vocabulary below; must be a string when `status` is `empty` or `skipped` |
@@ -187,9 +200,9 @@ The fields of the schema (the schema file itself is authoritative). `ID` means
 | artifact object | exactly nine keys, all required: `id`, `type`, `format`, `path`, `section`, `kind`, `contrast_id`, `title`, `caption` |
 | `artifacts[].id` | `^[A-Za-z0-9_.-]{1,200}$`, built by rule `E_ID` |
 | `artifacts[].type` | `table`, `plot`, `data` |
-| `artifacts[].format` | `tsv`, `png`, `pdf`, `rds`, `json` |
+| `artifacts[].format` | `tsv`, `png`, `pdf`, `rds`, `json`, `h5ad`, `h5mu`, `html` |
 | `artifacts[].path` | `^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$` (relative, forward slashes, no spaces) |
-| `artifacts[].section` | `eda`, `contrast`, `multi_contrast`, `pathway`, `gsva`, `wgcna`, `string_ppi` |
+| `artifacts[].section` | `^[a-z][a-z0-9_]{0,63}$`; the validator's default allow-list is `eda`, `contrast`, `multi_contrast`, `pathway`, `gsva`, `wgcna`, `string_ppi` (`E_VOCAB`) |
 | `artifacts[].kind` | `^[a-z][a-z0-9_]{0,63}$` (open vocabulary; the report treats unknown kinds generically) |
 | `artifacts[].contrast_id` | `null` or `ID` |
 | `artifacts[].title` | string, 1 to 200 characters |
@@ -336,6 +349,25 @@ Sample status (pass the file, not the directory, as `sample_status`):
 `PRJ042_S08; DROP TABLE filtering no_reads`).
 
 Golden `DESEQ2` bundle: `golden/SRP254919.deseq2/` (documented in `golden/README.md`).
+
+### 6.1 Stage-notebook fixtures (`magic-testdata/scrna/skeleton/`)
+
+Used by the `QUARTO_STAGE` and `QUARTO_ASSEMBLE` tests; derivation in
+`magic-testdata/scrna/skeleton/README.md`. Synthetic, analysis `PRJ042`.
+
+- `bundles/PRJ042.mock_py_gpu/` (a 60 x 12 `.h5ad` checkpoint and a table) and
+  `bundles/PRJ042.mock_r_anndata/` (a table): manifest schema 1.1, section `single_cell`; they
+  validate with `--modules mock_py_gpu,mock_r_anndata --sections single_cell`.
+- `frozen/`: the stage notebooks `01_mock_py.qmd` (Jupyter engine) and `02_mock_r.qmd`
+  (knitr), their params files and their freeze entries `_freeze/<stage>/`. Each notebook has a
+  hidden chunk that writes `EXECUTED_<stage>` when it runs, so a test can prove that nothing
+  was executed.
+
+The two modules' tests run the tier images `magic-py-gpu-base` (11.2 GB) and `magic-r-sc-base`
+and the assembly image `magic-quarto-assemble`. The `QUARTO_ASSEMBLE` test that re-renders a
+published tree in place calls `docker run` on the assembly image from its `then` block (the
+rebuild rule as a command-line tool applies it), so it needs the Docker command line beside
+nf-test (the devtools image and the CI runner have it).
 
 ## 7. Module-local fixtures and network-free tests
 

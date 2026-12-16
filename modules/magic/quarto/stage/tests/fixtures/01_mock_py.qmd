@@ -1,0 +1,54 @@
+---
+title: Python stage
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .qmd
+      format_name: quarto
+  kernelspec:
+    display_name: MaGIC Python GPU (magic-py-gpu-base)
+    language: python
+    name: magic-py-gpu-base
+---
+
+This stage reads its parameters file, finds the AnnData checkpoint of its bundle through the bundle manifest, loads it and draws the embedding from the data.
+
+```{python}
+#| label: load
+import json
+from pathlib import Path
+
+import anndata as ad
+import matplotlib.pyplot as plt
+import yaml
+
+with open("01_mock_py.params.yml") as fh:
+    p = yaml.safe_load(fh)
+bundle = Path(p["bundles"]["mock_py_gpu"])
+manifest = json.loads((bundle / "manifest.json").read_text())
+checkpoint = next(a for a in manifest["artifacts"] if a["kind"] == "checkpoint")
+adata = ad.read_h5ad(bundle / checkpoint["path"])
+print("MAGIC-STAGE-CELLS", adata.n_obs)
+print("MAGIC-PARAM-TYPES", " ".join(f"{k}={type(v).__name__}" for k, v in p.items()))
+print("MAGIC-PRIMARY", " ".join(str(Path(f).is_file()) for f in p["primary"]))
+```
+
+```{python}
+#| label: fig-embedding
+#| fig-cap: Embedding of the cells coloured by cluster
+fig, ax = plt.subplots(figsize=(4, 3), dpi=60)
+for name, idx in adata.obs.groupby("cluster", observed=True).indices.items():
+    xy = adata.obsm["X_umap"][idx]
+    ax.scatter(xy[:, 0], xy[:, 1], s=12, label=name)
+ax.legend()
+plt.show()
+```
+
+## Extend this analysis
+
+Edit the cell below or add cells after it; they run on the same kernel.
+
+```{python}
+#| label: extend-example
+adata.obs["cluster"].value_counts()
+```

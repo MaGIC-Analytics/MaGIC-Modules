@@ -1,0 +1,21 @@
+# QUARTO_STAGE module-local test fixtures
+
+**Everything here is synthetic.** Analysis `PRJ042`. The bundles the notebooks read are the
+skeleton bundles of `magic-testdata` (`scrna/skeleton/bundles/PRJ042.mock_py_gpu`,
+`PRJ042.mock_r_anndata`); these files cover what `magic-testdata` does not hold.
+
+| File | Content |
+|---|---|
+| `01_mock_py.qmd` | Python stage notebook (Jupyter engine, kernel `magic-py-gpu-base`): reads `01_mock_py.params.yml` with PyYAML, finds the `.h5ad` checkpoint of bundle `mock_py_gpu` through its `manifest.json`, loads it with `anndata` and draws the embedding with Matplotlib. Prints `MAGIC-STAGE-CELLS <n>`, the Python type of every params value (`MAGIC-PARAM-TYPES key=type ...`) and whether each primary input exists (`MAGIC-PRIMARY ...`). Ends with an "Extend this analysis" section. |
+| `02_mock_r.qmd` | R stage notebook (`engine: knitr`): reads `02_mock_r.params.yml` with R's `yaml`, the table of bundle `mock_r_anndata` and the `.h5ad` checkpoint of bundle `mock_py_gpu` (with `anndataR`, no Python) through their manifests, draws the table with `ggplot2`, and prints the same three marker lines with R classes. |
+| `primary/PRJ042.cells.tsv` | A two-line table staged as a primary input. |
+| `bundles/no_manifest/PRJ042.mock_empty/` | A bundle directory without `manifest.json` (rejection test). |
+| `bundles/duplicate_key/PRJ043.mock_py_gpu/manifest.json` | A second bundle with the module key `mock_py_gpu` (rejection test); a copy of the skeleton manifest. |
+
+Both notebooks follow the Jupytext-stable normal form: the front matter with the
+`jupyter: jupytext: text_representation:` sub-block (`extension`, `format_name`) and the full
+`kernelspec` block, chunk options only as `#|` lines (Quarto keys first, others in alphabetical
+order), unquoted values, one blank line between blocks, one final newline. The `display_name`
+of each `kernelspec` equals the deployed kernelspec's display name.
+
+All files were written by hand; nothing here is generated.

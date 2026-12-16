@@ -1,0 +1,49 @@
+---
+title: R stage
+engine: knitr
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .qmd
+      format_name: quarto
+  kernelspec:
+    display_name: MaGIC R single-cell (magic-r-sc-base)
+    language: R
+    name: magic-r-sc-base
+---
+
+This stage reads its parameters file, loads the table of its own bundle and the AnnData checkpoint of the Python stage through their manifests, and draws the figure from the data.
+
+```{r}
+#| label: load
+p <- yaml::read_yaml("02_mock_r.params.yml")
+artifact <- function(key, kind) {
+  manifest <- jsonlite::fromJSON(file.path(p$bundles[[key]], "manifest.json"), simplifyVector = FALSE)
+  file.path(p$bundles[[key]], Filter(function(a) a$kind == kind, manifest$artifacts)[[1]]$path)
+}
+means <- read.delim(artifact("mock_r_anndata", "cluster_means"))
+adata <- anndataR::read_h5ad(artifact("mock_py_gpu", "checkpoint"), as = "InMemoryAnnData")
+cat("MAGIC-STAGE-CELLS", adata$n_obs(), "\n")
+cat("MAGIC-PARAM-TYPES", paste(names(p), vapply(p, function(v) class(v)[1], ""), sep = "=", collapse = " "), "\n")
+cat("MAGIC-PRIMARY", vapply(p$primary, file.exists, logical(1)), "\n")
+```
+
+```{r}
+#| label: fig-means
+#| fig-cap: Mean count per gene and cluster
+#| fig-height: 2.5
+#| fig-width: 4
+library(ggplot2)
+ggplot(means, aes(gene, mean_count, fill = cluster)) +
+  geom_col(position = "dodge") +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5))
+```
+
+## Extend this analysis
+
+Edit the cell below or add cells after it; they run on the same kernel.
+
+```{r}
+#| label: extend-example
+summary(means)
+```

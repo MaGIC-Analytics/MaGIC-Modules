@@ -1,0 +1,27 @@
+/*-- scss:defaults --*/
+// MaGIC brand, dark mode: the navigation bar stays navy, teal for headings and links, the
+// knock-out lock-up in the footer. Image paths are relative to the notebook project folder (the
+// folder of _quarto.yml), where this theme lives as _magic_theme/.
+$magic-navy: #0f344c;
+$magic-teal: #3ac1d0;
+$magic-pink: #e26e93;
+$primary: $magic-teal;
+$link-color: $magic-teal;
+$navbar-bg: $magic-navy;
+$navbar-fg: #ffffff;
+$navbar-hl: $magic-teal;
+$font-family-sans-serif: "Yantramanav", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+/*-- scss:rules --*/
+// the wordmark has no intrinsic size (viewBox only): give it one, in its 170.62 x 66.13 ratio
+.navbar-brand-logo .navbar-logo { height: 2.2rem; width: 5.68rem; max-height: none; }
+h1, h2, h3, h4, .title { font-weight: 700; color: #eef2f5; }
+.magic-text { border-left: 4px solid $magic-teal; padding-left: 1em; }
+.magic-analysis-id { font-weight: 700; color: $magic-pink; }
+.code-fold summary { color: $magic-teal; }
+.magic-lockup {
+  display: inline-block;
+  width: 131px;
+  height: 64px;
+  background: url("_magic_theme/MaGIC_LockUp_KO.png") center / contain no-repeat;
+}

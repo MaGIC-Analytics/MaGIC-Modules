@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::bioconductor-anndatar=1.2.3
+  - bioconda::bioconductor-rhdf5=2.56.1
+  - conda-forge::quarto=1.11.9
+  - conda-forge::r-base=4.5.3
+  - conda-forge::r-ggplot2=4.0.5
+  - conda-forge::r-jsonlite=2.0.0
+  - conda-forge::r-knitr=1.52
+  - conda-forge::r-rmarkdown=2.32
+  - conda-forge::r-yaml=2.3.12

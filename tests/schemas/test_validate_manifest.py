@@ -203,6 +203,16 @@ class ValidatorTestCase(unittest.TestCase):
         self.assertEqual(codes, {rule}, "\n".join(lines))
         return lines
 
+    def assert_vocab_error(self, manifest, json_pointer, *options, **kwargs):
+        bundle = self.make_bundle(manifest, **kwargs)
+        code, out, _ = self.run_cli(*options, bundle)
+        lines = [line for line in out.splitlines() if line]
+        self.assertEqual(code, 1, "expected exit 1")
+        wanted = ": E_VOCAB: %s: " % json_pointer
+        self.assertTrue(any(wanted in line for line in lines),
+                        "no line containing %r in:\n%s" % (wanted, "\n".join(lines)))
+        self.assertFalse(any(": E_SCHEMA: " in line for line in lines), "\n".join(lines))
+
     def assert_schema_error(self, manifest, json_pointer, **kwargs):
         bundle = self.make_bundle(manifest, **kwargs)
         code, lines = self.lines(bundle)
@@ -248,7 +258,7 @@ class TestSchemaFailures(ValidatorTestCase):
 
     def test_wrong_schema_version(self):
         m = base_manifest()
-        m["schema_version"] = "1.1"
+        m["schema_version"] = "1.2"
         self.assert_schema_error(m, "/schema_version")
 
     def test_schema_version_as_number(self):
@@ -257,9 +267,10 @@ class TestSchemaFailures(ValidatorTestCase):
         self.assert_schema_error(m, "/schema_version")
 
     def test_module_outside_enum(self):
+        # a well-formed name outside the default allow-list: rule E_VOCAB, not E_SCHEMA
         m = base_manifest()
         m["module"] = "pathways"
-        self.assert_schema_error(m, "/module", name="PRJ042.pathways")
+        self.assert_vocab_error(m, "/module", name="PRJ042.pathways")
 
     def test_status_outside_enum(self):
         m = base_manifest()
@@ -277,9 +288,10 @@ class TestSchemaFailures(ValidatorTestCase):
         self.assert_schema_error(m, "/artifacts/0/format")
 
     def test_section_outside_enum(self):
+        # a well-formed name outside the default allow-list: rule E_VOCAB, not E_SCHEMA
         m = base_manifest()
         m["artifacts"][0]["section"] = "results"
-        self.assert_schema_error(m, "/artifacts/0/section")
+        self.assert_vocab_error(m, "/artifacts/0/section")
 
     def test_method_outside_enum(self):
         m = base_manifest()
@@ -1030,11 +1042,159 @@ class TestSeveralBundles(ValidatorTestCase):
         self.assertTrue(report["bundles"][1]["errors"])
 
 
+def mock_manifest(schema_version="1.1"):
+    """A manifest of a bundle-writing module outside the RNA-seq set, with the 1.1 formats."""
+    return {
+        "schema_version": schema_version,
+        "module": "mock_py_gpu",
+        "analysis_id": "PRJ042",
+        "status": "ok",
+        "status_reason": None,
+        "params": {"seed": 42},
+        "artifacts": [
+            artifact("mock_py_gpu.checkpoint", "data", "h5ad", "data/PRJ042.h5ad", "single_cell", "checkpoint"),
+            artifact("mock_py_gpu.multimodal", "data", "h5mu", "data/PRJ042.h5mu", "single_cell", "multimodal"),
+            artifact("mock_py_gpu.summary_page", "data", "html", "PRJ042.summary.html", "single_cell", "summary_page"),
+            artifact("mock_py_gpu.cluster_sizes", "table", "tsv", "tables/PRJ042.cluster_sizes.tsv", "single_cell", "cluster_sizes"),
+        ],
+        "metrics": {"n_cells": 200, "n_genes": 50},
+        "warnings": [],
+    }
+
+
+class TestSchemaVersion11AndAllowLists(ValidatorTestCase):
+    """Schema 1.1: open module and section names of a fixed form, allow-lists in the validator."""
+
+    def run_codes(self, *args):
+        code, out, _ = self.run_cli(*args)
+        lines = [line for line in out.splitlines() if line]
+        return code, {line.split(": ")[1] for line in lines}, lines
+
+    def test_schema_version_1_1_with_a_default_module(self):
+        m = base_manifest()
+        m["schema_version"] = "1.1"
+        self.assert_valid(self.make_bundle(m))
+
+    def test_new_module_rejected_by_default(self):
+        bundle = self.make_bundle(mock_manifest())
+        code, codes, lines = self.run_codes(bundle)
+        self.assertEqual((code, codes), (1, {"E_VOCAB"}), "\n".join(lines))
+        self.assertTrue(any(": E_VOCAB: /module: " in line for line in lines))
+        self.assertTrue(any(": E_VOCAB: /artifacts/0/section: " in line for line in lines))
+
+    def test_new_module_accepted_when_listed(self):
+        bundle = self.make_bundle(mock_manifest())
+        code, out, _ = self.run_cli("--modules", "mock_py_gpu,mock_r_anndata", "--sections", "single_cell", bundle)
+        self.assertEqual((code, out), (0, ""))
+        code, out, _ = self.run_cli("--any-module", "--any-section", "--json", bundle)
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(out)["valid"])
+
+    def test_new_module_rejected_when_not_listed(self):
+        bundle = self.make_bundle(mock_manifest())
+        code, codes, lines = self.run_codes("--modules", "mock_r_anndata", "--any-section", bundle)
+        self.assertEqual((code, codes), (1, {"E_VOCAB"}), "\n".join(lines))
+        self.assertEqual(len(lines), 1)
+        code, codes, lines = self.run_codes("--any-module", bundle)
+        self.assertEqual((code, codes), (1, {"E_VOCAB"}), "\n".join(lines))
+        self.assertEqual(len(lines), 4)   # one per artifact section
+
+    def test_module_list_replaces_the_default_list(self):
+        code, codes, lines = self.run_codes("--modules", "mock_py_gpu", self.make_bundle(base_manifest()))
+        self.assertEqual((code, codes), (1, {"E_VOCAB"}), "\n".join(lines))
+
+    def test_new_formats(self):
+        for fmt in ("h5ad", "h5mu", "html"):
+            m = mock_manifest()
+            m["artifacts"] = [a for a in m["artifacts"] if a["format"] == fmt]
+            bundle = self.make_bundle(m, name="PRJ042_%s.mock_py_gpu" % fmt)
+            code, out, _ = self.run_cli("--any-module", "--any-section", bundle)
+            self.assertEqual((code, out), (0, ""), fmt)
+
+    def test_new_formats_are_not_plots(self):
+        m = mock_manifest()
+        m["artifacts"][2]["type"] = "plot"
+        m["artifacts"][2]["id"] = "mock_py_gpu.summary_page.html"
+        code, codes, lines = self.run_codes("--any-module", "--any-section", self.make_bundle(m))
+        self.assertEqual((code, codes), (1, {"E_TYPE"}), "\n".join(lines))
+
+    def test_new_format_extension_rule(self):
+        m = mock_manifest()
+        m["artifacts"][0]["path"] = "data/PRJ042.h5"
+        code, codes, lines = self.run_codes("--any-module", "--any-section", self.make_bundle(m))
+        self.assertEqual((code, codes), (1, {"E_EXT"}), "\n".join(lines))
+
+    def test_bad_module_pattern(self):
+        for bad in ("Mock_py", "mock-py", "1mock", "_mock", "m" * 65, ""):
+            m = mock_manifest()
+            m["module"] = bad
+            bundle = self.make_bundle(m, name="PRJ042.bad")
+            for options in ((), ("--any-module", "--any-section")):
+                code, out, _ = self.run_cli(*options, bundle)
+                lines = [line for line in out.splitlines() if line]
+                self.assertEqual(code, 1, bad)
+                self.assertTrue(any(": E_SCHEMA: /module: " in line for line in lines), "%r\n%s" % (bad, "\n".join(lines)))
+                self.assertFalse(any(": E_VOCAB: /module: " in line for line in lines), bad)
+
+    def test_bad_section_pattern(self):
+        m = mock_manifest()
+        m["artifacts"][3]["section"] = "Single cell"
+        code, codes, lines = self.run_codes("--any-module", "--any-section", self.make_bundle(m))
+        self.assertEqual((code, codes), (1, {"E_SCHEMA"}), "\n".join(lines))
+        self.assertTrue(any(": E_SCHEMA: /artifacts/3/section: " in line for line in lines))
+
+    def test_longest_name_accepted(self):
+        name = "m" + "_" * 62 + "z"
+        m = mock_manifest()
+        m["module"] = name
+        m["artifacts"] = []
+        code, out, _ = self.run_cli("--modules", name, self.make_bundle(m, name="PRJ042." + name))
+        self.assertEqual((code, out), (0, ""))
+
+    def test_schema_only_does_not_apply_allow_lists(self):
+        code, out, _ = self.run_cli("--schema-only", self.make_bundle(mock_manifest()))
+        self.assertEqual((code, out), (0, ""))
+
+    def test_published_mode_keeps_allow_lists(self):
+        code, codes, lines = self.run_codes("--published", self.make_bundle(mock_manifest(), name="mock"))
+        self.assertEqual((code, codes), (1, {"E_VOCAB"}), "\n".join(lines))
+        code, out, _ = self.run_cli("--published", "--any-module", "--any-section", self.make_bundle(mock_manifest(), name="mock2"))
+        self.assertEqual((code, out), (0, ""))
+
+    def test_dirname_rule_with_new_module(self):
+        bundle = self.make_bundle(mock_manifest(), name="PRJ042.mock_r_anndata")
+        code, codes, lines = self.run_codes("--any-module", "--any-section", bundle)
+        self.assertEqual((code, codes), (1, {"E_DIRNAME"}), "\n".join(lines))
+
+    def test_id_rule_with_new_module(self):
+        m = mock_manifest()
+        m["artifacts"][0]["id"] = "mock_r_anndata.checkpoint"
+        code, codes, lines = self.run_codes("--any-module", "--any-section", self.make_bundle(m))
+        self.assertEqual((code, codes), (1, {"E_ID"}), "\n".join(lines))
+
+    def test_bad_option_values(self):
+        bundle = self.make_bundle(base_manifest())
+        for args in (("--modules", "Bad-Name"), ("--modules", ","), ("--sections", "eda,No"),
+                     ("--modules", "deseq2", "--any-module"), ("--sections", "eda", "--any-section")):
+            with contextlib.redirect_stderr(io.StringIO()):
+                code, _, _ = self.run_cli(*(args + (bundle,)))
+            self.assertEqual(code, 2, args)
+
+    def test_api_defaults_are_the_rna_seq_lists(self):
+        self.assertEqual(vm.DEFAULT_MODULES, ("deseq2", "de_plots", "pathway", "gsva", "wgcna", "string_ppi"))
+        self.assertEqual(vm.DEFAULT_SECTIONS, ("eda", "contrast", "multi_contrast", "pathway", "gsva", "wgcna", "string_ppi"))
+        schema = vm.Schema(SCHEMA_PATH)
+        bundle = self.make_bundle(mock_manifest())
+        codes = {p[0] for p in vm.validate_bundle(bundle, schema)}
+        self.assertEqual(codes, {"E_VOCAB"})
+        self.assertEqual(vm.validate_bundle(bundle, schema, modules=None, sections=None), [])
+
+
 class TestSchemaFile(unittest.TestCase):
     def test_schema_loads_and_declares_draft_2020_12(self):
         schema = vm.Schema(SCHEMA_PATH)
         self.assertEqual(schema.root["$schema"], "https://json-schema.org/draft/2020-12/schema")
-        self.assertEqual(schema.root["properties"]["schema_version"]["const"], vm.SCHEMA_VERSION)
+        self.assertEqual(schema.root["properties"]["schema_version"]["enum"], list(vm.SCHEMA_VERSIONS))
 
     def test_ecma_pattern_rewrite(self):
         self.assertEqual(vm.ecma_pattern("^a$"), "^a\\Z")

@@ -1,0 +1,80 @@
+{
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        [
+                            "index.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "_quarto.yml:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "index.qmd:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "jupytext.toml:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,72492bf7d3bbf65edbf028e98d1e02d2"
+                ],
+                "project": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "_quarto.yml:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "index.qmd:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "jupytext.toml:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        [
+                            
+                        ]
+                    ]
+                ],
+                "report": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        [
+                            "index.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,72492bf7d3bbf65edbf028e98d1e02d2"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-16T15:39:44.360683212",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "frozen stages - multi-page report": {
+        "content": [
+            [
+                "versions.yml:md5,72492bf7d3bbf65edbf028e98d1e02d2"
+            ],
+            "_quarto.yml:md5,7e224521bd4f4425088a3cc3d5de6399",
+            "index.qmd:md5,5896cb22ac3cf284b1b92bb571af628b",
+            "jupytext.toml:md5,ef457c3ec2bf283e377b94c75c05539d"
+        ],
+        "timestamp": "2026-12-16T15:43:22.741462991",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}
