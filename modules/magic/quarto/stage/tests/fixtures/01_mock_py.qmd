@@ -44,6 +44,13 @@ ax.legend()
 plt.show()
 ```
 
+The first cells, as an HTML table.
+
+```{python}
+#| label: cells-table
+adata.obs.head()
+```
+
 ## Extend this analysis
 
 Edit the cell below or add cells after it; they run on the same kernel.

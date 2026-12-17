@@ -60,37 +60,96 @@ nextflow_process {
         found
     }
 
-    // Self-containment of one page. Returns the list of problems. Navigation links between
-    // pages (<a href="./page.html">) are not resources and are not checked.
-    // 1. No src/href of a resource tag outside data: and #.
-    // 2. CSS in data: URIs (decoded) and in <style> elements has no @import and no url( that is
-    //    not a data: URI.
-    // 3. No reference to the removed site_libs/ or search.json, to the theme folder, to a file
-    //    URI or a remote font or script host (data: URIs stripped first).
+    // Self-containment of one page: the rules of the self-containment check of the quarto/report
+    // tests, as assets/theme/rebuild_report.sh implements them in jq (rule list there), with the
+    // same messages, so that a test can compare the two verdicts on the same page:
+    // a. every src/href of a resource tag is a data: URI or a #fragment (<a href> is not checked);
+    // b. CSS in data:text/css URIs (decoded) and in <style> elements: no @import, no url() other
+    //    than data: or #;
+    // c. outside data: URIs and outside embedded libraries identified by their banner (plotly.js
+    //    2.x), none of the patterns below.
+    def RESOURCE_TAGS = /<(?:script|link|img|iframe|source|embed|object|video|audio|track)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']/
+    def PATTERNS = ['file:/', 'url(http', 'url("http', "url('http", 'fonts.googleapis', 'cdn.', 'site_libs', 'search.json', '_magic_theme/']
+    def LIBRARY_SCRIPT = /<script>\s*\/\*\*\s*\*\s*plotly\.js v2\.[0-9]+\.[0-9]+\s[\s\S]*?<\/script>/
     def cssProblems = { String css, String where ->
         def out = []
-        if (css =~ /@import/) out << "@import in ${where}".toString()
-        (css =~ /url\(\s*["']?([^"')\s]*)/).each { m -> if (!m[1].startsWith('data:')) out << "url(${m[1].take(40)}) in ${where}".toString() }
+        if (css.contains('@import')) out << "@import in ${where}".toString()
+        (css =~ /url\(\s*["']?\s*([^"')\s]*)/).each { m ->
+            if (!(m[1].startsWith('data:') || m[1].startsWith('#'))) out << "url(${m[1].take(80)}) in ${where}".toString()
+        }
         out
     }
     def selfContainedProblems = { String h ->
         def problems = []
-        (h =~ /<(?:script|link|img|iframe|source|embed|object)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']/).each { m ->
-            if (!(m[1].startsWith('data:') || m[1].startsWith('#'))) problems << "external src/href ${m[1]}".toString()
+        (h =~ RESOURCE_TAGS).each { m ->
+            if (!(m[1].startsWith('data:') || m[1].startsWith('#'))) problems << "resource not embedded: ${m[1].take(120)}".toString()
         }
         (h =~ /data:text\/css(;base64)?,([^"'\s)]*)/).each { m ->
             def css = m[1] ? new String(m[2].decodeBase64(), 'UTF-8') : java.net.URLDecoder.decode(m[2].replace('+', '%2B'), 'UTF-8')
             problems.addAll(cssProblems(css, 'a data: stylesheet'))
         }
-        (stripData(h) =~ /(?s)<style[^>]*>(.*?)<\/style>/).each { m -> problems.addAll(cssProblems(m[1], 'a <style> element')) }
-        def s = stripData(h)
-        ['site_libs', 'search.json', '_magic_theme', 'file:/', 'fonts.googleapis', 'fonts.gstatic', 'cdn.jsdelivr', 'unpkg.com'].each { p ->
-            if (s.contains(p)) problems << "page contains ${p}".toString()
-        }
-        def ws = System.getenv('MAGIC_WS')
-        if (ws && s.contains(ws)) problems << 'page contains the workspace path'
-        problems
+        (stripData(h) =~ /<style[^>]*>([\s\S]*?)<\/style>/).each { m -> problems.addAll(cssProblems(m[1], 'a <style> element')) }
+        def text = stripData(h.replaceAll(LIBRARY_SCRIPT, '<script></script>'))
+        PATTERNS.each { p -> if (text.contains(p)) problems << "page contains ${p}".toString() }
+        problems.unique().sort()
     }
+    // the problems rebuild_report.sh reported for one page, from the task's error output
+    def guardProblems = { String text, String pageName ->
+        def prefix = "rebuild_report: page ${pageName} is not self-contained: ".toString()
+        text.readLines().findAll { it.contains(prefix) }.collect { it.substring(it.indexOf(prefix) + prefix.length()).trim() }.unique().sort()
+    }
+    def noWorkspacePath = { String h -> !(System.getenv('MAGIC_WS') && stripData(h).contains(System.getenv('MAGIC_WS'))) }
+
+    // The script tags Quarto 1.11.9 records for an HTML cell output, and what the rebuild script
+    // writes in their place; in html.json both appear inside JSON strings (quotes escaped).
+    def CDN_REQUIRE = '<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>'
+    def CDN_JQUERY = '<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous" data-relocate-top="true"></script>'
+    def LOCAL_REQUIRE = '<script src="_magic_theme/vendor/require.min.js"></script>'
+    def LOCAL_JQUERY = '<script src="_magic_theme/vendor/jquery.min.js" data-relocate-top="true"></script>'
+    def escaped = { String tag -> tag.replace('"', '\\"') }
+    def withLocalTags = { String json -> json.replace(escaped(CDN_REQUIRE), escaped(LOCAL_REQUIRE)).replace(escaped(CDN_JQUERY), escaped(LOCAL_JQUERY)) }
+    // Subresource-integrity value of a file, and the integrity values a tag of a freeze entry
+    // names for a URL
+    def sri = { File f -> 'sha384-' + java.security.MessageDigest.getInstance('SHA-384').digest(f.bytes).encodeBase64().toString() }
+    def integrityOf = { File json, String url ->
+        def header = (new groovy.json.JsonSlurper().parse(json).result.includes ?: [:])['include-in-header'] ?: []
+        def m = (header.join('\n') =~ /<script src="${java.util.regex.Pattern.quote(url)}" integrity="([^"]+)"/)
+        m.find() ? m.group(1).split(' ').toList() : []
+    }
+    def REQUIRE_URL = 'https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js'
+    def JQUERY_URL = 'https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js'
+    def vendor = { Object dir, String name -> new File("${dir}/assets/theme/vendor/${name}") }
+    def md5 = { File f -> java.security.MessageDigest.getInstance('MD5').digest(f.bytes).encodeHex().toString() }
+    // A copy of the 02_mock_r freeze entry with an HTML block added to its frozen markdown (the
+    // hash, which belongs to the notebook, is kept). A snippet starting with "CSS:" becomes a
+    // stylesheet link to a base64 data:text/css URI holding the rest.
+    def plantedFreeze = { Object launch, String snippet ->
+        def dir = new File("${launch}/inputs/planted/02_mock_r")
+        copyTree(new File("${FROZEN}/_freeze/02_mock_r"), dir)
+        def html = snippet.startsWith('CSS:') ?
+            "<link rel=\"stylesheet\" href=\"data:text/css;base64,${snippet.substring(4).bytes.encodeBase64()}\">".toString() : snippet
+        def file = new File(dir, 'execute-results/html.json')
+        def j = new groovy.json.JsonSlurper().parse(file)
+        j.result.markdown = j.result.markdown + '\n\n```{=html}\n' + html + '\n```\n'
+        file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(j))
+        dir.toString()
+    }
+    def plantedInputs = { String freezeDir, Object dir ->
+        inputs('PRJ042', [frozen('02_mock_r.qmd')], [frozen('02_mock_r.params.yml')], ["file('${freezeDir}', checkIfExists: true)".toString()], dir)
+    }
+    // a page the task rendered, found in the test's work directory (also when the task failed)
+    def renderedPage = { Object launch, String name ->
+        def found = null
+        new File("${launch}/work").eachFileRecurse { f -> if (f.name == "${name}.html" && f.parentFile.name == 'report') found = f }
+        found?.getText('UTF-8')
+    }
+    // the two vendored libraries, embedded in the page body (their banners) and not referenced
+    def librariesEmbedded = { String h ->
+        h.contains('@license RequireJS 2.3.6') && h.contains('/*! jQuery v3.5.1') && !h.contains('cdn.jsdelivr.net') && !h.contains('vendor/require.min.js')
+    }
+    // the HTML table of the Python stage's DataFrame cell
+    def dataframeTable = { String h -> (stripData(h) =~ /<table[^>]*class="[^"]*dataframe/).find() && stripData(h).contains('PRJ042_S01_C01') }
+
     // CSS of the page, decoded (data: stylesheets and <style> elements)
     def pageCss = { String h ->
         def css = (h =~ /data:text\/css(;base64)?,([^"'\s)]*)/).collect { m ->
@@ -107,16 +166,16 @@ nextflow_process {
     def figures = { String h -> (h =~ /<img[^>]*\ssrc="data:image\/png;base64,[^"]+"[^>]*class="[^"]*figure-img/).size() }
     def pageLinks = ['./01_mock_py.html', './02_mock_r.html', './index.html']
 
-    // The rebuild rule, as a command-line tool applies it to a published tree: from
-    // secondary/notebooks/, with HOME, TMPDIR and the XDG folders under hidden names, a
-    // whole-project render in the assembly image, then site_libs/ and search.json removed.
+    // The published rebuild script, called as its header says: from secondary/notebooks/, in the
+    // assembly image with no network, HOME, TMPDIR and the XDG folders set by the caller (here
+    // under the hidden <root>/.rebuild/), `bash _magic_theme/rebuild_report.sh`.
     def rebuild = { File root ->
         def uid = ['id', '-u'].execute().text.trim()
         def gid = ['id', '-g'].execute().text.trim()
         def rule = 'export HOME="$1/.rebuild" TMPDIR="$1/.rebuild/.tmp" XDG_CACHE_HOME="$1/.rebuild/.cache" ' +
                    'XDG_DATA_HOME="$1/.rebuild/.local/share" XDG_RUNTIME_DIR="$1/.rebuild/.run" && ' +
                    'mkdir -p "$TMPDIR" "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR" && ' +
-                   'quarto render && rm -rf ../report/site_libs ../report/search.json'
+                   'bash _magic_theme/rebuild_report.sh'
         def cmd = ['docker', 'run', '--rm', '--network', 'none', '-u', "${uid}:${gid}".toString(), '-v', "${root}:${root}".toString(),
                    '-w', "${root}/secondary/notebooks".toString(), '--entrypoint', '/bin/bash',
                    'ghcr.io/magic-analytics/magic-quarto-assemble:1.0.0', '-c', rule, '_', root.toString()]
@@ -148,6 +207,22 @@ nextflow_process {
                 { assert report.listFiles().every { it.isFile() } },
                 // each page self-contained once CSS data URIs are decoded
                 { assert html.collectEntries { p, h -> [p, selfContainedProblems(h)] } == ['index': [], '01_mock_py': [], '02_mock_r': []] },
+                { assert html.every { p, h -> noWorkspacePath(h) } },
+                // the DataFrame cell: the HTML table, with RequireJS and jQuery embedded from the
+                // vendored copies and no CDN reference left
+                { assert dataframeTable(html['01_mock_py']) },
+                { assert librariesEmbedded(html['01_mock_py']) },
+                { assert html.every { p, h -> !h.contains('cdn.jsdelivr.net') } },
+                // the rewrite in the task: exactly the two tags, the rest of html.json unchanged
+                { assert new File(taskDir(process), 'secondary/notebooks/_freeze/01_mock_py/execute-results/html.json').text ==
+                         withLocalTags(new File("${FROZEN}/_freeze/01_mock_py/execute-results/html.json").text) },
+                { assert withLocalTags(new File("${FROZEN}/_freeze/01_mock_py/execute-results/html.json").text) !=
+                         new File("${FROZEN}/_freeze/01_mock_py/execute-results/html.json").text },
+                { assert new File(taskDir(process), 'secondary/notebooks/_freeze/02_mock_r/execute-results/html.json').text ==
+                         new File("${FROZEN}/_freeze/02_mock_r/execute-results/html.json").text },
+                // the vendored files are those the frozen include names (subresource integrity)
+                { assert sri(vendor(moduleDir, 'require.min.js')) in integrityOf(new File("${FROZEN}/_freeze/01_mock_py/execute-results/html.json"), REQUIRE_URL) },
+                { assert sri(vendor(moduleDir, 'jquery.min.js')) in integrityOf(new File("${FROZEN}/_freeze/01_mock_py/execute-results/html.json"), JQUERY_URL) },
                 // the stage pages carry their frozen figure, the frozen output and folded code
                 { assert STAGES.every { s -> figures(html[s]) == 1 } },
                 { assert STAGES.every { s -> stripData(html[s]).contains('MAGIC-STAGE-CELLS 60') } },
@@ -192,9 +267,10 @@ nextflow_process {
                 { assert work.isDirectory() && executionMarkers(work) == [] },
                 { assert executionMarkers(new File("${outputDir}")) == [] },
                 { assert process.success },
-                // the freeze entries are those of the fixtures, unchanged
+                // the freeze entries are those of the fixtures, with only the CDN tags rewritten
                 { assert task != null && STAGES.every { s ->
-                    new File(task, "secondary/notebooks/_freeze/${s}/execute-results/html.json").text == new File("${FROZEN}/_freeze/${s}/execute-results/html.json").text } }
+                    new File(task, "secondary/notebooks/_freeze/${s}/execute-results/html.json").text ==
+                        withLocalTags(new File("${FROZEN}/_freeze/${s}/execute-results/html.json").text) } }
             )
         }
     }
@@ -257,12 +333,24 @@ nextflow_process {
             // a stray notebook in the published folder must not become a page
             new File(nb, 'stray.qmd').text = '---\ntitle: Stray\n---\n\nNot part of the report.\n'
             def report = new File(root, 'secondary/report')
+            def pyJson = new File(nb, '_freeze/01_mock_py/execute-results/html.json')
+            def fixtureJson = new File("${FROZEN}/_freeze/01_mock_py/execute-results/html.json")
             report.listFiles().each { it.setLastModified(0L) }
             def (status, log) = rebuild(root)
+            def afterFirst = md5(pyJson)
+            // a second run on the same tree: nothing left to rewrite, the same result
+            def (status2, log2) = rebuild(root)
             def pages = report.listFiles().collect { it.name }.sort()
             assertAll(
                 { assert process.success },
                 { assert status == 0 : log },
+                { assert status2 == 0 : log2 },
+                { assert log.contains('rebuild_report: stage 01_mock_py: CDN script tags rewritten') },
+                { assert !log2.contains('rewritten') && md5(pyJson) == afterFirst },
+                { assert pyJson.text == withLocalTags(fixtureJson.text) },
+                { assert new groovy.json.JsonSlurper().parse(pyJson).hash == new groovy.json.JsonSlurper().parse(fixtureJson).hash },
+                { assert dataframeTable(page(report, '01_mock_py')) && librariesEmbedded(page(report, '01_mock_py')) },
+                { assert selfContainedProblems(page(report, '01_mock_py')) == [] },
                 { assert pages == ['01_mock_py.html', '02_mock_r.html', 'index.html'] },
                 { assert report.listFiles().every { it.isFile() && it.lastModified() > 0L } },
                 { assert !new File(report, 'stray.html').exists() && !log.contains('stray.qmd') },
@@ -311,6 +399,181 @@ nextflow_process {
                 // the published tree of both modules is complete for a later re-render
                 { assert ['02_mock_r.qmd', '02_mock_r.params.yml', '_freeze/02_mock_r/execute-results/html.json', '_quarto.yml', 'index.qmd',
                           'jupytext.toml', '_magic_theme/magic-light.scss'].every { f -> new File("${outputDir}/secondary/notebooks/${f}").isFile() } }
+            )
+        }
+    }
+
+    test("QUARTO_STAGE with an HTML table (Python tier) feeding QUARTO_ASSEMBLE") {
+        // the include Quarto records now, in the current Python tier image, names exactly the
+        // vendored files; a Quarto that names other versions fails here
+        config "./python_stage.config"
+        setup {
+            run("QUARTO_STAGE") {
+                script "../../stage/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'PRJ042' ], ${frozen('01_mock_py.qmd')} ]
+                    input[1] = [ ${bundle('PRJ042.mock_py_gpu')} ]
+                    input[2] = []
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process {
+                """
+                input[0] = QUARTO_STAGE.out.stage.groupTuple()
+                input[1] = ${theme(moduleDir)}
+                """
+            }
+        }
+        then {
+            def report = reportDir(process)
+            def h = page(report, '01_mock_py')
+            // the stage's own freeze entry, as published by QUARTO_STAGE (not rewritten)
+            def live = new File("${outputDir}/secondary/notebooks/_freeze/01_mock_py/execute-results/html.json")
+            assertAll(
+                { assert process.success },
+                { assert live.text.contains(escaped(CDN_REQUIRE)) && live.text.contains(escaped(CDN_JQUERY)) },
+                { assert sri(vendor(moduleDir, 'require.min.js')) in integrityOf(live, REQUIRE_URL) },
+                { assert sri(vendor(moduleDir, 'jquery.min.js')) in integrityOf(live, JQUERY_URL) },
+                { assert dataframeTable(h) && librariesEmbedded(h) },
+                { assert selfContainedProblems(h) == [] },
+                { assert executionMarkers(taskDir(process)) == [] }
+            )
+        }
+    }
+
+    test("self-containment guard - remote script") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, '<script src="https://example.org/planted.js"></script>') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'resource not embedded: https://example.org/planted.js' ].sort() },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'resource not embedded: https://example.org/planted.js' ].sort() }
+            )
+        }
+    }
+
+    test("self-containment guard - remote stylesheet") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, '<link rel="stylesheet" href="https://example.org/planted.css">') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'resource not embedded: https://example.org/planted.css' ].sort() },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'resource not embedded: https://example.org/planted.css' ].sort() }
+            )
+        }
+    }
+
+    test("self-containment guard - remote @import in a CSS data URI") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, 'CSS:@import url(https://example.org/planted.css);') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ '@import in a data: stylesheet', 'url(https://example.org/planted.css) in a data: stylesheet' ].sort() },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ '@import in a data: stylesheet', 'url(https://example.org/planted.css) in a data: stylesheet' ].sort() }
+            )
+        }
+    }
+
+    test("self-containment guard - remote url() in a CSS data URI") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, 'CSS:body { background: url(https://example.org/planted.png); }') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'url(https://example.org/planted.png) in a data: stylesheet' ].sort() },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'url(https://example.org/planted.png) in a data: stylesheet' ].sort() }
+            )
+        }
+    }
+
+    test("self-containment guard - remote image") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, '<img src="https://example.org/planted.png" alt="planted">') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'resource not embedded: https://example.org/planted.png' ].sort() },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'resource not embedded: https://example.org/planted.png' ].sort() }
+            )
+        }
+    }
+
+    test("self-containment guard - local file not embedded") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, '<img src="planted_missing.png" alt="planted">') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'resource not embedded: planted_missing.png' ].sort() },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'resource not embedded: planted_missing.png' ].sort() }
+            )
+        }
+    }
+
+    test("self-containment guard - hyperlinks and an embedded library pass") {
+        // an <a href> to a remote page in the text, and an inline library (plotly.js banner)
+        // whose code holds URL-like strings, are not remote resources
+        def freeze
+        setup {
+            freeze = plantedFreeze(launchDir, '<p>See <a href="https://example.org/docs">the documentation</a>.</p>\n' +
+                '<script>/**\n* plotly.js v2.25.2\n*/ var cdn = "https://cdn.plot.ly/topojson/"; var f = "file:///none";</script>')
+        }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def h = page(reportDir(process), '02_mock_r')
+            assertAll(
+                { assert process.success },
+                { assert stripData(h).contains('href="https://example.org/docs"') && h.contains('https://cdn.plot.ly/topojson/') },
+                { assert selfContainedProblems(h) == [] && guardProblems(failureText(process), '02_mock_r.html') == [] }
             )
         }
     }

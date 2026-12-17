@@ -14,8 +14,8 @@ description: |
   freeze entry is missing (with `freeze: true` Quarto would render an edited notebook with its
   old results without a warning, and would try to execute a stage that has no freeze entry); the
   theme folder is copied to `_magic_theme/`; the module writes `_quarto.yml`, `index.qmd` and
-  `jupytext.toml` and runs `quarto render` on the whole project. `HOME`, `TMPDIR` and the XDG
-  folders are at the task root under hidden names.
+  `jupytext.toml` and runs the theme's rebuild script `_magic_theme/rebuild_report.sh`. `HOME`,
+  `TMPDIR` and the XDG folders are at the task root under hidden names.
 
   `_quarto.yml`: `project: type: website` with `output-dir: ../report` and a `render:` list of
   exactly `index.qmd` and the stages in name order (a stray `.qmd` in the folder is never
@@ -27,14 +27,34 @@ description: |
   (`fonts.css`). Every file it refers to is in `_magic_theme/`, a folder Quarto does not treat
   as content, so the published project renders again in place.
 
-  Rebuild rule (the module applies it, and a command-line tool repeats it on the published
-  tree): from `secondary/notebooks/`, with the hidden `HOME`, `TMPDIR` and XDG folders, run
-  `quarto render` in the assembly image, then remove `../report/site_libs` and
-  `../report/search.json`, which Quarto writes even with search off and which no page refers to
-  (the module checks that first). `secondary/report/` then holds the HTML pages only, each
-  self-contained (styles, scripts, figures, marks and typeface embedded as data URIs; only the
-  navigation links between pages remain). `_freeze/site_libs/` and `.quarto/` are left in the
-  project folder and are not outputs.
+  Rebuild rule: one script, `rebuild_report.sh` in the theme folder, published as
+  `secondary/notebooks/_magic_theme/rebuild_report.sh`. The module runs it, and a command-line
+  tool runs the same published file to rebuild the report in place. Calling convention (its
+  header comment): from `secondary/notebooks/`, in the assembly image with no network, with
+  `HOME`, `TMPDIR`, `XDG_CACHE_HOME`, `XDG_DATA_HOME` and `XDG_RUNTIME_DIR` set by the caller to
+  existing writable folders outside the project walk, `bash _magic_theme/rebuild_report.sh`.
+  It (1) rewrites, in every `_freeze/<stage>/execute-results/html.json`, the two CDN script tags
+  that Quarto records for an HTML cell output of a Python stage (a DataFrame as a cell's value:
+  `require.min.js` of RequireJS 2.3.6 and `jquery.min.js` of jQuery 3.5.1 from
+  `cdn.jsdelivr.net`) to the vendored copies `_magic_theme/vendor/require.min.js` and
+  `_magic_theme/vendor/jquery.min.js`, without `integrity` and `crossorigin`; only those tag
+  texts change, the `hash` stays, and a second run changes nothing; (2) runs `quarto render`;
+  (3) removes `../report/site_libs` and `../report/search.json`, which Quarto writes even with
+  search off and which no page refers to, and checks that `../report` holds HTML files only;
+  (4) checks every page for self-containment and fails naming the page and the reference. The
+  rules of (4) are those of the `quarto/report` tests: every `src`/`href` of a resource tag is a
+  `data:` URI or a fragment; CSS in `data:text/css` URIs (decoded) and in `<style>` elements has
+  no `@import` and no `url()` other than `data:`; outside `data:` URIs and outside embedded
+  libraries recognised by their banner (plotly.js 2.x) the page holds none of `file:/`,
+  `url(http`, `fonts.googleapis`, `cdn.`, `site_libs`, `search.json`, `_magic_theme/`. Links
+  between the pages and hyperlinks in the text are allowed. It uses Quarto, `jq`, bash and
+  coreutils only.
+
+  Pandoc embeds a script that a page names by a path relative to the page's own `.qmd` (not to
+  the project); every page sits in `secondary/notebooks/` beside `_magic_theme/`, so the
+  rewritten tags use `_magic_theme/vendor/<file>`. Scripts are embedded inline
+  (`<script>…</script>`), styles, figures, marks and the typeface as `data:` URIs.
+  `_freeze/site_libs/` and `.quarto/` are left in the project folder and are not outputs.
 
   `index.qmd` has no code: the title (and subtitle), the analysis ID (`meta.id`, which must match
   `^[A-Za-z0-9_.-]{1,64}$`), one editable introduction and a list of the stage pages. HTML hooks
@@ -98,11 +118,13 @@ input:
       description: |
         The report theme, this module's `assets/theme/` folder; the caller passes it, e.g.
         `file("${projectDir}/modules/magic/quarto/assemble/assets/theme", checkIfExists: true)`.
-        It is copied to `secondary/notebooks/_magic_theme/` and must hold `magic-light.scss`,
-        `magic-dark.scss` (whose image paths name `_magic_theme/`), `fonts.css`,
-        `MaGIC_Logo_KO.svg` and `MaGIC_Icon_0f344c.svg`. The default folder also holds the navy
-        wordmark, the navy and knock-out PNG lock-ups and the Yantramanav typeface with its
-        licence (`font/`).
+        It is copied to `secondary/notebooks/_magic_theme/` and must hold `rebuild_report.sh`,
+        `vendor/require.min.js`, `vendor/jquery.min.js`, `magic-light.scss`, `magic-dark.scss`
+        (whose image paths name `_magic_theme/`), `fonts.css`, `MaGIC_Logo_KO.svg` and
+        `MaGIC_Icon_0f344c.svg`. The default folder also holds the navy wordmark, the navy and
+        knock-out PNG lock-ups, the Yantramanav typeface with its licence (`font/OFL.txt`) and,
+        in `vendor/`, the MIT licences of RequireJS and jQuery and a README with the sources and
+        integrity hashes of the two vendored scripts.
 output:
   report:
     - - meta:

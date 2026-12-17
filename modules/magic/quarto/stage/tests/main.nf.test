@@ -25,6 +25,10 @@ nextflow_process {
     // The params file the module writes for ARGS, after the reserved keys
     def ARG_LINES = '"n": 50\n"no": "no"\n"ratio": 0.25\n"flag": true\n"label": "PRJ042 toy run"\n"neg": -3\n"tag": "007"\n'
 
+    // The script tags Quarto 1.11.9 records for an HTML cell output, as written
+    def CDN_REQUIRE = '<script src="https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.min.js" integrity="sha384-c9c+LnTbwQ3aujuU7ULEPVvgLs+Fn6fJUvIGTsuu1ZcCf11fiEubah0ttpca4ntM sha384-6V1/AdqZRWk1KAlWbKBlGhN7VG4iE/yAZcO6NZPMF8od0vukrvr0tg4qY6NSrItx" crossorigin="anonymous"></script>'
+    def CDN_JQUERY = '<script src="https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js" integrity="sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2" crossorigin="anonymous" data-relocate-top="true"></script>'
+
     def md5 = { File f -> java.security.MessageDigest.getInstance('MD5').digest(f.bytes).encodeHex().toString() }
     def json = { File f -> new groovy.json.JsonSlurper().parse(f, 'UTF-8') }
     def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
@@ -87,6 +91,33 @@ nextflow_process {
                 { assert md.contains('MAGIC-STAGE-CELLS 60') && md.contains('MAGIC-PRIMARY True') },
                 { assert new File(taskDir(process), '.command.log').text.contains('Starting magic-py-gpu-base kernel') },
                 { assert snapshot(process.out.versions).match() }
+            )
+        }
+    }
+
+    test("Python tier - HTML cell output stays as Quarto records it") {
+        // A cell whose value is a DataFrame produces text/html. Quarto's Jupyter engine then
+        // records two CDN script tags in the freeze entry's includes; the render (no
+        // embed-resources, no network) fetches nothing, and the tags are kept exactly as written.
+        config "./python_tier.config"
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process { inputs('PRJ042', local(moduleTestDir, '01_mock_py.qmd'), [shared('PRJ042.mock_py_gpu')], []) }
+        }
+        then {
+            def (qmd, params, freeze) = stageFiles(process)
+            def result = json(new File(freeze, 'execute-results/html.json')).result
+            def header = (result.includes ?: [:])['include-in-header'] ?: []
+            assertAll(
+                { assert process.success },
+                { assert result.markdown.contains('<table') && result.markdown.contains('dataframe') },
+                { assert header.size() == 1 },
+                { assert header[0].contains(CDN_REQUIRE) && header[0].contains(CDN_JQUERY) },
+                { assert json(new File(freeze, 'execute-results/html.json')).hash == md5(qmd) },
+                { assert !new File(taskDir(process), '.command.log').text.contains('Could not fetch') }
             )
         }
     }

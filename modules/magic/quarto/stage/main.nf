@@ -118,6 +118,10 @@ process QUARTO_STAGE {
     mkdir -p secondary/notebooks
     cp -L "\$stage.qmd" "secondary/notebooks/\$stage.qmd"
     # A project of its own, so Quarto looks no further up and stores the results in _freeze/.
+    # It never sets embed-resources: with it, pandoc would fetch every resource the page names,
+    # such as the CDN scripts Quarto adds for an HTML cell output, and this task has no network.
+    # What matters here is the freeze entry, which records those tags unchanged; embedding
+    # happens when the report is assembled.
     printf 'project:\\n  type: default\\nexecute:\\n  freeze: true\\n' > secondary/notebooks/_quarto.yml
     {
         printf '"stage": "%s"\\n' "\$stage"

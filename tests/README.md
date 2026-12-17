@@ -359,15 +359,26 @@ Used by the `QUARTO_STAGE` and `QUARTO_ASSEMBLE` tests; derivation in
   `bundles/PRJ042.mock_r_anndata/` (a table): manifest schema 1.1, section `single_cell`; they
   validate with `--modules mock_py_gpu,mock_r_anndata --sections single_cell`.
 - `frozen/`: the stage notebooks `01_mock_py.qmd` (Jupyter engine) and `02_mock_r.qmd`
-  (knitr), their params files and their freeze entries `_freeze/<stage>/`. Each notebook has a
-  hidden chunk that writes `EXECUTED_<stage>` when it runs, so a test can prove that nothing
-  was executed.
+  (knitr), their params files and their freeze entries `_freeze/<stage>/`. Each notebook starts
+  with a hidden chunk that writes `EXECUTED_<stage>` when it runs, so a test can prove that
+  nothing was executed. `01_mock_py` returns a DataFrame as a cell value, so its freeze entry
+  holds the two CDN script tags (RequireJS 2.3.6, jQuery 3.5.1) that Quarto records for an HTML
+  cell output.
 
 The two modules' tests run the tier images `magic-py-gpu-base` (11.2 GB) and `magic-r-sc-base`
 and the assembly image `magic-quarto-assemble`. The `QUARTO_ASSEMBLE` test that re-renders a
-published tree in place calls `docker run` on the assembly image from its `then` block (the
-rebuild rule as a command-line tool applies it), so it needs the Docker command line beside
-nf-test (the devtools image and the CI runner have it).
+published tree in place calls `docker run` on the assembly image from its `then` block and runs
+the published `_magic_theme/rebuild_report.sh` exactly as its header comment says, so it needs
+the Docker command line beside nf-test (the devtools image and the CI runner have it).
+
+Self-containment is checked twice for the report pages: by the jq rules inside
+`rebuild_report.sh` (the module fails on a page that is not self-contained) and by
+`selfContainedProblems` in `modules/magic/quarto/assemble/tests/main.nf.test`, which ports the
+check of the `quarto/report` tests. The two use the same rules and the same messages; the
+`self-containment guard` tests plant one kind of reference each (remote script, stylesheet,
+image, `@import` and `url()` inside a CSS `data:` URI, a local file) plus a page that must pass
+(a hyperlink and an embedded plotly-like library), and assert that both give the same verdict.
+Change both together.
 
 ## 7. Module-local fixtures and network-free tests
 

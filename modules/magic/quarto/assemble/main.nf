@@ -114,7 +114,7 @@ process QUARTO_ASSEMBLE {
 
     # Theme: everything _quarto.yml refers to, in a folder Quarto does not treat as content.
     cp -RL .magic_inputs/theme "\$nb/_magic_theme"
-    for f in magic-light.scss magic-dark.scss fonts.css MaGIC_Logo_KO.svg MaGIC_Icon_0f344c.svg; do
+    for f in rebuild_report.sh vendor/require.min.js vendor/jquery.min.js magic-light.scss magic-dark.scss fonts.css MaGIC_Logo_KO.svg MaGIC_Icon_0f344c.svg; do
         [ -f "\$nb/_magic_theme/\$f" ] || magic_fail "the theme folder has no \$f"
     done
 
@@ -152,21 +152,13 @@ process QUARTO_ASSEMBLE {
     # Jupytext keeps the front matter of the notebooks stable when they are saved in JupyterLab.
     printf 'notebook_metadata_filter = "-all,kernelspec,jupytext.text_representation.extension,jupytext.text_representation.format_name"\\n' > "\$nb/jupytext.toml"
 
-    ( cd "\$nb" && quarto render )
-
-    # Quarto writes site_libs/ and search.json even with search off and embedded resources. No
-    # page may refer to them; then they are removed and the report holds HTML pages only.
-    for f in secondary/report/*.html; do
-        if grep -q -F -e 'site_libs/' -e 'search.json' "\$f"; then
-            magic_fail "page \${f##*/} refers to site_libs/ or search.json"
-        fi
-    done
-    rm -rf secondary/report/site_libs secondary/report/search.json
+    # The rebuild script of the theme folder: vendored scripts in place of the CDN tags of HTML
+    # cell outputs, the whole-project render, the clean-up of the report folder and the
+    # self-containment check of every page. The same published file rebuilds the report later.
+    ( cd "\$nb" && bash _magic_theme/rebuild_report.sh )
     for p in index "\${stages[@]}"; do
         [ -s "secondary/report/\$p.html" ] || magic_fail "the render wrote no page \$p.html"
     done
-    extra="\$(find secondary/report -mindepth 1 \\( -type d -o ! -name '*.html' \\) -print)"
-    [ -z "\$extra" ] || magic_fail "the report folder holds more than HTML pages: \$extra"
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

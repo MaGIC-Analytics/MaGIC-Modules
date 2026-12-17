@@ -17,6 +17,11 @@ description: |
   `.run`; never a visible `tmp`), so it works on a read-only image with `--cleanenv --no-home`
   and gives CuPy the writable cache folder it needs at import.
 
+  The minimal `_quarto.yml` never sets `embed-resources`: the task has no network, and a page
+  with an HTML cell output names CDN scripts that pandoc would try to fetch. The freeze entry
+  records those script tags unchanged; they are replaced and the pages embedded when
+  `QUARTO_ASSEMBLE` builds the report.
+
   The notebook's front matter chooses the engine: `engine: knitr` for R, a Jupyter kernel for
   Python (full `jupyter: kernelspec:` block). The script itself needs neither R nor Python, so the
   same module runs in the Python tier image (no R) and the R tier image (no Python); a pipeline
