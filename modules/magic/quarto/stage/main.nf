@@ -9,6 +9,7 @@ process QUARTO_STAGE {
     tuple val(meta), path(qmd)
     path(bundles, stageAs: 'secondary/*')
     path(primary, stageAs: 'primary/*')
+    path(shared, stageAs: '.magic_shared/*')
 
     output:
     tuple val(meta), path("secondary/notebooks/${stage}.qmd"), path("secondary/notebooks/${stage}.params.yml"), path("secondary/notebooks/_freeze/${stage}"), emit: stage
@@ -51,6 +52,7 @@ process QUARTO_STAGE {
     magic_number_re='^-?(0|[1-9][0-9]{0,17})([.][0-9]+)?\$'
     magic_bundle_re='^[A-Za-z0-9_-][A-Za-z0-9_.-]*[.][a-z][a-z0-9_]{0,63}\$'
     magic_file_re='^[A-Za-z0-9_.-]{1,200}\$'
+    magic_shared_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}\$'
 
     magic_name_ok='${name_ok}'
     [ "\$magic_name_ok" = true ] \\
@@ -115,14 +117,40 @@ process QUARTO_STAGE {
         magic_primary="\$magic_primary  - \\"../../primary/\$name\\""\$'\\n'
     done
 
+    # Shared files (files every stage of a pipeline reads, such as plotting code or a
+    # conventions file): copied, not linked, beside the notebook, where the notebook finds them
+    # in the task and in the published tree alike. A name must not replace a file of the
+    # notebook project and must not be one Quarto would render as a page.
+    shopt -s dotglob nullglob
+    magic_shared_given=(.magic_shared/*)
+    shopt -u dotglob nullglob
+    magic_shared=()
+    for f in "\${magic_shared_given[@]}"; do
+        name="\${f#.magic_shared/}"
+        magic_match "\$name" "\$magic_shared_re" \
+            || magic_fail "shared file \$name: a name must start with a letter or digit and contain only letters, digits, _ . - (at most 200 characters)"
+        [ -f "\$f" ] || magic_fail "shared file \$name is not a file"
+        case "\${name,,}" in
+            *.qmd|*.ipynb|*.md|*.html) magic_fail "shared file \$name: a .qmd, .ipynb, .md or .html file would be rendered as a page" ;;
+            *.params.yml) magic_fail "shared file \$name would replace the params file of a stage" ;;
+            jupytext.toml) magic_fail "shared file \$name would replace a file of the notebook project" ;;
+        esac
+        magic_shared+=("\$name")
+    done
+
     mkdir -p secondary/notebooks
     cp -L "\$stage.qmd" "secondary/notebooks/\$stage.qmd"
+    for name in "\${magic_shared[@]}"; do
+        cp -L ".magic_shared/\$name" "secondary/notebooks/\$name"
+    done
     # A project of its own, so Quarto looks no further up and stores the results in _freeze/.
     # It never sets embed-resources: with it, pandoc would fetch every resource the page names,
     # such as the CDN scripts Quarto adds for an HTML cell output, and this task has no network.
     # What matters here is the freeze entry, which records those tags unchanged; embedding
-    # happens when the report is assembled.
-    printf 'project:\\n  type: default\\nexecute:\\n  freeze: true\\n' > secondary/notebooks/_quarto.yml
+    # happens when the report is assembled. plotly-connected: false makes Quarto's Jupyter
+    # engine record a Python plotly figure with plotly.js inline instead of loading it from a
+    # CDN; knitr ignores the option.
+    printf 'project:\\n  type: default\\nexecute:\\n  freeze: true\\n  plotly-connected: false\\n' > secondary/notebooks/_quarto.yml
     {
         printf '"stage": "%s"\\n' "\$stage"
         printf '"analysis_id": "%s"\\n' "\$analysis_id"
@@ -135,20 +163,67 @@ process QUARTO_STAGE {
     ( cd secondary/notebooks && quarto render "\$stage.qmd" )
     [ -f "secondary/notebooks/_freeze/\$stage/execute-results/html.json" ] \\
         || magic_fail "the render of \$stage.qmd wrote no freeze entry (a notebook needs at least one code chunk)"
+    # The record of the shared files the stage was rendered with, inside its freeze entry: one
+    # md5sum line per file, sorted by name (C locale); empty when there is none. The assembly
+    # compares it with the shared files it publishes.
+    (
+        cd secondary/notebooks
+        if [ "\${#magic_shared[@]}" -gt 0 ]; then
+            printf '%s\\n' "\${magic_shared[@]}" | LC_ALL=C sort | while IFS= read -r name; do md5sum -- "\$name"; done
+        fi
+    ) > "secondary/notebooks/_freeze/\$stage/magic_shared.md5"
 
+    # Versions of Quarto and of the engine the notebook names: engine: knitr gives R, knitr and
+    # rmarkdown; a jupyter: key (or engine: jupyter) gives Python, ipykernel and nbclient. Without
+    # either key the language of the first code chunk decides, as it does for Quarto. A version
+    # that cannot be read is left out rather than written empty.
+    magic_engine_of() {
+        local line engine='' jupyter=false lang fence=\$'\\x60\\x60\\x60{'
+        {
+            IFS= read -r line || true
+            if [ "\$line" = '---' ]; then
+                while IFS= read -r line; do
+                    if [ "\$line" = '---' ] || [ "\$line" = '...' ]; then break; fi
+                    case "\$line" in
+                        engine:*) engine="\$(printf '%s' "\${line#engine:}" | tr -d "\\"' ")" ;;
+                        jupyter:*) jupyter=true ;;
+                    esac
+                done
+            fi
+            if [ -z "\$engine" ] && [ "\$jupyter" = false ]; then
+                while IFS= read -r line; do
+                    case "\$line" in
+                        "\$fence"[A-Za-z]*)
+                            lang="\${line#"\$fence"}"
+                            lang="\${lang%%[^A-Za-z]*}"
+                            if [ "\$lang" = r ] || [ "\$lang" = R ]; then engine=knitr; else engine=jupyter; fi
+                            break
+                            ;;
+                    esac
+                done
+            fi
+        } < "\$1"
+        if [ -z "\$engine" ] && [ "\$jupyter" = true ]; then engine=jupyter; fi
+        echo "\${engine:-markdown}"
+    }
+    magic_version() {
+        if [ -n "\$2" ]; then echo "    \$1: \$2"; fi
+    }
     {
         echo '"${task.process}":'
         echo "    quarto: \$(quarto --version)"
-        if command -v Rscript >/dev/null 2>&1; then
-            echo "    r-base: \$(Rscript -e 'cat(paste(R.version[["major"]], R.version[["minor"]], sep = "."))')"
-            echo "    r-knitr: \$(Rscript -e 'cat(as.character(packageVersion("knitr")))')"
-            echo "    r-rmarkdown: \$(Rscript -e 'cat(as.character(packageVersion("rmarkdown")))')"
-        fi
-        if command -v python3 >/dev/null 2>&1; then
-            echo "    python: \$(python3 -c 'import platform; print(platform.python_version())')"
-            echo "    ipykernel: \$(python3 -c 'from importlib.metadata import version; print(version("ipykernel"))')"
-            echo "    nbclient: \$(python3 -c 'from importlib.metadata import version; print(version("nbclient"))')"
-        fi
+        case "\$(magic_engine_of "secondary/notebooks/\$stage.qmd")" in
+            knitr)
+                magic_version r-base "\$(Rscript -e 'cat(paste(R.version[["major"]], R.version[["minor"]], sep = "."))' 2>/dev/null)"
+                magic_version r-knitr "\$(Rscript -e 'cat(as.character(packageVersion("knitr")))' 2>/dev/null)"
+                magic_version r-rmarkdown "\$(Rscript -e 'cat(as.character(packageVersion("rmarkdown")))' 2>/dev/null)"
+                ;;
+            jupyter)
+                magic_version python "\$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)"
+                magic_version ipykernel "\$(python3 -c 'from importlib.metadata import version; print(version("ipykernel"))' 2>/dev/null)"
+                magic_version nbclient "\$(python3 -c 'from importlib.metadata import version; print(version("nbclient"))' 2>/dev/null)"
+                ;;
+        esac
     } > versions.yml
     """
 
@@ -162,19 +237,57 @@ process QUARTO_STAGE {
     touch "secondary/notebooks/${stage}.params.yml"
     touch "secondary/notebooks/_freeze/${stage}/execute-results/html.json"
 
+    # Versions of Quarto and of the engine the notebook names: engine: knitr gives R, knitr and
+    # rmarkdown; a jupyter: key (or engine: jupyter) gives Python, ipykernel and nbclient. Without
+    # either key the language of the first code chunk decides, as it does for Quarto. A version
+    # that cannot be read is left out rather than written empty.
+    magic_engine_of() {
+        local line engine='' jupyter=false lang fence=\$'\\x60\\x60\\x60{'
+        {
+            IFS= read -r line || true
+            if [ "\$line" = '---' ]; then
+                while IFS= read -r line; do
+                    if [ "\$line" = '---' ] || [ "\$line" = '...' ]; then break; fi
+                    case "\$line" in
+                        engine:*) engine="\$(printf '%s' "\${line#engine:}" | tr -d "\\"' ")" ;;
+                        jupyter:*) jupyter=true ;;
+                    esac
+                done
+            fi
+            if [ -z "\$engine" ] && [ "\$jupyter" = false ]; then
+                while IFS= read -r line; do
+                    case "\$line" in
+                        "\$fence"[A-Za-z]*)
+                            lang="\${line#"\$fence"}"
+                            lang="\${lang%%[^A-Za-z]*}"
+                            if [ "\$lang" = r ] || [ "\$lang" = R ]; then engine=knitr; else engine=jupyter; fi
+                            break
+                            ;;
+                    esac
+                done
+            fi
+        } < "\$1"
+        if [ -z "\$engine" ] && [ "\$jupyter" = true ]; then engine=jupyter; fi
+        echo "\${engine:-markdown}"
+    }
+    magic_version() {
+        if [ -n "\$2" ]; then echo "    \$1: \$2"; fi
+    }
     {
         echo '"${task.process}":'
         echo "    quarto: \$(quarto --version)"
-        if command -v Rscript >/dev/null 2>&1; then
-            echo "    r-base: \$(Rscript -e 'cat(paste(R.version[["major"]], R.version[["minor"]], sep = "."))')"
-            echo "    r-knitr: \$(Rscript -e 'cat(as.character(packageVersion("knitr")))')"
-            echo "    r-rmarkdown: \$(Rscript -e 'cat(as.character(packageVersion("rmarkdown")))')"
-        fi
-        if command -v python3 >/dev/null 2>&1; then
-            echo "    python: \$(python3 -c 'import platform; print(platform.python_version())')"
-            echo "    ipykernel: \$(python3 -c 'from importlib.metadata import version; print(version("ipykernel"))')"
-            echo "    nbclient: \$(python3 -c 'from importlib.metadata import version; print(version("nbclient"))')"
-        fi
+        case "\$(magic_engine_of "${qmd}")" in
+            knitr)
+                magic_version r-base "\$(Rscript -e 'cat(paste(R.version[["major"]], R.version[["minor"]], sep = "."))' 2>/dev/null)"
+                magic_version r-knitr "\$(Rscript -e 'cat(as.character(packageVersion("knitr")))' 2>/dev/null)"
+                magic_version r-rmarkdown "\$(Rscript -e 'cat(as.character(packageVersion("rmarkdown")))' 2>/dev/null)"
+                ;;
+            jupyter)
+                magic_version python "\$(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null)"
+                magic_version ipykernel "\$(python3 -c 'from importlib.metadata import version; print(version("ipykernel"))' 2>/dev/null)"
+                magic_version nbclient "\$(python3 -c 'from importlib.metadata import version; print(version("nbclient"))' 2>/dev/null)"
+                ;;
+        esac
     } > versions.yml
     """
 }

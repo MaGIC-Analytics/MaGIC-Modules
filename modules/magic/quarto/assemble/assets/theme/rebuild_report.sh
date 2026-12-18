@@ -22,16 +22,23 @@
 #   1. In every _freeze/<stage>/execute-results/html.json, rewrite the two CDN script tags that
 #      Quarto's Jupyter engine records for an HTML cell output (RequireJS 2.3.6 and jQuery 3.5.1
 #      from cdn.jsdelivr.net) to the copies in _magic_theme/vendor/, without the integrity and
-#      crossorigin attributes. The text of each tag is replaced as a whole; nothing else in the
-#      file changes (the `hash` stays), and a file without the tags is not written, so a second
-#      run changes nothing. A remote reference left in a freeze entry's includes stops the run.
+#      crossorigin attributes, and drop the MathJax 3.2.2 tag (cdnjs.cloudflare.com) that
+#      plotly's Python renderer adds to a figure (LaTeX in plotly labels then shows as text).
+#      The text of each tag is replaced as a whole; nothing else in the file changes (the `hash`
+#      stays), and a file without the tags is not written, so a second run changes nothing. A
+#      remote reference left in a freeze entry's includes stops the run; URL-like strings inside
+#      an inline plotly.js (any version, recognised by its banner) are not references.
 #   2. quarto render (the whole project; _quarto.yml has execute: freeze: true and
 #      embed-resources: true). Pandoc embeds a script a page names by a path relative to the
 #      page's own .qmd, not to the project; every page is a .qmd of this folder, beside
 #      _magic_theme/, so the rewritten tags name _magic_theme/vendor/<file>. The scripts end up
 #      inline in each page.
 #   3. Remove ../report/site_libs and ../report/search.json, which Quarto writes even with search
-#      off and which no page refers to; then ../report/ must hold HTML files only.
+#      off and which no page refers to. In the site map of every page (the footer's
+#      data-magic-sitemap element), mark the page's own entry with aria-current="page". When
+#      _quarto.yml names a landing stage (a line "magic-landing: <stage>"), copy that stage's
+#      page to index.html, so that the report opens on it. Then ../report/ must hold HTML files
+#      only.
 #   4. Check every page of ../report/ for self-containment (the rules are in GUARD below).
 set -euo pipefail
 
@@ -55,6 +62,7 @@ cdn_require='<script src=\"https://cdn.jsdelivr.net/npm/requirejs@2.3.6/require.
 local_require="<script src=\\\"$theme/vendor/require.min.js\\\"></script>"
 cdn_jquery='<script src=\"https://cdn.jsdelivr.net/npm/jquery@3.5.1/dist/jquery.min.js\" integrity=\"sha384-ZvpUoO/+PpLXR1lu4jmpXWu80pZlYUAfxl5NsBMWOEPSjUn/6Z/hRTt8+pR6L4N2\" crossorigin=\"anonymous\" data-relocate-top=\"true\"></script>'
 local_jquery="<script src=\\\"$theme/vendor/jquery.min.js\\\" data-relocate-top=\\\"true\\\"></script>"
+cdn_mathjax='<script src=\"https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js\"></script>'
 
 for json in _freeze/*/execute-results/html.json; do
     [ -f "$json" ] || continue
@@ -65,6 +73,7 @@ for json in _freeze/*/execute-results/html.json; do
     IFS= read -r -d '' content <"$json" || true
     rewritten="${content//"$cdn_require"/"$local_require"}"
     rewritten="${rewritten//"$cdn_jquery"/"$local_jquery"}"
+    rewritten="${rewritten//"$cdn_mathjax"/}"
     if [ "$rewritten" != "$content" ]; then
         printf '%s' "$rewritten" >"$json.rewrite"
         hash_after="$(jq -r '.hash' "$json.rewrite")" || fail "stage $stage: the rewritten $json is not valid JSON"
@@ -72,15 +81,30 @@ for json in _freeze/*/execute-results/html.json; do
         mv "$json.rewrite" "$json"
         echo "$prog: stage $stage: CDN script tags rewritten to $theme/vendor/"
     fi
-    remote="$(jq -r '[.result.includes // {} | .. | strings | scan("https?://[^\"\\s<>]+")] | unique | join(" ")' "$json")"
+    remote="$(jq -r '[.result.includes // {} | .. | strings
+        | gsub("<script[^>]*>\\s*/\\*\\*\\s*\\*\\s*plotly\\.js v[0-9]+\\.[0-9]+\\.[0-9]+\\s[\\s\\S]*?</script>"; "")
+        | scan("https?://[^\"\\s<>]+")] | unique | join(" ")' "$json")"
     [ -z "$remote" ] || fail "stage $stage: $json includes a remote reference this rebuild does not vendor: $remote"
 done
 
 # 2. The whole project.
 quarto render
 
-# 3. Pages only.
+# 3. Pages only; the site map's current page; the landing page.
 rm -rf ../report/site_libs ../report/search.json
+for page in ../report/*.html; do
+    [ -f "$page" ] || continue
+    name="${page##*/}"
+    name="${name%.html}"
+    sed -i "0,/data-magic-sitemap-page=\"$name\"/s//& aria-current=\"page\"/" "$page"
+done
+landing="$(sed -n 's/^magic-landing:[[:space:]]*//p' _quarto.yml)"
+if [ -n "$landing" ]; then
+    [[ "$landing" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$ ]] || fail "_quarto.yml: magic-landing must name a stage, not '$landing'"
+    [ -f "../report/$landing.html" ] || fail "the landing stage $landing has no page ../report/$landing.html"
+    cp "../report/$landing.html" ../report/index.html
+    echo "$prog: index.html is the page of the landing stage $landing"
+fi
 extra="$(find ../report -mindepth 1 \( -type d -o ! -name '*.html' \) -print)"
 [ -z "$extra" ] || fail "../report holds more than HTML pages: $extra"
 
@@ -91,14 +115,22 @@ extra="$(find ../report -mindepth 1 \( -type d -o ! -name '*.html' \) -print)"
 #      the pages, and hyperlinks in the text, are not resources and are not checked;
 #   b. CSS in data:text/css URIs (base64 or percent-encoded, decoded first) and in <style>
 #      elements has no @import and no url() other than a data: URI or a #fragment;
-#   c. outside data: URIs and outside embedded libraries identified by their banner (plotly.js
-#      2.x, whose code holds URL-like strings it never fetches here), the page has none of:
-#      file:/, url(http, fonts.googleapis, cdn., site_libs, search.json, _magic_theme/.
+#   c. outside data: URIs and outside embedded libraries identified by their banner (an inline
+#      plotly.js of any version, in a <script> tag with or without attributes, whose code holds
+#      URL-like strings it never fetches here), the page has none of:
+#      file:/, url(http, fonts.googleapis, cdn., site_libs, search.json, _magic_theme/;
+#   d. no script (a <script> element outside embedded libraries, or a data: script URI,
+#      decoded) imports an ES module from a remote host (import "//…", import("http…"),
+#      import … from "https://…"), whatever the host's name.
 read -r -d '' GUARD <<'JQ' || true
 def strip_data: gsub("data:[^\"'\\s)]*"; "data:");
 def hexval: ascii_downcase | explode | map(if . >= 97 then . - 87 else . - 48 end) | .[0] * 16 + .[1];
 # percent-decoding byte by byte (enough for the ASCII the rules look for), linear in the length
 def urldecode: split("%") | .[0] + (.[1:] | map(if test("^[0-9A-Fa-f]{2}") then ([.[0:2] | hexval] | implode) + .[2:] else "%" + . end) | join(""));
+def library_free: gsub("<script[^>]*>\\s*/\\*\\*\\s*\\*\\s*plotly\\.js v[0-9]+\\.[0-9]+\\.[0-9]+\\s[\\s\\S]*?</script>"; "<script></script>");
+def module_imports($where):
+  [scan("(?:\\bimport\\s*\\(?\\s*|\\bfrom\\s*)[\"'`]((?:https?:)?//[^\"'`\\s]*)")] | .[] | .[0]
+  | "remote module imported in \($where): \(.[0:120])";
 def css_problems($where):
   (if test("@import") then "@import in \($where)" else empty end),
   ([scan("url\\(\\s*[\"']?\\s*([^\"')\\s]*)")] | .[] | .[0]
@@ -111,10 +143,12 @@ def css_problems($where):
   ([$h | scan("data:text/css(;base64)?,([^\"'\\s)]*)")] | .[]
    | (if .[0] then (.[1] | @base64d) else (.[1] | urldecode) end) | css_problems("a data: stylesheet")),
   ([$h | strip_data | scan("<style[^>]*>([\\s\\S]*?)</style>")] | .[] | .[0] | css_problems("a <style> element")),
-  ($h | gsub("<script>\\s*/\\*\\*\\s*\\*\\s*plotly\\.js v2\\.[0-9]+\\.[0-9]+\\s[\\s\\S]*?</script>"; "<script></script>")
-   | strip_data as $text
+  ($h | library_free | strip_data as $text
    | ["file:/", "url(http", "url(\"http", "url('http", "fonts.googleapis", "cdn.", "site_libs", "search.json", "_magic_theme/"][]
-   | select(. as $p | $text | contains($p)) | "page contains \(.)")
+   | select(. as $p | $text | contains($p)) | "page contains \(.)"),
+  ([$h | library_free | strip_data | scan("<script[^>]*>([\\s\\S]*?)</script>")] | .[] | .[0] | module_imports("a <script> element")),
+  ([$h | scan("data:(?:application|text)/(?:x-)?javascript(;base64)?,([^\"'\\s)]*)")] | .[]
+   | (if .[0] then (.[1] | @base64d) else (.[1] | urldecode) end) | library_free | module_imports("a data: script"))
 JQ
 problems=0
 for page in ../report/*.html; do

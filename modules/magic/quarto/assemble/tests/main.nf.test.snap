@@ -26,6 +26,9 @@
                     ]
                 ],
                 "2": [
+                    
+                ],
+                "3": [
                     "versions.yml:md5,72492bf7d3bbf65edbf028e98d1e02d2"
                 ],
                 "project": [
@@ -51,12 +54,15 @@
                         ]
                     ]
                 ],
+                "shared": [
+                    
+                ],
                 "versions": [
                     "versions.yml:md5,72492bf7d3bbf65edbf028e98d1e02d2"
                 ]
             }
         ],
-        "timestamp": "2026-12-16T15:39:44.360683212",
+        "timestamp": "2026-12-17T22:30:58.185586805",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -67,11 +73,11 @@
             [
                 "versions.yml:md5,72492bf7d3bbf65edbf028e98d1e02d2"
             ],
-            "_quarto.yml:md5,7e224521bd4f4425088a3cc3d5de6399",
-            "index.qmd:md5,5896cb22ac3cf284b1b92bb571af628b",
+            "_quarto.yml:md5,3a81649ba923412778de633792944393",
+            "index.qmd:md5,1ead44d13651e8163bc89945c3035e97",
             "jupytext.toml:md5,ef457c3ec2bf283e377b94c75c05539d"
         ],
-        "timestamp": "2026-12-16T15:43:22.741462991",
+        "timestamp": "2026-12-17T22:25:25.794287403",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

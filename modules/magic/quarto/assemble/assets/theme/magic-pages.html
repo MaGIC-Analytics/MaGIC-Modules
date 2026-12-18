@@ -1,0 +1,182 @@
+<script>
+/* MaGIC page behaviour, the same on every report page and for every notebook language. It acts
+   on class names and data-magic-* hooks only:
+   - module rows (tr.magic-module-row) open their details when clicked;
+   - a navigation (.magic-tabs[data-magic-nav] > ul.magic-nav) with more entries than its
+     data-magic-dropdown-above (default 6) becomes a dropdown labelled by its
+     data-magic-nav-label; navigations may be nested (.magic-subtabs inside a pane);
+   - every contrast navigation (data-magic-nav="contrast") of a page shows the same contrast,
+     and the contrast chosen is carried to the other pages of the report: it is added to the
+     links that lead to them (?contrast=<key>), and a page opened with it selects that entry.
+     Pages are known from the site map; nothing is stored in the browser;
+   - figures and tables are resized when they become visible (a pane, a details element);
+   - plotly figures follow the colour scheme;
+   - the site map closes on Escape and on a click outside it.
+   Text from the page is only ever read through textContent. */
+(function () {
+  "use strict";
+  var CARRY = "contrast";
+  var CONTRAST_LINKS = '.magic-tabs[data-magic-nav="contrast"] > ul.magic-nav a[data-magic-key]';
+
+  function onReady(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  function isDark() { return document.body.classList.contains("quarto-dark"); }
+  function each(selector, fn, root) { Array.prototype.forEach.call((root || document).querySelectorAll(selector), fn); }
+  function showTab(a) { if (window.bootstrap && window.bootstrap.Tab) window.bootstrap.Tab.getOrCreateInstance(a).show(); }
+
+  function moduleRows() {
+    each("tr.magic-module-row", function (tr) {
+      tr.addEventListener("click", function (ev) {
+        if (ev.target.closest("button") || ev.target.closest("a")) return;
+        var b = tr.querySelector("button.magic-module-toggle");
+        if (b) b.click();
+      });
+    });
+  }
+
+  function dropdowns() {
+    each(".magic-tabs", function (ts, n) {
+      var nav = ts.querySelector(":scope > ul.magic-nav");
+      if (!nav) return;
+      var limit = Number(ts.getAttribute("data-magic-dropdown-above") || "6");
+      var links = Array.prototype.slice.call(nav.querySelectorAll(":scope > li > a"));
+      if (!(links.length > limit)) return;
+      var wrap = document.createElement("div");
+      wrap.className = "magic-nav-select";
+      var label = document.createElement("label");
+      label.textContent = ts.getAttribute("data-magic-nav-label") || nav.getAttribute("data-magic-nav-label") || "Select";
+      var sel = document.createElement("select");
+      sel.className = "form-select form-select-sm magic-nav-dropdown";
+      sel.id = "magic-select-" + n;
+      label.htmlFor = sel.id;
+      links.forEach(function (a, i) {
+        var o = document.createElement("option");
+        o.value = String(i);
+        o.textContent = a.textContent;
+        if (a.classList.contains("active")) o.selected = true;
+        sel.appendChild(o);
+        a.addEventListener("shown.bs.tab", function () { sel.value = String(i); });
+      });
+      sel.addEventListener("change", function () { showTab(links[Number(sel.value)]); });
+      wrap.appendChild(label);
+      wrap.appendChild(sel);
+      nav.style.setProperty("display", "none", "important");
+      nav.setAttribute("data-magic-replaced-by-dropdown", "true");
+      ts.insertBefore(wrap, nav);
+    });
+  }
+
+  // The file name of a link to a page beside this one ("x.html", "./x.html", with an optional
+  // query or fragment); null for any other link (another folder, a scheme, a fragment only).
+  function pageFile(href) {
+    if (!href || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(href) || href.charAt(0) === "/" || href.charAt(0) === "#") return null;
+    var path = href.split("#")[0].split("?")[0];
+    if (path.indexOf("./") === 0) path = path.slice(2);
+    return (/^[^\/\\]+\.html$/.test(path)) ? path : null;
+  }
+  // The pages of this report: those of the site map, and index.html.
+  function reportPages() {
+    var pages = { "index.html": true };
+    each("[data-magic-sitemap] a[data-magic-sitemap-page]", function (a) {
+      var f = pageFile(a.getAttribute("href"));
+      if (f) pages[f] = true;
+    });
+    return pages;
+  }
+  function carryContrast(key) {
+    var pages = reportPages();
+    each("a[href]", function (a) {
+      var href = a.getAttribute("href");
+      var f = pageFile(href);
+      if (!f || !pages[f]) return;
+      var hash = "", query = "", i = href.indexOf("#");
+      if (i >= 0) { hash = href.slice(i); href = href.slice(0, i); }
+      i = href.indexOf("?");
+      if (i >= 0) { query = href.slice(i + 1); href = href.slice(0, i); }
+      var params = new URLSearchParams(query);
+      params.set(CARRY, key);
+      a.setAttribute("href", href + "?" + params.toString() + hash);
+    });
+  }
+
+  // One contrast for every contrast navigation of the page, carried in the links to the other
+  // pages; the contrast named in the page's own address is selected on load. A page without a
+  // contrast navigation is left as it is.
+  var syncing = false;
+  function contrasts() {
+    var links = document.querySelectorAll(CONTRAST_LINKS);
+    if (!links.length) return;
+    Array.prototype.forEach.call(links, function (a) {
+      a.addEventListener("shown.bs.tab", function () {
+        var key = a.getAttribute("data-magic-key");
+        carryContrast(key);
+        if (syncing) return;
+        syncing = true;
+        each(CONTRAST_LINKS, function (b) {
+          if (b !== a && b.getAttribute("data-magic-key") === key && !b.classList.contains("active")) showTab(b);
+        });
+        syncing = false;
+      });
+    });
+    var wanted = null;
+    try { wanted = new URLSearchParams(window.location.search).get(CARRY); } catch (e) { wanted = null; }
+    if (!wanted) return;
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].getAttribute("data-magic-key") === wanted) {
+        if (links[i].classList.contains("active")) carryContrast(wanted); else showTab(links[i]);
+        return;
+      }
+    }
+  }
+
+  function plotly() {
+    if (window.Plotly) return window.Plotly;
+    if (window._Plotly) return window._Plotly;
+    try { if (window.requirejs && window.requirejs.defined && window.requirejs.defined("plotly")) return window.requirejs("plotly"); } catch (e) { return null; }
+    return null;
+  }
+  function plotlyTheme(gd) {
+    var P = plotly();
+    if (!P || !gd || !gd.layout) return;
+    var dark = isDark();
+    var fg = dark ? "#dee2e6" : "#212529";
+    var grid = dark ? "rgba(255,255,255,0.15)" : "rgba(0,0,0,0.10)";
+    var zero = dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)";
+    P.relayout(gd, { "font.color": fg, "xaxis.gridcolor": grid, "yaxis.gridcolor": grid,
+      "xaxis.linecolor": grid, "yaxis.linecolor": grid, "xaxis.zerolinecolor": zero, "yaxis.zerolinecolor": zero,
+      "paper_bgcolor": "rgba(0,0,0,0)", "plot_bgcolor": "rgba(0,0,0,0)" });
+  }
+  function themeAll() { each(".js-plotly-plot", plotlyTheme); }
+
+  function resizeVisible(root) {
+    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.dataTable) window.jQuery.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+    var P = plotly();
+    if (P && P.Plots) each(".js-plotly-plot", function (gd) { if (gd.offsetParent !== null) P.Plots.resize(gd); }, root);
+    // htmlwidgets size their widgets on a window resize
+    window.dispatchEvent(new Event("resize"));
+  }
+
+  function sitemap() {
+    each("details[data-magic-sitemap]", function (d) {
+      d.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && d.open) { d.open = false; var s = d.querySelector("summary"); if (s) s.focus(); }
+      });
+      document.addEventListener("click", function (ev) { if (d.open && !d.contains(ev.target)) d.open = false; });
+    });
+  }
+
+  onReady(function () {
+    moduleRows();
+    dropdowns();
+    contrasts();
+    sitemap();
+    document.addEventListener("shown.bs.tab", function (ev) {
+      var pane = ev.target && ev.target.getAttribute("href");
+      resizeVisible(pane && pane.charAt(0) === "#" ? document.getElementById(pane.slice(1)) : null);
+    });
+    document.addEventListener("shown.bs.collapse", function () { resizeVisible(); });
+    document.addEventListener("toggle", function (ev) { if (ev.target.open) resizeVisible(ev.target); }, true);
+    new MutationObserver(themeAll).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("load", function () { setTimeout(themeAll, 300); });
+  });
+})();
+</script>

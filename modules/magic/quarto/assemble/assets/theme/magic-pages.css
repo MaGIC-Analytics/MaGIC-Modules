@@ -1,0 +1,107 @@
+/* Page elements of MaGIC report pages, the same for every pipeline and notebook language: they
+   style class names and data-magic-* hooks that a notebook writes, never the output of one
+   language. Light and dark: rules for the dark scheme start with body.quarto-dark. */
+
+/* text, captions, artifacts */
+.magic-caption { opacity: 0.75; font-size: 0.9em; }
+.magic-artifact { margin-bottom: 2em; }
+.magic-artifact-title { margin-bottom: 0.3em; }
+.magic-text { max-width: 60em; }
+.magic-kv td { padding: 0 1em 0 0; vertical-align: top; }
+.magic-section-note { font-size: 1.05em; }
+.magic-untested { opacity: 0.85; }
+.magic-footer-text { font-size: 0.85em; opacity: 0.8; margin-top: 3em; }
+.magic-details { margin: 1em 0 2em 0; }
+.magic-details > summary { cursor: pointer; font-weight: 600; margin-bottom: 0.8em; }
+.magic-swatch { display: inline-flex; align-items: center; gap: 0.3em; margin-right: 0.9em; }
+.magic-swatch-colour { display: inline-block; width: 1.1em; height: 1.1em; border-radius: 3px; border: 1px solid rgba(127, 127, 127, 0.5); }
+
+/* static figures: a figure drawn on white sits in a light panel, rounded and with a margin, so
+   that in the dark scheme it reads as a deliberate panel rather than a bare white box */
+.magic-figure-card { background: #ffffff; border-radius: 6px; padding: 8px; margin: 0.5em 0; display: inline-block; max-width: 100%; }
+.magic-figure-card img { max-width: 100%; height: auto; display: block; }
+body.quarto-dark .magic-figure-card { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
+body.quarto-dark .cell-output-display img, body.quarto-dark .quarto-figure img.figure-img {
+  background: #ffffff; padding: 8px; border-radius: 6px; margin: 0.5em 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+body.quarto-dark .magic-figure-card img { background: transparent; padding: 0; margin: 0; border-radius: 0; box-shadow: none; }
+
+/* status marks */
+.magic-status-icon { display: inline-block; width: 1.4em; text-align: center; font-weight: 700; }
+.magic-status-ok { color: #198754; }
+.magic-status-empty { color: #b7791f; font-size: 1.25em; line-height: 1; }
+.magic-status-failed { color: #dc3545; }
+.magic-status-skipped, .magic-status-absent { color: #6c757d; }
+.magic-note-flag { font-weight: 600; }
+body.quarto-dark .magic-status-ok { color: #4cc38a; }
+body.quarto-dark .magic-status-empty { color: #f2b84b; }
+body.quarto-dark .magic-status-failed { color: #ff6b6b; }
+body.quarto-dark .magic-status-skipped, body.quarto-dark .magic-status-absent { color: #adb5bd; }
+
+/* the module table: rows that open their details */
+.magic-modules-table tbody tr.magic-module-row { cursor: pointer; }
+.magic-modules-table tbody tr.magic-module-row:hover { background: rgba(127, 127, 127, 0.12); }
+.magic-module-toggle { padding: 0; border: 0; background: none; color: inherit; text-align: left; font-weight: 600; }
+.magic-module-toggle::before { content: "\25B8"; display: inline-block; width: 1.1em; transition: transform 0.15s; }
+.magic-module-toggle[aria-expanded="true"]::before { transform: rotate(90deg); }
+.magic-module-detail { border-left: 3px solid rgba(127, 127, 127, 0.4); padding: 0.5em 1em; margin: 0 0 1em 0.3em; }
+
+/* navigation of a page: .magic-tabs[data-magic-nav] holds ul.magic-nav (pills) and the panes.
+   A navigation with more entries than data-magic-dropdown-above becomes a dropdown labelled by
+   its data-magic-nav-label. .magic-subtabs is the second kind, for choices inside a pane: a
+   segmented bar, nested inside a pill navigation without taking its style. */
+.magic-tabs { margin: 0.5em 0 1.5em 0; }
+.magic-tabs > .magic-nav { border-bottom: 0; gap: 0.35em; margin-bottom: 0.9em; flex-wrap: wrap; }
+.magic-tabs > .magic-nav .nav-link { border: 1px solid rgba(127, 127, 127, 0.45); border-radius: 999px; padding: 0.2em 0.9em; margin: 0; }
+.magic-tabs > .magic-nav .nav-link.magic-nav-muted { border-style: dashed; opacity: 0.75; }
+.magic-tabs .magic-tabs > .magic-nav .nav-link { font-size: 0.9em; }
+.magic-tabs[data-magic-nav="contrast"] > .magic-nav .nav-link { font-weight: 600; }
+body:not(.quarto-dark) .magic-tabs > .magic-nav .nav-link { color: #0f344c; }
+body:not(.quarto-dark) .magic-tabs > .magic-nav .nav-link.active { background-color: #0f344c; border-color: #0f344c; color: #ffffff; }
+body.quarto-dark .magic-tabs > .magic-nav .nav-link { color: #d5dbe1; }
+body.quarto-dark .magic-tabs > .magic-nav .nav-link.active { background-color: #3ac1d0; border-color: #3ac1d0; color: #0f344c; }
+
+.magic-tabs.magic-subtabs { margin: 0.3em 0 1.2em 0; }
+.magic-tabs.magic-subtabs > .magic-nav { display: inline-flex; gap: 0; border: 1px solid rgba(127, 127, 127, 0.45); border-radius: 6px; overflow: hidden; margin-bottom: 0.8em; }
+.magic-tabs.magic-subtabs > .magic-nav .nav-link { border: 0; border-radius: 0; padding: 0.15em 0.9em; font-size: 0.9em; font-weight: 400; }
+.magic-tabs.magic-subtabs > .magic-nav .nav-item + .nav-item .nav-link { border-left: 1px solid rgba(127, 127, 127, 0.45); }
+body:not(.quarto-dark) .magic-tabs.magic-subtabs > .magic-nav .nav-link { color: #0f344c; background: transparent; }
+body:not(.quarto-dark) .magic-tabs.magic-subtabs > .magic-nav .nav-link.active { background-color: rgba(15, 52, 76, 0.12); color: #0f344c; font-weight: 600; }
+body.quarto-dark .magic-tabs.magic-subtabs > .magic-nav .nav-link { color: #d5dbe1; background: transparent; }
+body.quarto-dark .magic-tabs.magic-subtabs > .magic-nav .nav-link.active { background-color: rgba(58, 193, 208, 0.25); color: #ffffff; font-weight: 600; }
+
+.magic-nav-select { margin: 0 0 0.8em 0; display: flex; gap: 0.6em; align-items: center; }
+.magic-nav-select select { max-width: 30em; width: auto; }
+
+/* DataTables follow the colour scheme */
+body.quarto-dark { --dt-row-stripe: 255, 255, 255; --dt-row-hover: 255, 255, 255; --dt-column-ordering: 255, 255, 255; }
+body.quarto-dark table.dataTable, body.quarto-dark table.dataTable th, body.quarto-dark table.dataTable td,
+body.quarto-dark .dataTables_wrapper, body.quarto-dark .dt-container, body.quarto-dark .dt-container label, body.quarto-dark .dt-info,
+body.quarto-dark .dataTables_wrapper .dataTables_info, body.quarto-dark .dataTables_wrapper label { color: #dee2e6 !important; }
+body.quarto-dark table.dataTable > tbody > tr { background-color: transparent; }
+body.quarto-dark table.dataTable.stripe > tbody > tr.odd > *, body.quarto-dark table.dataTable.display > tbody > tr.odd > * { box-shadow: inset 0 0 0 9999px rgba(255, 255, 255, 0.04); }
+body.quarto-dark table.dataTable.hover > tbody > tr:hover > * { box-shadow: inset 0 0 0 9999px rgba(255, 255, 255, 0.08); }
+body.quarto-dark .dataTables_wrapper .dataTables_paginate .paginate_button, body.quarto-dark .dt-paging .dt-paging-button { color: inherit !important; }
+body.quarto-dark .dataTables_wrapper input, body.quarto-dark .dataTables_wrapper select, body.quarto-dark .dt-container input, body.quarto-dark .dt-container select { background: #2b2b2b; color: inherit; border: 1px solid #555; }
+body.quarto-dark main p, body.quarto-dark main li, body.quarto-dark main td { color: #d5dbe1; }
+
+/* footer: the lock-up and the site map side by side; the site map opens upwards */
+.magic-footer { display: flex; align-items: center; justify-content: center; gap: 1.5rem; flex-wrap: wrap; }
+.magic-sitemap { position: relative; text-align: left; }
+.magic-sitemap > summary { cursor: pointer; list-style: none; padding: 0.2em 0.9em; border: 1px solid rgba(127, 127, 127, 0.55); border-radius: 999px; user-select: none; }
+.magic-sitemap > summary::-webkit-details-marker { display: none; }
+.magic-sitemap > summary::before { content: "\25B4"; display: inline-block; margin-right: 0.4em; transition: transform 0.15s; }
+.magic-sitemap[open] > summary::before { transform: rotate(180deg); }
+.magic-sitemap > summary:focus-visible { outline: 2px solid #3ac1d0; outline-offset: 2px; }
+.magic-sitemap > ul {
+  position: absolute; bottom: calc(100% + 0.5em); left: 50%; transform: translateX(-50%); z-index: 1050;
+  min-width: 16em; max-width: 90vw; max-height: 60vh; overflow-y: auto; margin: 0; padding: 0.4em 0; list-style: none;
+  background-color: var(--bs-body-bg, #ffffff); color: var(--bs-body-color, #212529);
+  border: 1px solid var(--bs-border-color, rgba(127, 127, 127, 0.45)); border-radius: 0.5rem; box-shadow: 0 0.5rem 1.2rem rgba(0, 0, 0, 0.25);
+}
+.magic-sitemap li a { display: block; padding: 0.3em 1em 0.3em 0.8em; border-left: 3px solid transparent; text-decoration: none; white-space: nowrap; color: #212529; }
+body.quarto-dark .magic-sitemap li a { color: #dee2e6; }
+.magic-sitemap li a:hover, .magic-sitemap li a:focus-visible { background: rgba(127, 127, 127, 0.12); }
+.magic-sitemap li a[aria-current="page"] { font-weight: 700; border-left-color: #3ac1d0; color: #0f344c; }
+body.quarto-dark .magic-sitemap li a[aria-current="page"] { color: #3ac1d0; }

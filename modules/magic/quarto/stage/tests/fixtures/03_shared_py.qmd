@@ -1,0 +1,35 @@
+---
+title: Python stage with a shared file
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .qmd
+      format_name: quarto
+  kernelspec:
+    display_name: MaGIC Python GPU (magic-py-gpu-base)
+    language: python
+    name: magic-py-gpu-base
+---
+
+This stage reads its parameters file and a shared settings file from its own folder.
+
+```{python}
+#| label: load
+import yaml
+
+with open("03_shared_py.params.yml") as fh:
+    p = yaml.safe_load(fh)
+with open("magic_test_settings.yml") as fh:
+    settings = yaml.safe_load(fh)
+print("MAGIC-SHARED-LABEL", settings["label"])
+print("MAGIC-SHARED-POINTS", settings["n_points"])
+```
+
+## Extend this analysis
+
+Edit the cell below or add cells after it; they run on the same kernel.
+
+```{python}
+#| label: extend-example
+sorted(settings)
+```

@@ -1,0 +1,44 @@
+---
+title: R stage with widgets
+engine: knitr
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .qmd
+      format_name: quarto
+  kernelspec:
+    display_name: MaGIC R enrichment (magic-r-enrich)
+    language: R
+    name: magic-r-enrich
+---
+
+This stage reads its parameters file and a shared settings file from its own folder, then draws an interactive scatter plot and an interactive table from synthetic values.
+
+```{r}
+#| label: load
+p <- yaml::read_yaml("04_widgets_r.params.yml")
+settings <- yaml::read_yaml("magic_test_settings.yml")
+set.seed(42)
+n <- settings$n_points
+genes <- data.frame(gene = sprintf("GENE%04d", seq_len(n)), log2fc = round(rnorm(n), 3), base_mean = round(exp(rnorm(n, 4)), 1))
+cat("MAGIC-SHARED-LABEL", settings$label, "\n")
+```
+
+```{r}
+#| label: scatter
+plotly::plot_ly(genes, x = ~log2fc, y = ~log(base_mean), text = ~gene, type = "scatter", mode = "markers")
+```
+
+```{r}
+#| label: table
+DT::datatable(genes, rownames = FALSE, options = list(pageLength = 10))
+```
+
+## Extend this analysis
+
+Edit the cell below or add cells after it; they run on the same kernel.
+
+```{r}
+#| label: extend-example
+summary(genes$log2fc)
+```

@@ -11,8 +11,8 @@ description: |
   file is valid both in the task and after publishing with `mode: 'copy'` at the output root:
   bundles are staged as `secondary/<bundle directory>/`, primary inputs as `primary/<name>`, and
   the notebook is copied (`cp -L`) to `secondary/notebooks/<stage>.qmd` beside a minimal
-  `_quarto.yml` (`project: type: default`, `execute: freeze: true`) and the params file. The
-  render (`quarto render <stage>.qmd`) runs from `secondary/notebooks/`, with `HOME`, `TMPDIR`
+  `_quarto.yml` (`project: type: default`, `execute: freeze: true`, `plotly-connected: false`),
+  the params file and the shared files. The render (`quarto render <stage>.qmd`) runs from `secondary/notebooks/`, with `HOME`, `TMPDIR`
   and the XDG folders at the task root under hidden names (`.tmp`, `.cache`, `.local/share`,
   `.run`; never a visible `tmp`), so it works on a read-only image with `--cleanenv --no-home`
   and gives CuPy the writable cache folder it needs at import.
@@ -20,14 +20,30 @@ description: |
   The minimal `_quarto.yml` never sets `embed-resources`: the task has no network, and a page
   with an HTML cell output names CDN scripts that pandoc would try to fetch. The freeze entry
   records those script tags unchanged; they are replaced and the pages embedded when
-  `QUARTO_ASSEMBLE` builds the report.
+  `QUARTO_ASSEMBLE` builds the report. `plotly-connected: false` makes Quarto's Jupyter engine
+  record a Python plotly figure with plotly.js inline rather than loaded from a CDN (knitr
+  ignores it); htmlwidgets of a knitr notebook (plotly, DT) are frozen with their libraries in
+  `_freeze/<stage>/libs/`, inside the emitted freeze entry.
+
+  Shared files are files that several stages read from beside their notebook (plotting code,
+  a conventions file). Each is copied (not linked) to `secondary/notebooks/<name>` before the
+  render, so the notebook finds it in the task as in the published tree. They are not outputs
+  of this module: `QUARTO_ASSEMBLE` publishes them once. After the render the task writes
+  `_freeze/<stage>/magic_shared.md5`, the record of the shared files the stage was rendered
+  with: one `md5sum` line (`<md5>  <name>`) per shared file, sorted by name in the C locale,
+  and an empty file when there is none. `QUARTO_ASSEMBLE` compares it with the shared files it
+  publishes and refuses a stage rendered with other versions of them.
 
   The notebook's front matter chooses the engine: `engine: knitr` for R, a Jupyter kernel for
   Python (full `jupyter: kernelspec:` block). The script itself needs neither R nor Python, so the
   same module runs in the Python tier image (no R) and the R tier image (no Python); a pipeline
   aliases the module once per tier and sets `container` for each alias in its configuration.
-  `versions.yml` lists Quarto and the engine found in the image (R with knitr and rmarkdown, or
-  Python with ipykernel and nbclient). The default container is the R tier image.
+  `versions.yml` lists Quarto and the engine the notebook used, read from its front matter:
+  `engine: knitr` gives R, knitr and rmarkdown; a `jupyter:` key (or `engine: jupyter`) gives
+  Python, ipykernel and nbclient; without either key the language of the first code chunk
+  decides (`r` is knitr, any other the Jupyter engine), as it does for Quarto. Another
+  interpreter in the image is not listed, and a version that cannot be read is left out, so
+  no entry is empty. The default container is the R tier image.
 
   The stage name is the notebook's base name and must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$`
   (Quarto skips files that start with an underscore). `meta.id` must match
@@ -101,6 +117,16 @@ input:
       description: |
         Primary inputs (files or directories) the notebook reads, staged as `primary/<name>`;
         names match `^[A-Za-z0-9_.-]{1,200}$`. May be an empty list.
+  - shared:
+      type: file
+      description: |
+        Shared files the notebook reads from its own folder, staged as `.magic_shared/<name>`
+        and copied to `secondary/notebooks/<name>`. May be an empty list. Refused, failing the
+        task with a named error: a name that does not match `^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}$`
+        (so never `_quarto.yml` or another name starting with `_` or `.`); a directory; a name
+        Quarto would render as a page (`.qmd`, `.ipynb`, `.md`, `.html`, any case, which includes
+        the stage's notebook); a name ending in `.params.yml` (the params file of this or
+        another stage in the published folder); `jupytext.toml`.
 output:
   stage:
     - - meta:
@@ -121,7 +147,9 @@ output:
           type: directory
           description: |
             Quarto's freeze entry of the stage: `execute-results/html.json` (with `hash`, the md5
-            of the notebook) and `figure-html/` with the figures the code drew
+            of the notebook), `figure-html/` with the figures the code drew, `libs/` with the
+            libraries of htmlwidgets when there are any, and `magic_shared.md5`, the record of
+            the shared files the stage was rendered with (empty when there were none)
           pattern: "secondary/notebooks/_freeze/*"
   versions:
     - versions.yml:

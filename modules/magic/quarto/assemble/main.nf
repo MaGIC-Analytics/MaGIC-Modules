@@ -8,10 +8,12 @@ process QUARTO_ASSEMBLE {
     input:
     tuple val(meta), path(qmds, stageAs: '.magic_inputs/notebooks/*'), path(params_files, stageAs: '.magic_inputs/params/*'), path(freezes, stageAs: '.magic_inputs/freeze/*')
     path(theme, stageAs: '.magic_inputs/theme')
+    path(shared, stageAs: '.magic_inputs/shared/*')
 
     output:
     tuple val(meta), path("secondary/report"), emit: report
     tuple val(meta), path("secondary/notebooks/_quarto.yml"), path("secondary/notebooks/index.qmd"), path("secondary/notebooks/jupytext.toml"), path("secondary/notebooks/_magic_theme"), emit: project
+    tuple val(meta), path("secondary/notebooks/${shared_files}"), emit: shared, optional: true
     path "versions.yml", emit: versions, topic: versions
 
     when:
@@ -19,6 +21,12 @@ process QUARTO_ASSEMBLE {
 
     script:
     args = task.ext.args ?: ''
+    // The shared files are emitted by name (one name, or a {a,b} pattern for several). A name
+    // outside the allowed form is never written into the output pattern (the script then stops
+    // with a message).
+    shared_names = (shared instanceof java.nio.file.Path ? [shared] : shared.collect { f -> f }).collect { f -> f.name.tokenize('/')[-1] }
+    shared_files = !(shared_names && shared_names.every { n -> n ==~ /[A-Za-z0-9][A-Za-z0-9_.-]{0,199}/ }) ? '.magic_no_shared_files' :
+        shared_names.size() == 1 ? shared_names[0] : "{${shared_names.join(',')}}"
     """
     # HOME, TMPDIR and the XDG folders at the task root under hidden names; the inputs are staged
     # under the hidden .magic_inputs/ and copied with cp -L / cp -RL (never rendered through
@@ -42,10 +50,14 @@ process QUARTO_ASSEMBLE {
     magic_text_re='^[A-Za-z0-9 _.,:()/+-]{0,120}\$'
     magic_id_re='^[A-Za-z0-9_.-]{1,64}\$'
     magic_stage_re='^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\$'
+    magic_shared_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}\$'
+    magic_md5_line_re='^[0-9a-f]{32}  [A-Za-z0-9][A-Za-z0-9_.-]{0,199}\$'
 
-    # Options from ext.args: --title and --subtitle only (the values go into YAML and HTML).
+    # Options from ext.args: --title, --subtitle (the values go into YAML and HTML) and
+    # --landing <stage> (the stage whose page index.html shows).
     magic_title='MaGIC analysis report'
     magic_subtitle=''
+    magic_landing=''
     magic_assemble_options() {
         while [ "\$#" -gt 0 ]; do
             case "\$1" in
@@ -55,8 +67,14 @@ process QUARTO_ASSEMBLE {
                     if [ "\$1" = "--title" ]; then magic_title="\$2"; else magic_subtitle="\$2"; fi
                     shift 2
                     ;;
+                --landing)
+                    [ "\$#" -ge 2 ] || magic_fail "option \$1 needs a value"
+                    magic_match "\$2" "\$magic_stage_re" || magic_fail "option --landing must name a stage (^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\$)"
+                    magic_landing="\$2"
+                    shift 2
+                    ;;
                 *)
-                    magic_fail "unknown option '\$1' (allowed: --title, --subtitle)"
+                    magic_fail "unknown option '\$1' (allowed: --title, --subtitle, --landing)"
                     ;;
             esac
         done
@@ -85,6 +103,9 @@ process QUARTO_ASSEMBLE {
         for s in "\${stages[@]}"; do [ "\$s" = "\$1" ] && return 0; done
         return 1
     }
+    if [ -n "\$magic_landing" ]; then
+        magic_is_stage "\$magic_landing" || magic_fail "option --landing \$magic_landing names no stage notebook (stages: \${stages[*]})"
+    fi
     for f in .magic_inputs/params/*; do
         [ -e "\$f" ] || continue
         name="\${f##*/}"
@@ -101,41 +122,148 @@ process QUARTO_ASSEMBLE {
         if [ -d ".magic_inputs/freeze/\$s" ]; then cp -RL ".magic_inputs/freeze/\$s" "\$nb/_freeze/"; fi
     done
 
-    # Hash guard. With freeze: true Quarto renders an edited source with its old results and no
-    # warning, and tries to execute a stage that has no freeze entry; neither may pass.
+    # Shared files: the files the stages read from beside their notebooks, published here once.
+    # The same names are refused as by QUARTO_STAGE: none may replace a file of the project or
+    # be rendered as a page.
+    shopt -s dotglob nullglob
+    magic_shared_given=(.magic_inputs/shared/*)
+    shopt -u dotglob nullglob
+    magic_shared=()
+    for f in "\${magic_shared_given[@]}"; do
+        name="\${f##*/}"
+        magic_match "\$name" "\$magic_shared_re" \\
+            || magic_fail "shared file \$name: a name must start with a letter or digit and contain only letters, digits, _ . - (at most 200 characters)"
+        [ -f "\$f" ] || magic_fail "shared file \$name is not a file"
+        case "\${name,,}" in
+            *.qmd|*.ipynb|*.md|*.html) magic_fail "shared file \$name: a .qmd, .ipynb, .md or .html file would be rendered as a page" ;;
+            *.params.yml) magic_fail "shared file \$name would replace the params file of a stage" ;;
+            jupytext.toml) magic_fail "shared file \$name would replace a file of the notebook project" ;;
+        esac
+        cp -L "\$f" "\$nb/\$name"
+        magic_shared+=("\$name")
+    done
+
+    # Stale guard. With freeze: true Quarto renders an edited source with its old results and no
+    # warning, and tries to execute a stage that has no freeze entry; neither may pass. Nor may a
+    # stage rendered with other versions of the shared files: every file its record
+    # (_freeze/<stage>/magic_shared.md5) names must be a shared file of this report with the
+    # same md5. A stage without a record (a freeze made before records were written) passes only
+    # when the report has no shared files.
+    magic_shared_md5() {
+        local n
+        for n in "\${magic_shared[@]}"; do
+            if [ "\$n" = "\$1" ]; then md5sum "\$nb/\$n" | cut -d' ' -f1; return 0; fi
+        done
+        return 1
+    }
+    # Every stale stage is named (once per reason) before the task fails.
+    magic_stale=()
     for s in "\${stages[@]}"; do
         j="\$nb/_freeze/\$s/execute-results/html.json"
-        [ -f "\$j" ] || magic_fail "stage \$s has no freeze entry (_freeze/\$s/execute-results/html.json); render the stage first"
+        if [ ! -f "\$j" ]; then
+            magic_stale+=("stage \$s has no freeze entry (_freeze/\$s/execute-results/html.json); render the stage first")
+            continue
+        fi
         frozen="\$(jq -r '.hash // empty' "\$j")" || magic_fail "stage \$s: the freeze entry is not valid JSON"
         actual="\$(md5sum "\$nb/\$s.qmd" | cut -d' ' -f1)"
-        [ -n "\$frozen" ] && [ "\$frozen" = "\$actual" ] \\
-            || magic_fail "stage \$s: \$s.qmd (md5 \$actual) is not the source its frozen results were rendered from (hash \$frozen); render the stage again"
+        if [ -z "\$frozen" ] || [ "\$frozen" != "\$actual" ]; then
+            magic_stale+=("stage \$s: \$s.qmd (md5 \$actual) is not the source its frozen results were rendered from (hash \$frozen); render the stage again")
+        fi
+        record="\$nb/_freeze/\$s/magic_shared.md5"
+        if [ ! -f "\$record" ]; then
+            if [ "\${#magic_shared[@]}" -gt 0 ]; then
+                magic_stale+=("stage \$s: its freeze entry has no record of the shared files it was rendered with (_freeze/\$s/magic_shared.md5); render the stage again")
+            fi
+            continue
+        fi
+        while IFS= read -r line || [ -n "\$line" ]; do
+            if ! magic_match "\$line" "\$magic_md5_line_re"; then
+                magic_stale+=("stage \$s: _freeze/\$s/magic_shared.md5 is not a record of shared files (line '\${line:0:80}'); render the stage again")
+                break
+            fi
+            want="\${line%%  *}"
+            name="\${line#*  }"
+            if ! have="\$(magic_shared_md5 "\$name")"; then
+                magic_stale+=("stage \$s: it was rendered with the shared file \$name, which this report does not have; render the stage again with the report's shared files")
+            elif [ "\$have" != "\$want" ]; then
+                magic_stale+=("stage \$s: the shared file \$name (md5 \$have) is not the file the stage was rendered with (md5 \$want); render the stage again")
+            fi
+        done < "\$record"
     done
+    if [ "\${#magic_stale[@]}" -gt 0 ]; then
+        for m in "\${magic_stale[@]}"; do echo "QUARTO_ASSEMBLE input error: \$m" >&2; done
+        exit 1
+    fi
 
     # Theme: everything _quarto.yml refers to, in a folder Quarto does not treat as content.
     cp -RL .magic_inputs/theme "\$nb/_magic_theme"
-    for f in rebuild_report.sh vendor/require.min.js vendor/jquery.min.js magic-light.scss magic-dark.scss fonts.css MaGIC_Logo_KO.svg MaGIC_Icon_0f344c.svg; do
+    for f in rebuild_report.sh vendor/require.min.js vendor/jquery.min.js magic-light.scss magic-dark.scss fonts.css magic-pages.css magic-pages.html MaGIC_Logo_KO.svg MaGIC_Icon_0f344c.svg; do
         [ -f "\$nb/_magic_theme/\$f" ] || magic_fail "the theme folder has no \$f"
     done
 
-    # Project file: the pages are index.qmd and the stages in name order, nothing else.
+    # Page titles: the title: of each notebook's front matter when it is a plain line of allowed
+    # characters (the --title rule), else the stage name. Written into Markdown and HTML with
+    # underscores as entities, so that no title turns into emphasis.
+    magic_title_of() {
+        local line t=''
+        {
+            IFS= read -r line || true
+            if [ "\$line" = '---' ]; then
+                while IFS= read -r line; do
+                    if [ "\$line" = '---' ] || [ "\$line" = '...' ]; then break; fi
+                    case "\$line" in title:*) t="\${line#title:}"; break ;; esac
+                done
+            fi
+        } < "\$nb/\$1.qmd"
+        t="\${t#"\${t%%[![:space:]]*}"}"
+        t="\${t%"\${t##*[![:space:]]}"}"
+        if [ "\${#t}" -ge 2 ] && { [[ "\$t" == \\"*\\" ]] || [[ "\$t" == \\'*\\' ]]; }; then t="\${t:1:\${#t}-2}"; fi
+        if [ -n "\$t" ] && magic_match "\$t" "\$magic_text_re"; then printf '%s' "\$t"; else printf '%s' "\$1"; fi
+    }
+    declare -A magic_page_title
+    magic_underscore='&#95;'
+    for s in "\${stages[@]}"; do
+        t="\$(magic_title_of "\$s")"
+        magic_page_title[\$s]="\${t//_/"\$magic_underscore"}"
+    done
+
+    # Footer of every page: the lock-up and the site map, a native <details> element listing
+    # the pages by title. The rebuild script marks each page's own entry (aria-current="page").
+    magic_sitemap='<details class="magic-sitemap" data-magic-sitemap><summary>Pages</summary><ul>'
+    if [ -z "\$magic_landing" ]; then
+        magic_sitemap="\$magic_sitemap<li><a href=\\"./index.html\\" data-magic-sitemap-page=\\"index\\">Overview</a></li>"
+    fi
+    for s in "\${stages[@]}"; do
+        magic_sitemap="\$magic_sitemap<li><a href=\\"./\$s.html\\" data-magic-sitemap-page=\\"\$s\\">\${magic_page_title[\$s]}</a></li>"
+    done
+    magic_sitemap="\$magic_sitemap</ul></details>"
+
+    # Project file: the pages are index.qmd (unless a landing stage takes its place) and the
+    # stages in name order, nothing else. With --landing, magic-landing names the stage whose
+    # page the rebuild script copies to index.html, and the navbar has no overview entry.
     {
-        printf 'project:\\n  type: website\\n  output-dir: ../report\\n  render:\\n    - index.qmd\\n'
+        printf 'project:\\n  type: website\\n  output-dir: ../report\\n  render:\\n'
+        if [ -z "\$magic_landing" ]; then printf '    - index.qmd\\n'; fi
         for s in "\${stages[@]}"; do printf '    - %s.qmd\\n' "\$s"; done
-        printf 'execute:\\n  freeze: true\\n'
+        if [ -n "\$magic_landing" ]; then printf 'magic-landing: %s\\n' "\$magic_landing"; fi
+        printf 'execute:\\n  freeze: true\\n  plotly-connected: false\\n'
         printf 'website:\\n  title: "%s"\\n  search: false\\n' "\$magic_title"
         printf '  favicon: _magic_theme/MaGIC_Icon_0f344c.svg\\n'
         printf '  navbar:\\n    logo: _magic_theme/MaGIC_Logo_KO.svg\\n    logo-alt: MaGIC\\n    left:\\n'
-        printf '      - href: index.qmd\\n        text: Overview\\n'
+        if [ -z "\$magic_landing" ]; then printf '      - href: index.qmd\\n        text: Overview\\n'; fi
         for s in "\${stages[@]}"; do printf '      - %s.qmd\\n' "\$s"; done
         printf '  page-footer:\\n'
-        printf '%s\\n' "    center: '[]{.magic-lockup role=\\"img\\" aria-label=\\"MaGIC, Molecular and Genomics Informatics Core\\"}'"
-        printf 'format:\\n  html:\\n    embed-resources: true\\n    code-fold: true\\n'
+        printf "    center: '<div class=\\"magic-footer\\"><span class=\\"magic-lockup\\" role=\\"img\\" aria-label=\\"MaGIC, Molecular and Genomics Informatics Core\\"></span>%s</div>'\\n" "\$magic_sitemap"
+        printf 'format:\\n  html:\\n    embed-resources: true\\n    code-fold: true\\n    code-tools: true\\n'
+        printf '    toc: true\\n    toc-depth: 2\\n'
         printf '    theme:\\n      light: [default, _magic_theme/magic-light.scss]\\n      dark: [slate, _magic_theme/magic-dark.scss]\\n'
-        printf '    respect-user-color-scheme: true\\n    css: _magic_theme/fonts.css\\n'
+        printf '    respect-user-color-scheme: true\\n'
+        printf '    css:\\n      - _magic_theme/fonts.css\\n      - _magic_theme/magic-pages.css\\n'
+        printf '    include-after-body: _magic_theme/magic-pages.html\\n'
     } > "\$nb/_quarto.yml"
 
-    # Overview page: no code. The introduction is the one block meant for editing.
+    # Overview page: no code. The introduction is the one block meant for editing. With a
+    # landing stage it is written but not rendered (index.html is the landing stage's page).
     {
         printf -- '---\\ntitle: "%s"\\n' "\$magic_title"
         if [ -n "\$magic_subtitle" ]; then printf 'subtitle: "%s"\\n' "\$magic_subtitle"; fi
@@ -146,18 +274,22 @@ process QUARTO_ASSEMBLE {
         printf '::: {.magic-text data-magic-text="introduction"}\\n'
         printf 'Each page of this report is one stage of the analysis: the code of the stage, folded under "Code", and the results it produced when the stage was run. The notebooks beside this page can be opened, run and extended in JupyterLab.\\n'
         printf ':::\\n\\n## Stages\\n\\n'
-        for s in "\${stages[@]}"; do printf -- '- [%s](%s.qmd){data-magic-stage="%s"}\\n' "\$s" "\$s" "\$s"; done
+        for s in "\${stages[@]}"; do printf -- '- [%s](%s.qmd){data-magic-stage="%s"}\\n' "\${magic_page_title[\$s]}" "\$s" "\$s"; done
     } > "\$nb/index.qmd"
 
     # Jupytext keeps the front matter of the notebooks stable when they are saved in JupyterLab.
     printf 'notebook_metadata_filter = "-all,kernelspec,jupytext.text_representation.extension,jupytext.text_representation.format_name"\\n' > "\$nb/jupytext.toml"
 
     # The rebuild script of the theme folder: vendored scripts in place of the CDN tags of HTML
-    # cell outputs, the whole-project render, the clean-up of the report folder and the
-    # self-containment check of every page. The same published file rebuilds the report later.
+    # cell outputs, the whole-project render, the clean-up of the report folder, the landing
+    # page and the site map, and the self-containment check of every page. The same published
+    # file rebuilds the report later.
     ( cd "\$nb" && bash _magic_theme/rebuild_report.sh )
     for p in index "\${stages[@]}"; do
         [ -s "secondary/report/\$p.html" ] || magic_fail "the render wrote no page \$p.html"
+    done
+    for n in "\${magic_shared[@]}"; do
+        [ ! -e "secondary/report/\$n" ] || magic_fail "the shared file \$n was written into the report"
     done
 
     cat <<-END_VERSIONS > versions.yml
@@ -169,10 +301,16 @@ process QUARTO_ASSEMBLE {
 
     stub:
     args = task.ext.args ?: ''
+    shared_names = (shared instanceof java.nio.file.Path ? [shared] : shared.collect { f -> f }).collect { f -> f.name.tokenize('/')[-1] }
+    shared_files = !(shared_names && shared_names.every { n -> n ==~ /[A-Za-z0-9][A-Za-z0-9_.-]{0,199}/ }) ? '.magic_no_shared_files' :
+        shared_names.size() == 1 ? shared_names[0] : "{${shared_names.join(',')}}"
     """
     mkdir -p secondary/report secondary/notebooks/_magic_theme
     touch secondary/report/index.html
     touch secondary/notebooks/_quarto.yml secondary/notebooks/index.qmd secondary/notebooks/jupytext.toml
+    for f in ${shared_files == '.magic_no_shared_files' ? '' : shared_names.join(' ')}; do
+        touch "secondary/notebooks/\$f"
+    done
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

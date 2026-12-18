@@ -13,21 +13,24 @@ nextflow_process {
 
     // ---------------------------------------------------------------------------------------
     // Inputs. Frozen stages (notebook, params file, freeze entry) and bundles come from
-    // magic-testdata (scrna/skeleton/); the theme is this module's assets/theme/. Every input
-    // is built as Nextflow code text.
+    // magic-testdata (scrna/skeleton/); the theme is this module's assets/theme/; shared files,
+    // records of shared files and small notebooks are written by the tests. The widget notebook
+    // of the chained widget test is a fixture of quarto/stage. Every input is built as Nextflow
+    // code text.
     // ---------------------------------------------------------------------------------------
     def STAGES = ['01_mock_py', '02_mock_r']
     def frozen = { String rel -> "file(params.magic_testdata_base + '/scrna/skeleton/frozen/${rel}', checkIfExists: true)".toString() }
     def bundle = { String name -> "file(params.magic_testdata_base + '/scrna/skeleton/bundles/${name}', checkIfExists: true)".toString() }
     def theme = { Object dir -> "file('${dir}/assets/theme', checkIfExists: true)".toString() }
-    def inputs = { String id, List qmds, List params, List freezes, Object dir ->
+    def inputs = { String id, List qmds, List params, List freezes, Object dir, List sharedFiles = [] ->
         ("input[0] = [ [ id:'${id}' ], [ ${qmds.join(', ')} ], [ ${params.join(', ')} ], [ ${freezes.join(', ')} ] ]\n" +
-         "input[1] = ${theme(dir)}").toString()
+         "input[1] = ${theme(dir)}\ninput[2] = [ ${sharedFiles.join(', ')} ]").toString()
     }
-    def frozenInputs = { String id, List stages, Object dir ->
+    def frozenInputs = { String id, List stages, Object dir, List sharedFiles = [] ->
         inputs(id, stages.collect { s -> frozen("${s}.qmd") }, stages.collect { s -> frozen("${s}.params.yml") },
-               stages.collect { s -> frozen("_freeze/${s}") }, dir)
+               stages.collect { s -> frozen("_freeze/${s}") }, dir, sharedFiles)
     }
+    def fileInput = { Object path -> "file('${path}', checkIfExists: true)".toString() }
     def FROZEN = System.getenv('MAGIC_TESTDATA_BASE') + '/scrna/skeleton/frozen'
     def FILTER = 'notebook_metadata_filter = "-all,kernelspec,jupytext.text_representation.extension,jupytext.text_representation.format_name"\n'
 
@@ -66,11 +69,16 @@ nextflow_process {
     // a. every src/href of a resource tag is a data: URI or a #fragment (<a href> is not checked);
     // b. CSS in data:text/css URIs (decoded) and in <style> elements: no @import, no url() other
     //    than data: or #;
-    // c. outside data: URIs and outside embedded libraries identified by their banner (plotly.js
-    //    2.x), none of the patterns below.
+    // c. outside data: URIs and outside embedded libraries identified by their banner (an inline
+    //    plotly.js of any version, in a <script> tag with or without attributes), none of the
+    //    patterns below;
+    // d. no <script> element outside embedded libraries, and no data: script URI (decoded),
+    //    imports an ES module from a remote host.
     def RESOURCE_TAGS = /<(?:script|link|img|iframe|source|embed|object|video|audio|track)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']/
     def PATTERNS = ['file:/', 'url(http', 'url("http', "url('http", 'fonts.googleapis', 'cdn.', 'site_libs', 'search.json', '_magic_theme/']
-    def LIBRARY_SCRIPT = /<script>\s*\/\*\*\s*\*\s*plotly\.js v2\.[0-9]+\.[0-9]+\s[\s\S]*?<\/script>/
+    def LIBRARY_SCRIPT = /<script[^>]*>\s*\/\*\*\s*\*\s*plotly\.js v[0-9]+\.[0-9]+\.[0-9]+\s[\s\S]*?<\/script>/
+    def MODULE_IMPORT = /(?:\bimport\s*\(?\s*|\bfrom\s*)["'`]((?:https?:)?\/\/[^"'`\s]*)/
+    def moduleImports = { String js, String where -> (js =~ MODULE_IMPORT).collect { m -> "remote module imported in ${where}: ${m[1].take(120)}".toString() } }
     def cssProblems = { String css, String where ->
         def out = []
         if (css.contains('@import')) out << "@import in ${where}".toString()
@@ -91,6 +99,11 @@ nextflow_process {
         (stripData(h) =~ /<style[^>]*>([\s\S]*?)<\/style>/).each { m -> problems.addAll(cssProblems(m[1], 'a <style> element')) }
         def text = stripData(h.replaceAll(LIBRARY_SCRIPT, '<script></script>'))
         PATTERNS.each { p -> if (text.contains(p)) problems << "page contains ${p}".toString() }
+        (text =~ /<script[^>]*>([\s\S]*?)<\/script>/).each { m -> problems.addAll(moduleImports(m[1], 'a <script> element')) }
+        (h =~ /data:(?:application|text)\/(?:x-)?javascript(;base64)?,([^"'\s)]*)/).each { m ->
+            def js = m[1] ? new String(m[2].decodeBase64(), 'UTF-8') : java.net.URLDecoder.decode(m[2].replace('+', '%2B'), 'UTF-8')
+            problems.addAll(moduleImports(js.replaceAll(LIBRARY_SCRIPT, '<script></script>'), 'a data: script'))
+        }
         problems.unique().sort()
     }
     // the problems rebuild_report.sh reported for one page, from the task's error output
@@ -123,7 +136,7 @@ nextflow_process {
     // A copy of the 02_mock_r freeze entry with an HTML block added to its frozen markdown (the
     // hash, which belongs to the notebook, is kept). A snippet starting with "CSS:" becomes a
     // stylesheet link to a base64 data:text/css URI holding the rest.
-    def plantedFreeze = { Object launch, String snippet ->
+    def plantedFreeze = { Object launch, String snippet, String header = null ->
         def dir = new File("${launch}/inputs/planted/02_mock_r")
         copyTree(new File("${FROZEN}/_freeze/02_mock_r"), dir)
         def html = snippet.startsWith('CSS:') ?
@@ -131,9 +144,29 @@ nextflow_process {
         def file = new File(dir, 'execute-results/html.json')
         def j = new groovy.json.JsonSlurper().parse(file)
         j.result.markdown = j.result.markdown + '\n\n```{=html}\n' + html + '\n```\n'
+        if (header != null) {
+            def includes = j.result.includes ?: [:]
+            includes['include-in-header'] = (includes['include-in-header'] ?: []) + [header]
+            j.result.includes = includes
+        }
         file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(j))
         dir.toString()
     }
+    // A copy of the freeze entry of a frozen stage with a record of shared files: lines [md5, name]
+    def recordedFreeze = { Object launch, String stage, List lines ->
+        def dir = new File("${launch}/inputs/recorded/${stage}")
+        copyTree(new File("${FROZEN}/_freeze/${stage}"), dir)
+        new File(dir, 'magic_shared.md5').text = lines.collect { l -> "${l[0]}  ${l[1]}\n" }.join('')
+        dir.toString()
+    }
+    def recordedInputs = { List freezeDirs, Object dir, List sharedFiles ->
+        inputs('PRJ042', STAGES.collect { s -> frozen("${s}.qmd") }, STAGES.collect { s -> frozen("${s}.params.yml") },
+               freezeDirs.collect { d -> fileInput(d) }, dir, sharedFiles)
+    }
+    // Shared files written by a test (name -> text); returns their inputs
+    def writeShared = { Object launch, Map files -> files.collect { n, t -> fileInput(writeFile(launch, "shared/${n}", t)) } }
+    def SHARED_TEXT = ['Zeta_notes.txt': 'notes shared by the stages\n', 'magic_settings.yml': '"label": "shared settings"\n']
+    def textMd5 = { String t -> java.security.MessageDigest.getInstance('MD5').digest(t.getBytes('UTF-8')).encodeHex().toString() }
     def plantedInputs = { String freezeDir, Object dir ->
         inputs('PRJ042', [frozen('02_mock_r.qmd')], [frozen('02_mock_r.params.yml')], ["file('${freezeDir}', checkIfExists: true)".toString()], dir)
     }
@@ -165,6 +198,20 @@ nextflow_process {
     // a figure of the page body embedded as a PNG data URI (the frozen figure of a stage)
     def figures = { String h -> (h =~ /<img[^>]*\ssrc="data:image\/png;base64,[^"]+"[^>]*class="[^"]*figure-img/).size() }
     def pageLinks = ['./01_mock_py.html', './02_mock_r.html', './index.html']
+    // links of the navbar's entries (nav-link), in order
+    def navEntries = { String h ->
+        def m = (h =~ /(?s)<nav class="navbar.*?<\/nav>/)
+        m.find() ? (m.group(0) =~ /<a class="nav-link[^"]*" href="(\.\/[^"#?]*)"/).collect { it[1] } : []
+    }
+    // the site map of a page: [[page, title, current]] in order, or null without one
+    def sitemap = { String h ->
+        def m = (stripData(h) =~ /(?s)<details class="magic-sitemap" data-magic-sitemap[^>]*>(.*?)<\/details>/)
+        if (!m.find()) return null
+        (m.group(1) =~ /<a href="\.\/([^"]+)\.html" data-magic-sitemap-page="([^"]+)"( aria-current="page")?>([^<]*)<\/a>/).collect { l ->
+            [l[2], l[4].trim(), l[3] != null] }
+    }
+    // the links of the overview page to the stages: [[stage, text]]
+    def overviewLinks = { String h -> (stripData(h) =~ /<a href="\.\/([^"]+)\.html" data-magic-stage="([^"]+)">([^<]*)<\/a>/).collect { m -> [m[2], m[3]] } }
 
     // The published rebuild script, called as its header says: from secondary/notebooks/, in the
     // assembly image with no network, HOME, TMPDIR and the XDG folders set by the caller (here
@@ -234,6 +281,21 @@ nextflow_process {
                 { assert html['index'].contains('data-magic-analysis-id="PRJ042"') },
                 { assert html['index'].contains('data-magic-text="introduction"') },
                 { assert (stripData(html['index']) =~ /<a href="\.\/([^"]+)\.html" data-magic-stage="([^"]+)"/).collect { m -> [m[1], m[2]] } == STAGES.collect { [it, it] } },
+                // the overview names the stages by the titles of their notebooks
+                { assert overviewLinks(html['index']) == [['01_mock_py', 'Python stage'], ['02_mock_r', 'R stage']] },
+                // the site map in the footer of every page, the page's own entry marked
+                { assert html.collectEntries { p, h -> [p, sitemap(h)] } ==
+                         html.collectEntries { p, h -> [p, [['index', 'Overview'], ['01_mock_py', 'Python stage'], ['02_mock_r', 'R stage']].collect { e -> e + [e[0] == p] }] } },
+                { assert html.every { p, h -> (stripData(h) =~ /<div class="nav-footer-center">\s*<div class="magic-footer">\s*<span class="magic-lockup"/).find() } },
+                // the navbar: the overview, then every stage
+                { assert html.every { p, h -> navEntries(h) == ['./index.html', './01_mock_py.html', './02_mock_r.html'] } },
+                // the page script of the theme, the table of contents and the page-level code tools
+                { assert html.every { p, h -> h.contains('magic-nav-select') && h.contains('data-magic-sitemap-page') } },
+                { assert STAGES.every { s -> html[s].contains('id="quarto-code-tools-menu"') && html[s].contains('id="TOC"') } },
+                // no shared file given: none emitted, and the freeze entries (made before records
+                // were written) pass without a record
+                { assert process.out.shared == [] },
+                { assert STAGES.every { s -> !new File("${FROZEN}/_freeze/${s}/magic_shared.md5").exists() } },
                 // light and dark themes, both with the brand lock-up, and the embedded typeface
                 { assert html['index'].contains('quarto-color-scheme-toggle') },
                 { assert pageCss(html['index']).count { it.contains('.magic-lockup') && it.contains('data:image/png;base64,') } >= 2 },
@@ -241,7 +303,9 @@ nextflow_process {
                 // the project files and the theme folder they refer to
                 { assert [quarto.name, index.name, jupytext.name, themeDir.name] == ['_quarto.yml', 'index.qmd', 'jupytext.toml', '_magic_theme'] },
                 { assert jupytext.text == FILTER },
-                { assert quarto.text.contains('  output-dir: ../report\n  render:\n    - index.qmd\n    - 01_mock_py.qmd\n    - 02_mock_r.qmd\nexecute:\n  freeze: true\n') },
+                { assert quarto.text.contains('  output-dir: ../report\n  render:\n    - index.qmd\n    - 01_mock_py.qmd\n    - 02_mock_r.qmd\nexecute:\n  freeze: true\n  plotly-connected: false\n') },
+                { assert quarto.text.contains('    code-fold: true\n    code-tools: true\n    toc: true\n    toc-depth: 2\n') },
+                { assert !quarto.text.contains('magic-landing') },
                 { assert quarto.text.contains('  search: false\n') },
                 { assert !index.text.contains('```') },
                 { assert (quarto.text =~ /_magic_theme\/([A-Za-z0-9_.\/-]+)/).collect { it[1] }.every { f -> new File(themeDir, f).isFile() } },
@@ -370,6 +434,7 @@ nextflow_process {
                     input[0] = [ [ id:'PRJ042' ], ${frozen('02_mock_r.qmd')} ]
                     input[1] = [ ${bundle('PRJ042.mock_py_gpu')}, ${bundle('PRJ042.mock_r_anndata')} ]
                     input[2] = []
+                    input[3] = []
                     """
                 }
             }
@@ -383,6 +448,7 @@ nextflow_process {
                 """
                 input[0] = QUARTO_STAGE.out.stage.groupTuple()
                 input[1] = ${theme(moduleDir)}
+                input[2] = []
                 """
             }
         }
@@ -415,6 +481,7 @@ nextflow_process {
                     input[0] = [ [ id:'PRJ042' ], ${frozen('01_mock_py.qmd')} ]
                     input[1] = [ ${bundle('PRJ042.mock_py_gpu')} ]
                     input[2] = []
+                    input[3] = []
                     """
                 }
             }
@@ -428,6 +495,7 @@ nextflow_process {
                 """
                 input[0] = QUARTO_STAGE.out.stage.groupTuple()
                 input[1] = ${theme(moduleDir)}
+                input[2] = []
                 """
             }
         }
@@ -574,6 +642,363 @@ nextflow_process {
                 { assert process.success },
                 { assert stripData(h).contains('href="https://example.org/docs"') && h.contains('https://cdn.plot.ly/topojson/') },
                 { assert selfContainedProblems(h) == [] && guardProblems(failureText(process), '02_mock_r.html') == [] }
+            )
+        }
+    }
+
+    test("shared files - published once beside the notebooks, never in the report") {
+        // stage 01_mock_py was rendered with one of the two shared files, 02_mock_r with both
+        def freezes, sharedFiles
+        setup {
+            sharedFiles = writeShared(launchDir, SHARED_TEXT)
+            freezes = [recordedFreeze(launchDir, '01_mock_py', [[textMd5(SHARED_TEXT['magic_settings.yml']), 'magic_settings.yml']]),
+                       recordedFreeze(launchDir, '02_mock_r', SHARED_TEXT.collect { n, t -> [textMd5(t), n] }.sort { a, b -> a[1] <=> b[1] })]
+        }
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process { recordedInputs(freezes, moduleDir, sharedFiles) }
+        }
+        then {
+            def report = reportDir(process)
+            def emitted = process.out.shared[0][1].collect { f -> new File(f.toString()) }
+            def published = new File("${outputDir}/secondary/notebooks")
+            assertAll(
+                { assert process.success },
+                // a new output: the shared files, under secondary/notebooks/
+                { assert process.out.shared[0][0] == [id: 'PRJ042'] },
+                { assert emitted.collect { f -> f.name }.sort() == ['Zeta_notes.txt', 'magic_settings.yml'] },
+                { assert emitted.every { f -> f.parentFile.name == 'notebooks' && f.text == SHARED_TEXT[f.name] } },
+                { assert SHARED_TEXT.every { n, t -> new File(published, n).text == t } },
+                // the report holds the pages and nothing else
+                { assert report.listFiles().collect { it.name }.sort() == ['01_mock_py.html', '02_mock_r.html', 'index.html'] },
+                { assert (['index'] + STAGES).every { p -> selfContainedProblems(page(report, p)) == [] } },
+                // the other outputs keep their shape
+                { assert process.out.report[0].size() == 2 && process.out.project[0].size() == 5 }
+            )
+        }
+    }
+
+    test("shared files - a changed file fails naming the stage and the file") {
+        def freezes, sharedFiles
+        setup {
+            sharedFiles = writeShared(launchDir, SHARED_TEXT)
+            freezes = [recordedFreeze(launchDir, '01_mock_py', SHARED_TEXT.collect { n, t -> [textMd5(t), n] }.sort { a, b -> a[1] <=> b[1] }),
+                       recordedFreeze(launchDir, '02_mock_r', [[textMd5('notes shared by the stages, an older version\n'), 'Zeta_notes.txt'],
+                                                               [textMd5(SHARED_TEXT['magic_settings.yml']), 'magic_settings.yml']])]
+        }
+        when {
+            params { module_args = '' }
+            process { recordedInputs(freezes, moduleDir, sharedFiles) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: stage 02_mock_r: the shared file Zeta_notes.txt (md5 ${textMd5(SHARED_TEXT['Zeta_notes.txt'])}) is not the file the stage was rendered with") },
+                { assert failureText(process).contains('render the stage again') },
+                { assert !failureText(process).contains('stage 01_mock_py:') }
+            )
+        }
+    }
+
+    test("shared files - a recorded file the report does not have fails") {
+        def freezes, sharedFiles
+        setup {
+            sharedFiles = writeShared(launchDir, ['magic_settings.yml': SHARED_TEXT['magic_settings.yml']])
+            freezes = [recordedFreeze(launchDir, '01_mock_py', [[textMd5(SHARED_TEXT['magic_settings.yml']), 'magic_settings.yml']]),
+                       recordedFreeze(launchDir, '02_mock_r', [[textMd5(SHARED_TEXT['Zeta_notes.txt']), 'Zeta_notes.txt']])]
+        }
+        when {
+            params { module_args = '' }
+            process { recordedInputs(freezes, moduleDir, sharedFiles) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_ASSEMBLE input error: stage 02_mock_r: it was rendered with the shared file Zeta_notes.txt, which this report does not have') }
+            )
+        }
+    }
+
+    test("shared files - a stage without a record fails when there are shared files") {
+        // the frozen fixtures were made before records were written
+        def sharedFiles
+        setup { sharedFiles = writeShared(launchDir, SHARED_TEXT) }
+        when {
+            params { module_args = '' }
+            process { frozenInputs('PRJ042', STAGES, moduleDir, sharedFiles) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_ASSEMBLE input error: stage 01_mock_py: its freeze entry has no record of the shared files it was rendered with (_freeze/01_mock_py/magic_shared.md5); render the stage again') }
+            )
+        }
+    }
+
+    test("shared files - a name that would replace a project file is refused") {
+        def sharedFiles
+        setup { sharedFiles = writeShared(launchDir, ['jupytext.toml': 'notebook_metadata_filter = "-all"\n']) }
+        when {
+            params { module_args = '' }
+            process { frozenInputs('PRJ042', STAGES, moduleDir, sharedFiles) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_ASSEMBLE input error: shared file jupytext.toml would replace a file of the notebook project') }
+            )
+        }
+    }
+
+    test("shared files - a page or a params file is refused") {
+        def sharedFiles
+        setup { sharedFiles = writeShared(launchDir, ['notes.html': '<p>notes</p>\n']) }
+        when {
+            params { module_args = '' }
+            process { frozenInputs('PRJ042', STAGES, moduleDir, sharedFiles) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_ASSEMBLE input error: shared file notes.html: a .qmd, .ipynb, .md or .html file would be rendered as a page') }
+            )
+        }
+    }
+
+    test("landing stage - index.html is that stage's page, with no overview") {
+        when {
+            params {
+                module_args = '--title "PRJ042 single-cell skeleton" --landing 02_mock_r'
+                outdir      = "$outputDir"
+            }
+            process { frozenInputs('PRJ042', STAGES, moduleDir) }
+        }
+        then {
+            def report = reportDir(process)
+            def (quarto, index) = process.out.project[0][1..2].collect { new File(it.toString()) }
+            def html = (['index'] + STAGES).collectEntries { p -> [p, page(report, p)] }
+            def stageEntries = [['01_mock_py', 'Python stage'], ['02_mock_r', 'R stage']]
+            assertAll(
+                { assert process.success },
+                // the pages: the stages under their own names, and index.html showing the landing stage
+                { assert report.listFiles().collect { it.name }.sort() == ['01_mock_py.html', '02_mock_r.html', 'index.html'] },
+                { assert new File(report, 'index.html').bytes == new File(report, '02_mock_r.html').bytes },
+                { assert stripData(html['index']).contains('MAGIC-STAGE-CELLS 60') && figures(html['index']) == 1 },
+                // no overview page: no entry in the navbar or the site map, no introduction
+                { assert html.every { p, h -> navEntries(h) == ['./01_mock_py.html', './02_mock_r.html'] } },
+                { assert html.every { p, h -> !(h =~ /<span class="menu-text">Overview<\/span>/).find() && !h.contains('data-magic-text="introduction"') } },
+                { assert sitemap(html['index']) == stageEntries.collect { e -> e + [e[0] == '02_mock_r'] } },
+                { assert sitemap(html['01_mock_py']) == stageEntries.collect { e -> e + [e[0] == '01_mock_py'] } },
+                // every page, index.html included, passes the check
+                { assert html.collectEntries { p, h -> [p, selfContainedProblems(h)] } == ['index': [], '01_mock_py': [], '02_mock_r': []] },
+                // the project: index.qmd is written (not rendered); _quarto.yml names the landing stage
+                { assert quarto.text.contains('  render:\n    - 01_mock_py.qmd\n    - 02_mock_r.qmd\nmagic-landing: 02_mock_r\n') },
+                { assert !quarto.text.contains('text: Overview') && index.isFile() }
+            )
+        }
+    }
+
+    test("landing stage - a stage that is not given is refused") {
+        when {
+            params { module_args = '--landing 00_summary' }
+            process { frozenInputs('PRJ042', STAGES, moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_ASSEMBLE input error: option --landing 00_summary names no stage notebook') }
+            )
+        }
+    }
+
+    test("QUARTO_STAGE with widgets and a shared file feeding QUARTO_ASSEMBLE") {
+        // a knitr notebook with a plotly figure and a DataTable, rendered in an R tier image
+        // with plotly and DT; both tasks run without a network
+        config "./widget_stage.config"
+        def settings
+        setup {
+            settings = writeShared(launchDir, ['magic_test_settings.yml': '"label": "shared settings"\n"n_points": 40\n'])
+            run("QUARTO_STAGE") {
+                script "../../stage/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'PRJ042' ], file('${moduleDir}/../stage/tests/fixtures/04_widgets_r.qmd', checkIfExists: true) ]
+                    input[1] = []
+                    input[2] = []
+                    input[3] = [ ${settings.join(', ')} ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process {
+                """
+                input[0] = QUARTO_STAGE.out.stage.groupTuple()
+                input[1] = ${theme(moduleDir)}
+                input[2] = [ ${settings.join(', ')} ]
+                """
+            }
+        }
+        then {
+            def report = reportDir(process)
+            def h = page(report, '04_widgets_r')
+            def text = stripData(h)
+            assertAll(
+                { assert process.success },
+                { assert report.listFiles().collect { it.name }.sort() == ['04_widgets_r.html', 'index.html'] },
+                // the widgets and their libraries, embedded
+                { assert text.contains('plotly html-widget') && text.contains('datatables html-widget') },
+                { assert (h =~ /plotly\.js v[0-9]+\.[0-9]+\.[0-9]+/).find() && h.contains('DataTables') },
+                { assert text.contains('MAGIC-SHARED-LABEL shared settings') },
+                { assert selfContainedProblems(h) == [] && selfContainedProblems(page(report, 'index')) == [] },
+                // the shared file: published beside the notebooks, not in the report
+                { assert new File("${outputDir}/secondary/notebooks/magic_test_settings.yml").isFile() },
+                { assert process.out.shared[0][1].toString().endsWith('secondary/notebooks/magic_test_settings.yml') },
+                { assert executionMarkers(taskDir(process)) == [] }
+            )
+        }
+    }
+
+    test("more than two pages - titles, site map and overview") {
+        // three small knitr notebooks, rendered by QUARTO_STAGE in the default container
+        def notebooks
+        setup {
+            def titles = ['10_alpha': 'Alpha page', '20_beta': 'Beta_page two', '30_gamma': '"Gamma (third): a/b"']
+            notebooks = titles.collect { s, t ->
+                writeFile(launchDir, "pages/${s}.qmd",
+                    "---\ntitle: ${t}\nengine: knitr\njupyter:\n  jupytext:\n    text_representation:\n      extension: .qmd\n      format_name: quarto\n" +
+                    "  kernelspec:\n    display_name: MaGIC R single-cell (magic-r-sc-base)\n    language: R\n    name: magic-r-sc-base\n---\n\n" +
+                    "A small page.\n\n```{r}\n#| label: value\ncat(\"MAGIC-PAGE ${s}\", \"\\n\")\n```\n\n## Extend this analysis\n\nEdit the cell below.\n\n" +
+                    "```{r}\n#| label: extend-example\n1 + 1\n```\n")
+            }
+            run("QUARTO_STAGE") {
+                script "../../stage/main.nf"
+                process {
+                    """
+                    input[0] = channel.of(${notebooks.collect { n -> "[ [ id:'PRJ042' ], ${fileInput(n)} ]" }.join(', ')})
+                    input[1] = []
+                    input[2] = []
+                    input[3] = []
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process {
+                """
+                input[0] = QUARTO_STAGE.out.stage.groupTuple()
+                input[1] = ${theme(moduleDir)}
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def report = reportDir(process)
+            def pages = ['index', '10_alpha', '20_beta', '30_gamma']
+            def html = pages.collectEntries { p -> [p, page(report, p)] }
+            def entries = [['index', 'Overview'], ['10_alpha', 'Alpha page'], ['20_beta', 'Beta&#95;page two'], ['30_gamma', 'Gamma (third): a/b']]
+            assertAll(
+                { assert process.success },
+                { assert report.listFiles().collect { it.name }.sort() == pages.collect { p -> "${p}.html".toString() }.sort() },
+                { assert html.collectEntries { p, h -> [p, selfContainedProblems(h)] } == pages.collectEntries { p -> [p, []] } },
+                // titles as written, an underscore kept as text rather than emphasis
+                { assert overviewLinks(html['index']) == [['10_alpha', 'Alpha page'], ['20_beta', 'Beta_page two'], ['30_gamma', 'Gamma (third): a/b']] },
+                { assert html.every { p, h -> sitemap(h)?.collect { e -> [e[0], e[2]] } == pages.collect { q -> [q, q == p] } } },
+                { assert html.every { p, h -> sitemap(h).collect { e -> e[1] } in [entries.collect { e -> e[1] }, entries.collect { e -> e[1].replace('&#95;', '_') }] } },
+                { assert html.every { p, h -> navEntries(h) == pages.collect { q -> "./${q}.html".toString() } } },
+                { assert ['10_alpha', '20_beta', '30_gamma'].every { s -> stripData(html[s]).contains("MAGIC-PAGE ${s}") } }
+            )
+        }
+    }
+
+    test("self-containment guard - an inline plotly.js of another version passes") {
+        // plotly's Python renderer writes plotly.js 4.x inline in a <script> tag with attributes,
+        // in the includes of the freeze entry; the URL-like strings in its code are not references
+        def freeze
+        setup {
+            def library = '<script type="text/javascript">/**\n* plotly.js v4.1.1\n* Copyright 2012-2026, Plotly, Inc.\n*/ var t = "https://cdn.plot.ly/topojson/"; var f = "file:///none"; var w = "http://get.webgl.org";</script>'
+            freeze = plantedFreeze(launchDir, library, library)
+        }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def h = page(reportDir(process), '02_mock_r')
+            assertAll(
+                { assert process.success },
+                { assert h.contains('plotly.js v4.1.1') && h.contains('https://cdn.plot.ly/topojson/') },
+                { assert selfContainedProblems(h) == [] && guardProblems(failureText(process), '02_mock_r.html') == [] }
+            )
+        }
+    }
+
+    test("self-containment guard - plotly's MathJax tag is dropped") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, '<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def h = page(reportDir(process), '02_mock_r')
+            def taskJson = new File(taskDir(process), 'secondary/notebooks/_freeze/02_mock_r/execute-results/html.json').text
+            assertAll(
+                { assert process.success },
+                { assert !h.contains('cdnjs.cloudflare.com') && !h.contains('tex-svg') },
+                { assert !taskJson.contains('cdnjs.cloudflare.com') },
+                { assert new groovy.json.JsonSlurper().parseText(taskJson).hash == new groovy.json.JsonSlurper().parse(new File("${FROZEN}/_freeze/02_mock_r/execute-results/html.json")).hash },
+                { assert selfContainedProblems(h) == [] }
+            )
+        }
+    }
+
+    test("self-containment guard - a remote ES module import") {
+        def freeze
+        setup { freeze = plantedFreeze(launchDir, '<script type="module">import "https://example.org/planted.js";</script>') }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'remote module imported in a <script> element: https://example.org/planted.js' ] },
+                // the test's own check, on the page the task rendered, gives the same verdict
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'remote module imported in a <script> element: https://example.org/planted.js' ] }
+            )
+        }
+    }
+
+    test("self-containment guard - a remote ES module imported by a data: script") {
+        def freeze
+        setup {
+            // a classic script (Quarto bundles module scripts itself) with a dynamic import
+            def js = 'import("//example.org/planted.mjs").then(function (m) { return m; });'
+            freeze = plantedFreeze(launchDir, "<script src=\"data:text/javascript;base64,${js.bytes.encodeBase64()}\"></script>".toString())
+        }
+        when {
+            params { module_args = '' }
+            process { plantedInputs(freeze, moduleDir) }
+        }
+        then {
+            def rendered = renderedPage(launchDir, '02_mock_r')
+            assertAll(
+                { assert process.failed },
+                { assert guardProblems(failureText(process), '02_mock_r.html') == [ 'remote module imported in a data: script: //example.org/planted.mjs' ] },
+                { assert rendered != null && selfContainedProblems(rendered) == [ 'remote module imported in a data: script: //example.org/planted.mjs' ] }
             )
         }
     }

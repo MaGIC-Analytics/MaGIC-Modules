@@ -1,0 +1,1 @@
+A second shared file. Its name sorts before magic_test_settings.yml in the C locale.
