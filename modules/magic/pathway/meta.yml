@@ -11,12 +11,24 @@ description: |
   `top_pathways`. Layout: one folder per database key, `<db>/tables/` and `<db>/plots/`; every
   file name is `<prefix>.<contrast_id>.<db>.<kind>`. A database with no GSEA or ORA row in any
   contrast has no folder; in a database folder every contrast has its GSEA and ORA table (header
-  only when that contrast has no row there). Database keys match `^[a-z0-9_]{1,64}$` (keys of a
-  table are checked; the GMT key is `custom`), so a key is always a safe folder name. Gene sets
-  come from the MSigDB tables bundled in the `magic-r-enrich` image (`hallmark`, `c2`, `kegg` =
-  KEGG MEDICUS, `reactome`, `go_bp`, `go_mf`, `go_cc`; mouse uses the human sets mapped to
-  orthologs), from a custom gene-set directory, and from extra GMT files (`db_key` `custom`).
-  Runs offline.
+  only when that contrast has no row there). Beside these tables, `<db>/tables/` holds the data
+  for drawing GSEA running-enrichment curves: `<prefix>.<contrast_id>.<db>.gsea_ranking.tsv`
+  (kind `gsea_ranking`; written whenever GSEA ran for the contrast; columns `gene_id`,
+  `gene_name`, `statistic`: the mapped genes with a finite ranking statistic in the order given
+  to fgsea, so the databases of one identifier source hold the same ranking) and
+  `<prefix>.<contrast_id>.<db>.gsea_members.tsv` (kind `gsea_members`; written when the
+  contrast has a significant GSEA set in the database; columns `gs_name`, `gene_ids`: one row
+  per set of the GSEA dot plot, in its order, with the comma-separated `gene_id` values of the
+  set's genes in the ranking, in rank order, as many as the set's `size`). Database keys match
+  `^[a-z0-9_]{1,64}$` (keys of a table are checked; the GMT key is `custom`), so a key is always
+  a safe folder name. Gene sets come from the MSigDB tables bundled in the `magic-r-enrich`
+  image (`hallmark`, `c2`, `kegg` = KEGG MEDICUS, `reactome`, `go_bp`, `go_mf`, `go_cc`; mouse
+  uses the human sets mapped to orthologs), from a custom gene-set directory, and from extra GMT
+  files (`db_key` `custom`).
+  Runs offline. Figure code: the dot plots and curves are drawn by the plotting functions of
+  `assets/magic_pathway_plots.R`, staged as the input `figure_code`, the curves from the
+  ranking and members tables above. Stage notebooks source the same file, which also holds an
+  interactive running-enrichment figure (plotly) that the module does not call.
   DEG rule (the same in `deseq2`, `de/plots`, `pathway` and `string/ppi`): a gene is a DEG when
   `padj < --alpha`, `log2FoldChange` (unshrunk) is neither NA nor 0, and
   `|log2FoldChange| >= --lfc_threshold`. ORA lists: up = DEGs with `log2FoldChange > 0`, down =
@@ -82,6 +94,12 @@ input:
         Optional (`[]`): GMT file(s) added as `db_key` `custom`, holding gene symbols or
         Ensembl gene IDs as set by `--gmt_id_type`
       pattern: "*.gmt"
+  - figure_code:
+      type: file
+      description: |
+        The figure-code file `assets/magic_pathway_plots.R` of this module, passed by the caller.
+        The template sources it and draws every figure with its functions.
+      pattern: "magic_pathway_plots.R"
 output:
   bundle:
     - - meta:

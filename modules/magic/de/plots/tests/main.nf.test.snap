@@ -51,7 +51,8 @@
                         "lfc_threshold": 0,
                         "top_n": 20,
                         "color_by": "condition,batch",
-                        "n_requested_genes": 5
+                        "n_requested_genes": 5,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -63,7 +64,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -74,7 +75,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -461,7 +462,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:32:38.878401081",
+        "timestamp": "2026-12-18T01:41:31.202963159",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -512,7 +513,8 @@
                         "lfc_threshold": 1,
                         "top_n": 20,
                         "color_by": "condition,batch",
-                        "n_requested_genes": 0
+                        "n_requested_genes": 0,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -524,7 +526,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -535,7 +537,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -837,7 +839,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:32:19.496037536",
+        "timestamp": "2026-12-18T01:41:11.799380121",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -866,7 +868,8 @@
                         "lfc_threshold": 0,
                         "top_n": 20,
                         "color_by": "condition",
-                        "n_requested_genes": 0
+                        "n_requested_genes": 0,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -878,7 +881,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -889,7 +892,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -949,7 +952,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:34:58.644568386",
+        "timestamp": "2026-12-18T01:43:51.254811911",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -984,7 +987,8 @@
                         "lfc_threshold": 0,
                         "top_n": 20,
                         "color_by": "condition",
-                        "n_requested_genes": 0
+                        "n_requested_genes": 0,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -996,7 +1000,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -1007,7 +1011,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -1133,7 +1137,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:33:53.485464187",
+        "timestamp": "2026-12-18T01:42:44.095721367",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1168,7 +1172,8 @@
                         "lfc_threshold": 1000,
                         "top_n": 20,
                         "color_by": "condition,batch",
-                        "n_requested_genes": 0
+                        "n_requested_genes": 0,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -1180,7 +1185,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -1191,7 +1196,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -1320,7 +1325,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:32:58.249244028",
+        "timestamp": "2026-12-18T01:41:47.293754512",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1385,7 +1390,8 @@
                         "lfc_threshold": 0,
                         "top_n": 20,
                         "color_by": "condition,batch",
-                        "n_requested_genes": 0
+                        "n_requested_genes": 0,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -1397,7 +1403,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -1408,7 +1414,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca_batch_corrected.png",
@@ -1419,7 +1425,7 @@
                             "kind": "pca_batch_corrected",
                             "contrast_id": null,
                             "title": "PCA, batch-corrected",
-                            "caption": "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. The batch-corrected matrix is for exploration only."
+                            "caption": "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group. The batch-corrected matrix is for exploration only."
                         },
                         {
                             "id": "de_plots.pca_batch_corrected.pdf",
@@ -1430,7 +1436,7 @@
                             "kind": "pca_batch_corrected",
                             "contrast_id": null,
                             "title": "PCA, batch-corrected",
-                            "caption": "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. The batch-corrected matrix is for exploration only."
+                            "caption": "First two principal components of the batch-corrected VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group. The batch-corrected matrix is for exploration only."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -1864,7 +1870,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:34:14.223116",
+        "timestamp": "2026-12-18T01:43:05.774835839",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1903,7 +1909,8 @@
                         "lfc_threshold": 1000,
                         "top_n": 20,
                         "color_by": "condition,batch",
-                        "n_requested_genes": 0
+                        "n_requested_genes": 0,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -1915,7 +1922,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -1926,7 +1933,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -2101,7 +2108,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:34:47.42659639",
+        "timestamp": "2026-12-18T01:43:39.639166318",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -2196,7 +2203,8 @@
                         "lfc_threshold": 0,
                         "top_n": 20,
                         "color_by": "condition,batch",
-                        "n_requested_genes": 1
+                        "n_requested_genes": 1,
+                        "pca_outlines": true
                     },
                     "artifacts": [
                         {
@@ -2208,7 +2216,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.pca.pdf",
@@ -2219,7 +2227,7 @@
                             "kind": "pca",
                             "contrast_id": null,
                             "title": "PCA",
-                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch."
+                            "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition and shaped by batch. Outlines enclose the samples of each condition group."
                         },
                         {
                             "id": "de_plots.sample_distance.png",
@@ -2598,7 +2606,7 @@
                 "versions.yml:md5,41a3803cb70da22fab5921af88e8cf09"
             ]
         ],
-        "timestamp": "2026-12-14T02:33:15.574621989",
+        "timestamp": "2026-12-18T01:42:04.892064333",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

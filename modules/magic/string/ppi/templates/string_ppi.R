@@ -4,6 +4,9 @@
 # STRING protein-interaction network of the top DEGs of each contrast. The network is built from the bundled (or
 # a staged) edges/nodes table with igraph; no STRING client package and no network access are used.
 #
+# The networks are drawn by the function of the figure-code file magic_string_ppi_plots.R (the
+# module's assets/magic_string_ppi_plots.R, staged as an input), which the stage notebooks use as well.
+#
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
 # intToUtf8().
@@ -33,6 +36,7 @@ analysis_id   <- "${meta.id}"
 process_name  <- "${task.process}"
 results_text  <- nf_text("${results}")
 string_db_dir <- nf_text("${string_db}")
+figure_code   <- nf_text("${figure_code}")
 args_text     <- nf_text(r"---(${task.ext.args})---")
 
 # ---------------------------------------------------------------------------------------------
@@ -75,6 +79,8 @@ if (length(parsed[["args"]]) > 0) {
                 " (options are --key value pairs)")
 }
 opt <- parsed[["options"]]
+if (figure_code == "") input_error("no figure-code file was given (magic_string_ppi_plots.R from the module's assets)")
+source(figure_code)
 
 NUMBER_PATTERN  <- "[0-9]*[.]?[0-9]+([eE][-+]?[0-9]+)?"
 INTEGER_PATTERN <- "[0-9]+"
@@ -301,25 +307,6 @@ save_plot <- function(plot, base, width, height) {
     print(plot)
     invisible(grDevices::dev.off())
 }
-DIRECTION_COLOURS <- c(up = "#B2182B", down = "#2166AC")
-
-network_plot <- function(graph, cid) {
-    suppressPackageStartupMessages(library(ggraph))
-    set.seed(1)
-    # Fruchterman-Reingold per connected component, components packed side by side (plain
-    # layout_with_fr pushes small components to the far corners)
-    layout <- igraph::layout_components(graph, layout = igraph::layout_with_fr)
-    ggraph::ggraph(graph, layout = "manual", x = layout[, 1], y = layout[, 2]) +
-        ggraph::geom_edge_link(ggplot2::aes(edge_alpha = weight), colour = "grey45", show.legend = FALSE) +
-        ggraph::scale_edge_alpha(range = c(0.35, 1)) +
-        ggraph::geom_node_point(ggplot2::aes(colour = direction), size = 3.5) +
-        ggraph::geom_node_text(ggplot2::aes(label = label), repel = TRUE, size = 3, seed = 1, max.overlaps = Inf) +
-        ggplot2::scale_colour_manual(values = DIRECTION_COLOURS, name = "Direction") +
-        ggplot2::labs(title = paste0("STRING network: ", cid),
-                      subtitle = paste0("top DEGs with at least one edge, combined score >= ", score_cut)) +
-        ggraph::theme_graph(base_family = "sans")
-}
-
 # ---------------------------------------------------------------------------------------------
 # 4 to 6. Per contrast: DEGs, top_n selection, mapping, network
 # ---------------------------------------------------------------------------------------------
@@ -399,14 +386,16 @@ for (i in seq_along(contrast_ids)) {
                      contrast_id = cid)
         if (n_edges > 0) {
             connected <- keys[degree > 0]
+            # the connected genes and their edges, in the order of the network's graph
             sub <- igraph::induced_subgraph(graph, connected)
             vnames <- igraph::vertex_attr(sub, "name")
-            sub <- igraph::set_vertex_attr(sub, "label", value = unname(gnam[vnames]))
-            sub <- igraph::set_vertex_attr(sub, "direction",
-                                           value = factor(node_table[["direction"]][match(vnames, node_table[["ensembl_gene"]])], levels = c("up", "down")))
+            nodes <- data.frame(name = vnames, label = unname(gnam[vnames]),
+                                direction = node_table[["direction"]][match(vnames, node_table[["ensembl_gene"]])])
+            sub_edges <- igraph::as_data_frame(sub, what = "edges")
             side <- min(12, max(6, 4 + sqrt(length(connected))))
             base <- plot_base(paste0(cid, ".string_ppi.network"))
-            save_plot(network_plot(sub, cid), base, side + 1, side)
+            suppressPackageStartupMessages(library(ggraph))
+            save_plot(ppi_draw_network(nodes, sub_edges, cid, score_cut), base, side + 1, side)
             caption <- paste0("Mapped top DEGs of ", cid, " with at least one STRING edge (combined score >= ", score_cut,
                               "), labelled by gene name and coloured by direction (up: higher in the target level).")
             add_artifact("ppi_network", paste0(base, ".png"), "plot", "png", paste0("PPI network: ", cid), caption, contrast_id = cid)

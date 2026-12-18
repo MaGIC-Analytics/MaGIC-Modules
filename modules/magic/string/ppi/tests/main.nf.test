@@ -81,6 +81,7 @@ nextflow_process {
                     file(g + 'SRP254919.hND6_vs_mCherry_unadjusted.deseq2.results.tsv', checkIfExists: true),
                     file(g + 'SRP254919.batch_effect.deseq2.results.tsv', checkIfExists: true) ] ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -128,6 +129,7 @@ nextflow_process {
                 input[0] = [ [ id:'human_toy' ],
                     file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -160,6 +162,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -217,6 +220,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -256,6 +260,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${zero}', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -279,6 +284,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -310,6 +316,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -339,6 +346,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast+b.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -361,6 +369,7 @@ nextflow_process {
                     file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true),
                     file('${moduleTestDir}/fixtures/contrast_a.deseq2.results.tsv', checkIfExists: true) ] ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -381,6 +390,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'SRP254919' ], [] ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -408,6 +418,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -438,6 +449,7 @@ nextflow_process {
                     file(g + 'SRP254919.hND6_vs_mCherry_unadjusted.deseq2.results.tsv', checkIfExists: true),
                     file(g + 'SRP254919.batch_effect.deseq2.results.tsv', checkIfExists: true) ] ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -466,6 +478,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_nomatch', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -494,6 +507,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_incomplete', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -514,6 +528,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -535,6 +550,7 @@ nextflow_process {
                 """
                 input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
                 """
             }
         }

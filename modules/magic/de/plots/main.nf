@@ -3,11 +3,12 @@ process DE_PLOTS {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-de:1.0.1"
+    container "ghcr.io/magic-analytics/magic-r-de:1.0.2"
 
     input:
     tuple val(meta), path(vst), path(vst_batch_corrected), path(normalized_counts), path(sample_metadata), path(contrasts), path(results), path(counts)
     path genes_of_interest
+    path figure_code
 
     output:
     tuple val(meta), path("${prefix}.de_plots"), emit: bundle

@@ -13,7 +13,6 @@ nextflow_workflow {
     tag "gsva"
     tag "wgcna"
     tag "string/ppi"
-    tag "quarto/report"
 
     // ---------------------------------------------------------------------------------------
     // Shared helpers (identical in main.nf.test and contract.nf.test)
@@ -21,11 +20,9 @@ nextflow_workflow {
     def MAGIC = System.getenv('MAGIC_TESTDATA_BASE') + '/rnaseq/de'
     def MODULE_KEYS = ['deseq2', 'de_plots', 'pathway', 'gsva', 'wgcna', 'string_ppi']
     def DEFAULT_KEYS = ['deseq2', 'de_plots', 'pathway']
-    // The eight warning codes the default report template shows as warning boxes
-    def BOXED = ['samples_missing_from_matrix', 'design_unfittable_after_drop', 'contrast_skipped_low_replicates',
-                 'contrast_skipped_unfittable_design', 'low_replication', 'size_factors_poscounts_fallback',
-                 'dispersion_fit_fallback', 'vst_log2_fallback']
-    def ID_CHARS = 'A-Za-z0-9_.-'
+    // the figure-code files of the plotting modules, by module key
+    def FIGURE_CODE = [de_plots: 'magic_de_plots.R', pathway: 'magic_pathway_plots.R', gsva: 'magic_gsva_plots.R',
+                       wgcna: 'magic_wgcna_plots.R', string_ppi: 'magic_string_ppi_plots.R']
 
     def json = { Object p -> new groovy.json.JsonSlurper().parse(new File(p.toString())) }
     def manifestOf = { Object dir -> MagicManifest.read(dir.toString()) }
@@ -51,82 +48,6 @@ nextflow_workflow {
     // the emitted item of one meta map (each emit item is [ meta, value ])
     def itemOf = { List items, Map meta -> items.findAll { it[0] == meta } }
 
-    // ID matching with boundaries: no letter, digit, '_', '.' or '-' on either side
-    def hasId = { String text, String id ->
-        (text =~ ('(?<![' + ID_CHARS + '])' + java.util.regex.Pattern.quote(id) + '(?![' + ID_CHARS + '])')).find()
-    }
-    // HTML: data: URIs stripped before any search (base64 can hold any short string by chance)
-    def stripData = { String h -> h.replaceAll(/data:[^"'\s)]*/, 'data:') }
-    def plain = { String fragment ->
-        fragment.replaceAll(/<[^>]+>/, ' ').replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"')
-            .replace('&#39;', "'").replace('&amp;', '&').replaceAll(/\s+/, ' ').trim()
-    }
-    def moduleHooks = { String s ->
-        (s =~ /<[^>]*\sdata-magic-module="([^"]*)"[^>]*>/).collect { m ->
-            def st = (m[0] =~ /\sdata-magic-status="([^"]*)"/)
-            [m[1], st.find() ? st.group(1) : null]
-        }
-    }
-    def artifactHooks = { String s -> (s =~ /data-magic-artifact="([^"]*)"/).collect { m -> m[1] } }
-    def warningHooks = { String s -> (s =~ /data-magic-warning="([^"]*)"/).collect { m -> m[1] } }
-    // visible text of one warning box: from its hook to the next box or the first module hook
-    def boxText = { String s, String code ->
-        int start = s.indexOf('data-magic-warning="' + code + '"')
-        if (start < 0) return null
-        int next = s.indexOf('data-magic-warning="', start + 10)
-        int module = s.indexOf('data-magic-module="')
-        int end = [next, module, s.length()].findAll { it > start }.min()
-        plain(s.substring(start, end))
-    }
-    // embeddable artifact ids of the ok bundles: PNG plots, and TSV tables of 1 to 30 header fields
-    def embeddable = { List dirs ->
-        dirs.collectMany { d ->
-            def m = manifestOf(d)
-            if (m.status != 'ok') return []
-            m.artifacts.findAll { a ->
-                if (a.type == 'plot' && a.format == 'png') return true
-                if (a.type == 'table' && a.format == 'tsv') {
-                    def lines = new File(d.toString(), a.path).readLines()
-                    return lines && lines[0].split('\t', -1).size() <= 30
-                }
-                false
-            }.collect { it.id }
-        }
-    }
-
-    // Report hook check (data-magic-* attributes) for one analysis: [] when every rule holds
-    def hookProblems = { Object html, List dirs ->
-        def s = stripData(new File(html.toString()).getText('UTF-8'))
-        def problems = []
-        def man = dirs.collectEntries { d -> def m = manifestOf(d); [(m.module): m] }
-        def mods = moduleHooks(s)
-        if (mods.collect { it[0] }.sort() != man.keySet().toList().sort()) problems << "module hooks ${mods.collect { it[0] }} != bundles ${man.keySet()}".toString()
-        mods.each { k, st -> if (man[k] == null || man[k].status != st) problems << "status hook ${k}=${st}".toString() }
-        def arts = artifactHooks(s)
-        def allIds = man.values().collectMany { m -> m.artifacts.collect { it.id } } as Set
-        arts.findAll { !allIds.contains(it) }.each { problems << "unknown artifact hook ${it}".toString() }
-        man.each { k, m ->
-            if (m.status == 'ok' && !arts.any { a -> m.artifacts.any { it.id == a } }) problems << "no artifact hook for ok bundle ${k}".toString()
-        }
-        def expected = embeddable(dirs).sort()
-        if (arts.sort(false) != expected) problems << "artifact hooks ${arts.size()} != embeddable ${expected.size()}: missing ${expected - arts}, extra ${arts - expected}".toString()
-        def warnings = (man['deseq2']?.warnings ?: []) as List
-        def boxedWarnings = warnings.findAll { w -> BOXED.contains(w.tokenize(':')[0]) }
-        def codes = boxedWarnings.collect { it.tokenize(':')[0] }.unique().sort()
-        def hooks = warningHooks(s)
-        if (hooks.sort(false) != codes) problems << "warning hooks ${hooks} != boxed codes ${codes}".toString()
-        if (hooks.size() != hooks.unique(false).size()) problems << "a warning hook occurs twice: ${hooks}".toString()
-        int firstModule = s.indexOf('data-magic-module="')
-        if (hooks && s.lastIndexOf('data-magic-warning="') > firstModule) problems << 'a warning box follows a module element'
-        boxedWarnings.findAll { w -> w.contains(':') && !w.startsWith('samples_missing_from_matrix:') }.each { w ->
-            def code = w.substring(0, w.indexOf(':'))
-            def id = w.substring(w.indexOf(':') + 1)
-            def text = boxText(s, code)
-            if (text == null || !hasId(text, id)) problems << "box ${code} does not name ${id}".toString()
-        }
-        problems
-    }
-
     // Snapshot structure of a bundle (no checksum of numeric content):
     // sorted file list, per table its header, row count and md5 of the sorted first column,
     // the parsed manifest with replicate correlations rounded to 3 decimals
@@ -147,6 +68,10 @@ nextflow_workflow {
     }
     def stable = { List dirs -> dirs.collect { it.toString() }.sort { new File(it).name }.collectEntries { d -> [(new File(d).name): structure(d)] } }
     def failureText = { wf -> (wf.stdout + wf.stderr + [wf.errorReport ?: '']).join('\n') }
+    // names of the figure-code files emitted by a run (one value: the sorted list)
+    def figureCodeNames = { wf -> wf.out.figure_code.size() == 1 ? (wf.out.figure_code[0] as List).collect { new File(it.toString()).name } : null }
+    // the names expected for a set of module keys, sorted
+    def figureCodeOf = { List keys -> keys.findAll { FIGURE_CODE.containsKey(it) }.collect { FIGURE_CODE[it] }.sort() }
 
     // ---------------------------------------------------------------------------------------
     // Inputs, written as Nextflow code text for the `workflow { """ ... """ }` blocks
@@ -162,18 +87,16 @@ nextflow_workflow {
     def SRP_COUNTS = "file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true)"
     def matrixSrp = "[ ${META_SRP}, ${SRP_COUNTS}, [] ]".toString()
     def designSrp = "[ ${META_SRP}, file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.contrasts.csv', checkIfExists: true) ]".toString()
-    // the reference inputs (value channels) and the four flags (plain booleans), in take order
-    def refsAndFlags = { String qmd, boolean gsva, boolean wgcna, boolean stringPpi, boolean report ->
+    // the reference inputs (value channels) and the three flags (plain booleans), in take order
+    def refsAndFlags = { boolean gsva, boolean wgcna, boolean stringPpi ->
         """
         input[2] = channel.value([])
         input[3] = channel.value([])
         input[4] = channel.value([])
         input[5] = channel.value([])
-        input[6] = ${qmd}
-        input[7] = ${gsva}
-        input[8] = ${wgcna}
-        input[9] = ${stringPpi}
-        input[10] = ${report}
+        input[6] = ${gsva}
+        input[7] = ${wgcna}
+        input[8] = ${stringPpi}
         """.toString()
     }
 
@@ -225,12 +148,7 @@ nextflow_workflow {
         if (res.size() != 1 || (res[0][1] as List).collect { new File(it.toString()).name } != resultNames) p << "results emit ${res}".toString()
         def vst = itemOf(wf.out.vst, own.meta)
         if (vst.size() != 1 || headerOf(vst[0][1]).drop(2) != own.samples) p << 'vst emit'
-        def rep = itemOf(wf.out.report, own.meta)
-        if (rep.size() != 1) return p + ["report items ${rep.size()}".toString()]
-        def s = stripData(new File(rep[0][1].toString()).getText('UTF-8'))
-        own.contrasts.findAll { !hasId(s, it) }.each { p << "report lacks ${it}".toString() }
-        (other.samples + other.contrasts + [other.id]).findAll { s.contains(it) }.each { p << "report of ${own.id} contains ${it}".toString() }
-        p + hookProblems(rep[0][1], dirs)
+        p
     }
 
     // ---------------------------------------------------------------------------------------
@@ -241,7 +159,7 @@ nextflow_workflow {
                 """
                 input[0] = channel.of(${matrixA}, ${matrixB})
                 input[1] = channel.of(${designB}, ${designA})
-                """ + refsAndFlags('channel.value([])', true, true, true, true)
+                """ + refsAndFlags(true, true, true)
             }
             config "./nextflow.config"
         }
@@ -259,7 +177,8 @@ nextflow_workflow {
                 { assert A.samples.size() == 6 && B.samples.size() == 6 && A.contrasts == ['treated_vs_control'] && B.contrasts == ['drug_vs_vehicle'] },
                 // each emit holds exactly two items, keyed by the two whole input maps
                 { assert workflow.out.bundles.collect { it[0] } as Set == [MA, MB] as Set && workflow.out.bundles.size() == 2 },
-                { assert workflow.out.report.collect { it[0] } as Set == [MA, MB] as Set && workflow.out.report.size() == 2 },
+                // the figure-code files are shared by the analyses: one value, every plotting module ran
+                { assert figureCodeNames(workflow) == figureCodeOf(MODULE_KEYS) },
                 { assert workflow.out.results.collect { it[0] } as Set == [MA, MB] as Set && workflow.out.results.size() == 2 },
                 { assert workflow.out.vst.collect { it[0] } as Set == [MA, MB] as Set && workflow.out.vst.size() == 2 },
                 { assert workflow.out.bundles.every { (it[1] as List).size() == 6 } },
@@ -279,7 +198,7 @@ nextflow_workflow {
                 """
                 input[0] = channel.of(${matrixA})
                 input[1] = channel.of(${designA})
-                """ + refsAndFlags('channel.value([])', true, true, true, true)
+                """ + refsAndFlags(true, true, true)
             }
             config "./nextflow.config"
         }
@@ -301,7 +220,7 @@ nextflow_workflow {
                 """
                 input[0] = channel.of(${matrixSrp})
                 input[1] = channel.of(${designSrp})
-                """ + refsAndFlags('channel.value([])', false, false, false, true)
+                """ + refsAndFlags(false, false, false)
             }
             config "./nextflow.config"
         }
@@ -309,7 +228,6 @@ nextflow_workflow {
             def dirs = itemOf(workflow.out.bundles, MSRP)[0][1] as List
             def bk = byKey(dirs)
             def res = itemOf(workflow.out.results, MSRP)
-            def rep = itemOf(workflow.out.report, MSRP)
             assertAll(
                 { assert workflow.success : failureText(workflow) },
                 { assert workflow.out.bundles.size() == 1 && dirs.size() == 3 },
@@ -318,8 +236,8 @@ nextflow_workflow {
                 { assert manifestOf(bk['deseq2']).metrics.n_samples == 6 },
                 { assert manifestOf(bk['deseq2']).params.input_type == 'counts' },
                 { assert !new File("${bk['deseq2']}/tables/SRP254919.vst_batch_corrected.tsv").exists() },
-                { assert rep.size() == 1 && workflow.out.report.size() == 1 },
-                { assert hookProblems(rep[0][1], dirs) == [] },
+                // optional modules off: the figure code of DE_PLOTS and PATHWAY only
+                { assert figureCodeNames(workflow) == figureCodeOf(DEFAULT_KEYS) },
                 // one contrast: the bare path is wrapped into a one-item list
                 { assert res.size() == 1 && res[0][1] instanceof List && (res[0][1] as List).size() == 1 },
                 { assert new File((res[0][1] as List)[0].toString()).name == 'SRP254919.hND6_vs_mCherry.deseq2.results.tsv' },
@@ -336,7 +254,7 @@ nextflow_workflow {
                 """
                 input[0] = channel.of(${matrixSrp})
                 input[1] = channel.of(${designSrp})
-                """ + refsAndFlags('channel.value([])', true, true, true, true)
+                """ + refsAndFlags(true, true, true)
             }
             config "./nextflow.zero_deg.config"
         }
@@ -344,7 +262,6 @@ nextflow_workflow {
             def dirs = itemOf(workflow.out.bundles, MSRP)[0][1] as List
             def bk = byKey(dirs)
             def de = manifestOf(bk['deseq2'])
-            def rep = itemOf(workflow.out.report, MSRP)
             assertAll(
                 { assert workflow.success : failureText(workflow) },
                 { assert dirs.size() == 6 && bk.keySet().toList().sort() == MODULE_KEYS.sort(false) },
@@ -352,8 +269,8 @@ nextflow_workflow {
                 { assert de.metrics.contrasts.size() == 1 },
                 { assert de.metrics.contrasts.every { it.n_up == 0 && it.n_down == 0 } },
                 { assert manifestOf(bk['string_ppi']).status == 'empty' },
-                { assert rep.size() == 1 },
-                { assert hookProblems(rep[0][1], dirs) == [] }
+                // GSEA ranks every gene whatever the DEG threshold: its ranking is in the bundle
+                { assert manifestOf(bk['pathway']).artifacts.any { it.kind == 'gsea_ranking' } }
             )
         }
     }
@@ -366,7 +283,7 @@ nextflow_workflow {
                 """
                 input[0] = channel.of(${matrixA}, ${matrixB})
                 input[1] = channel.of(${designA})
-                """ + refsAndFlags('channel.value([])', false, false, false, true)
+                """ + refsAndFlags(false, false, false)
             }
             config "./nextflow.config"
         }
@@ -379,47 +296,26 @@ nextflow_workflow {
     }
 
     // 6
-    test("make_report false - stub") {
+    test("optional modules off - stub") {
         options "-stub"
         when {
             workflow {
                 """
                 input[0] = channel.of(${matrixA})
                 input[1] = channel.of(${designA})
-                """ + refsAndFlags('channel.value([])', false, false, false, false)
+                """ + refsAndFlags(false, false, false)
             }
             config "./nextflow.config"
         }
         then {
             assertAll(
                 { assert workflow.success : failureText(workflow) },
-                { assert workflow.out.report == [] },
                 { assert workflow.out.bundles.size() == 1 && workflow.out.bundles[0][0] == MA },
                 { assert (workflow.out.bundles[0][1] as List).collect { new File(it.toString()).name }.sort() == ['cohort_A.de_plots', 'cohort_A.deseq2', 'cohort_A.pathway'] },
-                { assert workflow.trace.tasks().findAll { it.name.contains('QUARTO_REPORT') } == [] },
+                { assert figureCodeNames(workflow) == figureCodeOf(DEFAULT_KEYS) },
+                { assert (workflow.out.figure_code[0] as List).every { new File(it.toString()).isFile() } },
+                { assert workflow.trace.tasks().collect { it.name.tokenize(':').last().tokenize(' ')[0] }.unique().sort() == ['DESEQ2', 'DE_PLOTS', 'PATHWAY'] },
                 { assert workflow.trace.tasks().findAll { it.name.contains('DESEQ2') }.size() == 1 }
-            )
-        }
-    }
-
-    // 7
-    test("caller template - stub") {
-        options "-stub"
-        when {
-            workflow {
-                """
-                input[0] = channel.of(${matrixA})
-                input[1] = channel.of(${designA})
-                """ + refsAndFlags("channel.value(file('${moduleDir}/../../../modules/magic/quarto/report/assets/magic_de_report.qmd', checkIfExists: true))", false, false, false, true)
-            }
-            config "./nextflow.config"
-        }
-        then {
-            assertAll(
-                { assert workflow.success : failureText(workflow) },
-                { assert workflow.out.report.size() == 1 && workflow.out.report[0][0] == MA },
-                { assert new File(workflow.out.report[0][1].toString()).name == 'cohort_A.html' },
-                { assert workflow.trace.tasks().findAll { it.name.contains('QUARTO_REPORT') }.size() == 1 }
             )
         }
     }
@@ -434,7 +330,7 @@ nextflow_workflow {
                     [ ${META_A}, ${cohortFile('cohort_A', 'counts.tsv')}, file('${moduleTestDir}/fixtures/genes_of_interest.txt', checkIfExists: true) ],
                     [ ${META_B}, ${cohortFile('cohort_B', 'counts.tsv')}, file('${moduleTestDir}/fixtures/genes_of_interest.txt', checkIfExists: true) ])
                 input[1] = channel.of(${designA}, ${designB})
-                """ + refsAndFlags('channel.value([])', true, true, true, true)
+                """ + refsAndFlags(true, true, true)
             }
             config "./nextflow.config"
         }
@@ -442,9 +338,11 @@ nextflow_workflow {
             assertAll(
                 { assert workflow.success : failureText(workflow) },
                 { assert workflow.out.bundles.collect { it[0] } as Set == [MA, MB] as Set && workflow.out.bundles.size() == 2 },
-                { assert workflow.out.report.size() == 2 && workflow.out.results.size() == 2 && workflow.out.vst.size() == 2 },
+                { assert workflow.out.results.size() == 2 && workflow.out.vst.size() == 2 },
+                { assert figureCodeNames(workflow) == figureCodeOf(MODULE_KEYS) },
                 { assert workflow.out.bundles.every { (it[1] as List).size() == 6 } },
-                { assert snapshot(workflow.out).match() }
+                // the figure-code files by name: their content is the modules' and is tested there
+                { assert snapshot(workflow.out.bundles, workflow.out.results, workflow.out.vst, figureCodeNames(workflow)).match() }
             )
         }
     }
@@ -456,7 +354,7 @@ nextflow_workflow {
                 """
                 input[0] = channel.of(${matrixSrp})
                 input[1] = channel.of(${designSrp})
-                """ + refsAndFlags('channel.value([])', true, true, true, true)
+                """ + refsAndFlags(true, true, true)
             }
             config "./nextflow.no_testable.config"
         }
@@ -466,14 +364,11 @@ nextflow_workflow {
             def bk = byKey(dirs)
             def de = bk['deseq2'] ? manifestOf(bk['deseq2']) : [:]
             def plots = bk['de_plots'] ? manifestOf(bk['de_plots']) : [:]
-            def rep = itemOf(workflow.out.report, MSRP)
-            def html = rep ? stripData(new File(rep[0][1].toString()).getText('UTF-8')) : ''
             def summaryFile = new File("${bk['deseq2']}/tables/SRP254919.de_summary.tsv")
             assertAll(
                 { assert workflow.success : failureText(workflow) },
                 // the analysis stays in every emit
                 { assert workflow.out.bundles.size() == 1 && items.size() == 1 },
-                { assert workflow.out.report.size() == 1 && rep.size() == 1 },
                 { assert workflow.out.results == [[MSRP, []]] },
                 { assert workflow.out.vst.size() == 1 && workflow.out.vst[0][0] == MSRP },
                 { assert dirs.size() == 6 && bk.keySet().toList().sort() == MODULE_KEYS.sort(false) },
@@ -493,13 +388,7 @@ nextflow_workflow {
                 { assert manifestOf(bk['pathway']).status == 'skipped' && manifestOf(bk['pathway']).status_reason == 'no_contrasts' },
                 { assert manifestOf(bk['string_ppi']).status == 'skipped' && manifestOf(bk['string_ppi']).status_reason == 'no_contrasts' },
                 { assert manifestOf(bk['wgcna']).status == 'skipped' && manifestOf(bk['wgcna']).status_reason == 'too_few_samples' },
-                // report
-                { assert hookProblems(rep[0][1], dirs) == [] },
-                { assert moduleHooks(html).find { it[0] == 'deseq2' }[1] == 'empty' },
-                { assert warningHooks(html).count('contrast_skipped_low_replicates') == 1 },
-                { assert html.indexOf('data-magic-warning="contrast_skipped_low_replicates"') < html.indexOf('data-magic-module="') },
-                { assert hasId(boxText(html, 'contrast_skipped_low_replicates'), 'hND6_vs_mCherry') },
-                { assert boxText(html, 'contrast_skipped_low_replicates').contains('No contrast could be tested.') },
+                { assert figureCodeNames(workflow) == figureCodeOf(MODULE_KEYS) },
                 { assert snapshot(stable(dirs)).match() }
             )
         }

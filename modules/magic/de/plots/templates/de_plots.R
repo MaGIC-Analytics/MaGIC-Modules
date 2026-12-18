@@ -8,6 +8,10 @@
 # <prefix>. form. DEG rule (all modules): padj < alpha, log2FoldChange not NA and not 0, and
 # |log2FoldChange| >= lfc_threshold; up = DEG with log2FoldChange > 0, down = DEG with < 0.
 #
+# The figures are drawn by the functions of the figure-code file magic_de_plots.R (the module's
+# assets/magic_de_plots.R, staged as an input), which the stage notebooks use as well; this
+# script reads and checks the inputs, writes the tables, saves the figures and the manifest.
+#
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
 # intToUtf8().
@@ -52,6 +56,7 @@ contrasts_file     <- nf_text("${contrasts}")
 results_text       <- nf_text("${results}")
 genes_file         <- nf_text("${genes_of_interest}")
 counts_file        <- nf_text("${counts}")
+figure_code_file   <- nf_text("${figure_code}")
 args_text          <- nf_text(r"---(${task.ext.args})---")
 
 # ---------------------------------------------------------------------------------------------
@@ -75,7 +80,7 @@ fmt_num <- function(x) format(x, scientific = FALSE, trim = TRUE, drop0trailing 
 # ---------------------------------------------------------------------------------------------
 # Options (ext.args): --key value pairs only
 # ---------------------------------------------------------------------------------------------
-KNOWN_OPTIONS <- c("alpha", "lfc_threshold", "top_n", "genes", "color_by")
+KNOWN_OPTIONS <- c("alpha", "lfc_threshold", "top_n", "genes", "color_by", "pca_outlines")
 opt <- list()
 tokens <- if (args_text == "") character(0) else strsplit(trimws(args_text), "[[:space:]]+")[[1]]
 i <- 1L
@@ -119,6 +124,12 @@ deg_rule_text <- if (lfc_threshold > 0) paste0("padj < ", fmt_num(alpha), " and 
     paste0("padj < ", fmt_num(alpha))
 genes_option    <- opt[["genes"]]      # NULL when absent
 color_by_option <- opt[["color_by"]]   # NULL when absent
+outlines_text <- if (is.null(opt[["pca_outlines"]])) "true" else opt[["pca_outlines"]]
+if (!outlines_text %in% c("true", "false")) input_error("--pca_outlines must be true or false; got '", outlines_text, "'")
+pca_outlines <- outlines_text == "true"
+
+if (figure_code_file == "") input_error("no figure-code file was given (magic_de_plots.R from the module's assets)")
+source(figure_code_file)
 
 # ---------------------------------------------------------------------------------------------
 # Inputs
@@ -305,7 +316,8 @@ write_manifest <- function() {
             lfc_threshold = lfc_threshold,
             top_n = top_n,
             color_by = color_by_param,
-            n_requested_genes = length(requested)
+            n_requested_genes = length(requested),
+            pca_outlines = pca_outlines
         ),
         artifacts = artifacts,
         metrics = list(n_samples = n_samples, n_genes = n_genes),
@@ -416,24 +428,9 @@ if (length(missing) > 0) {
 # ---------------------------------------------------------------------------------------------
 # Colours, shared by all figures
 # ---------------------------------------------------------------------------------------------
-PALETTES <- c("Dark2", "Set2", "Paired", "Set1", "Accent", "Set3")
-level_colours <- function(variable) {
-    levels <- c_sort(unique(metadata[[variable]]))
-    index <- match(variable, color_by)
-    palette <- PALETTES[((if (is.na(index)) 1L else index) - 1L) %% length(PALETTES) + 1L]
-    base <- RColorBrewer::brewer.pal(RColorBrewer::brewer.pal.info[palette, "maxcolors"], palette)
-    colours <- if (length(levels) <= length(base)) base[seq_along(levels)] else grDevices::colorRampPalette(base)(length(levels))
-    stats::setNames(colours, levels)
-}
-SHAPES <- c(16, 17, 15, 18, 8, 3, 4, 0, 1, 2, 5, 6)
-column_annotation <- function(columns) {
-    if (length(color_by) == 0) return(NULL)
-    frame <- metadata[match(columns, samples), color_by, drop = FALSE]
-    colours <- lapply(color_by, function(v) level_colours(v)[c_sort(unique(frame[[v]]))])
-    names(colours) <- color_by
-    ComplexHeatmap::HeatmapAnnotation(df = frame, col = colours, annotation_name_side = "right",
-                                      annotation_name_gp = grid::gpar(fontsize = 10))
-}
+# colours of a metadata variable: the palette of its position among the colour variables
+level_colours <- function(variable) de_level_colours(metadata[[variable]], match(variable, color_by))
+column_annotation <- function(columns) de_column_annotation(metadata, columns, color_by)
 colour_text <- function() {
     if (length(color_by) == 0) return("")
     paste0(", coloured by ", color_by[1], if (length(color_by) > 1) paste0(" and shaped by ", color_by[2]) else "")
@@ -442,93 +439,44 @@ colour_text <- function() {
 # ---------------------------------------------------------------------------------------------
 # EDA: PCA, batch-corrected PCA, sample distances
 # ---------------------------------------------------------------------------------------------
-# The PCA is computed once per matrix; the figure and the coordinate tables are written from
-# the same result, so the interactive PCA of the report shows exactly the static figure's points.
-compute_pca <- function(mat) {
-    variances <- apply(mat, 1, stats::var)
-    top <- order(-variances, rownames(mat), method = "radix")[seq_len(min(500L, nrow(mat)))]
-    pca <- stats::prcomp(t(mat[top, , drop = FALSE]), center = TRUE, scale. = FALSE)
-    total <- sum(pca[["sdev"]]^2)
-    percent <- if (total > 0) pca[["sdev"]]^2 / total * 100 else rep(0, length(pca[["sdev"]]))
-    list(scores = pca[["x"]], percent = percent, n_genes = length(top))
-}
-
-PCA_MAX_COMPONENTS <- 10L
-write_pca_tables <- function(result, name, id_stem, title, matrix_text) {
-    k <- min(PCA_MAX_COMPONENTS, ncol(result[["scores"]]))
-    scores <- data.frame(sample = rownames(result[["scores"]]), result[["scores"]][, seq_len(k), drop = FALSE], check.names = FALSE)
-    names(scores) <- c("sample", paste0("PC", seq_len(k)))
+# The PCA is computed once per matrix; the figure is drawn from the scores and variance tables
+# the bundle holds, so a notebook drawing from those tables shows exactly the static figure.
+pca_tables <- function(result) list(scores = de_pca_scores_table(result), variance = de_pca_variance_table(result), n_genes = result[["n_genes"]])
+write_pca_tables <- function(tables, name, id_stem, title, matrix_text) {
+    scores <- tables[["scores"]]
+    k <- ncol(scores) - 1L
     path <- file.path(bundle, paste0(prefix, ".", name, ".scores.tsv"))
     write_tsv(scores, path)
     add_artifact(paste0(id_stem, "_scores"), "table", "tsv", path, "eda", paste0(name, "_scores"), paste0(title, ": sample coordinates"),
-                 paste0("Coordinates of every sample on the first ", k, " principal components of ", matrix_text, " (the ", result[["n_genes"]],
+                 paste0("Coordinates of every sample on the first ", k, " principal components of ", matrix_text, " (the ", tables[["n_genes"]],
                         " most variable genes, centred, not scaled); the same computation as the PCA figure."))
-    variance <- data.frame(component = paste0("PC", seq_along(result[["percent"]])), variance_percent = result[["percent"]])
     path <- file.path(bundle, paste0(prefix, ".", name, ".variance.tsv"))
-    write_tsv(variance, path)
+    write_tsv(tables[["variance"]], path)
     add_artifact(paste0(id_stem, "_variance"), "table", "tsv", path, "eda", paste0(name, "_variance"), paste0(title, ": variance explained"),
-                 paste0("Percentage of the total variance of the ", result[["n_genes"]], " genes used that each principal component of ", matrix_text, " explains."))
+                 paste0("Percentage of the total variance of the ", tables[["n_genes"]], " genes used that each principal component of ", matrix_text, " explains."))
 }
-
-draw_pca <- function(result, label) {
-    percent <- result[["percent"]]
-    scores <- result[["scores"]]
-    pc2 <- if (ncol(scores) >= 2) scores[, 2] else rep(0, nrow(scores))
-    df <- data.frame(sample = rownames(scores), PC1 = scores[, 1], PC2 = pc2)
-    if (length(color_by) >= 1) {
-        df[["colour"]] <- factor(metadata[[color_by[1]]][match(df[["sample"]], samples)], levels = c_sort(unique(metadata[[color_by[1]]])))
-    }
-    if (length(color_by) >= 2) {
-        shape_levels <- c_sort(unique(metadata[[color_by[2]]]))
-        df[["shape"]] <- factor(metadata[[color_by[2]]][match(df[["sample"]], samples)], levels = shape_levels)
-    }
-    p <- ggplot(df, aes(x = .data[["PC1"]], y = .data[["PC2"]]))
-    point_aes <- if (length(color_by) >= 2) aes(colour = .data[["colour"]], shape = .data[["shape"]]) else
-        if (length(color_by) == 1) aes(colour = .data[["colour"]]) else aes()
-    p <- p + geom_point(point_aes, size = 3.5)
-    if (length(color_by) >= 1) p <- p + scale_colour_manual(values = level_colours(color_by[1]), name = color_by[1], drop = TRUE)
-    if (length(color_by) >= 2) p <- p + scale_shape_manual(values = rep(SHAPES, length.out = length(shape_levels)), name = color_by[2], drop = TRUE)
-    if (nrow(df) <= 30) {
-        p <- p + ggrepel::geom_text_repel(aes(label = .data[["sample"]]), size = 3.2, seed = 1, max.overlaps = Inf,
-                                          box.padding = 0.4, min.segment.length = 0)
-    }
-    p + labs(title = label, x = sprintf("PC1 (%.1f%% of variance)", percent[1]),
-             y = sprintf("PC2 (%.1f%% of variance)", if (length(percent) >= 2) percent[2] else 0)) +
-        theme_bw(base_size = 12) + theme(plot.title = element_text(face = "bold"))
-}
-
-draw_distance <- function() {
-    d <- stats::dist(t(vst[["values"]]))
-    dm <- as.matrix(d)
-    top_value <- if (max(dm) > 0) max(dm) else 1
-    clustering <- stats::hclust(d)
-    ht <- ComplexHeatmap::Heatmap(
-        dm, name = "distance",
-        col = circlize::colorRamp2(c(0, top_value), c("#08306B", "#F7FBFF")),
-        cluster_rows = clustering, cluster_columns = clustering,
-        top_annotation = column_annotation(colnames(dm)),
-        column_title = "Sample distances (Euclidean, VST)",
-        row_names_gp = grid::gpar(fontsize = 9), column_names_gp = grid::gpar(fontsize = 9),
-        use_raster = FALSE)
-    ComplexHeatmap::draw(ht, merge_legend = TRUE)
+draw_pca <- function(tables, label) {
+    de_draw_pca(tables[["scores"]], tables[["variance"]][["variance_percent"]], label, metadata, color_by, outlines = pca_outlines)
 }
 
 if (n_samples >= 3) {
     caption_pca <- paste0("First two principal components of the VST matrix (the ", min(500L, n_genes),
-                          " most variable genes, centred, not scaled)", colour_text(), ".")
-    pca_vst <- compute_pca(vst[["values"]])
+                          " most variable genes, centred, not scaled)", colour_text(), ".",
+                          if (pca_outlines && length(color_by) > 0) paste0(" Outlines enclose the samples of each ", color_by[1], " group.") else "")
+    pca_vst <- pca_tables(de_compute_pca(vst[["values"]]))
     save_figure(function() print_quiet(draw_pca(pca_vst, "PCA (VST)")), "pca", "de_plots.pca", "eda", "pca", "PCA",
                 caption_pca, 7, 6)
     pca_bc <- NULL
     if (!is.null(vst_bc)) {
-        pca_bc <- compute_pca(vst_bc[["values"]])
+        pca_bc <- pca_tables(de_compute_pca(vst_bc[["values"]]))
         save_figure(function() print_quiet(draw_pca(pca_bc, "PCA (batch-corrected VST)")), "pca_batch_corrected",
                     "de_plots.pca_batch_corrected", "eda", "pca_batch_corrected", "PCA, batch-corrected",
                     paste(sub("of the VST matrix", "of the batch-corrected VST matrix", caption_pca, fixed = TRUE),
                           "The batch-corrected matrix is for exploration only."), 7, 6)
     }
     side <- max(6, 2.5 + 0.3 * n_samples)
-    save_figure(draw_distance, "sample_distance", "de_plots.sample_distance", "eda", "sample_distance", "Sample distances",
+    save_figure(function() de_draw_distance(vst[["values"]], column_annotation(colnames(vst[["values"]]))),
+                "sample_distance", "de_plots.sample_distance", "eda", "sample_distance", "Sample distances",
                 paste0("Euclidean distances between samples on the VST matrix (all ", n_genes, " genes), rows and columns clustered",
                        if (length(color_by) > 0) paste0(", annotated by ", quote_list(color_by)) else "", "."),
                 side + 1, side)
@@ -548,13 +496,8 @@ read_results <- function(path) {
     for (col in c("gene_id", "gene_name", "log2FoldChange", "padj")) {
         if (!col %in% names(df)) input_error("the results file '", basename(path), "' has no '", col, "' column")
     }
-    df[["lfc"]] <- suppressWarnings(as.numeric(df[["log2FoldChange"]]))
-    df[["padj_num"]] <- suppressWarnings(as.numeric(df[["padj"]]))
-    df[["gene_name"]][df[["gene_name"]] %in% c("", "NA")] <- df[["gene_id"]][df[["gene_name"]] %in% c("", "NA")]
     # DEG rule (meta.yml): a log2FoldChange of exactly 0 is never a DEG, so every DEG is up or down
-    df[["is_deg"]] <- !is.na(df[["padj_num"]]) & df[["padj_num"]] < alpha & !is.na(df[["lfc"]]) & df[["lfc"]] != 0 &
-        abs(df[["lfc"]]) >= lfc_threshold
-    df
+    de_prepare_results(df, alpha, lfc_threshold)
 }
 
 has_comparison <- function(row) !(row[["comparison"]] %in% c("", "NA"))
@@ -575,76 +518,10 @@ describe_contrast <- function(row) {
     else paste0(row[["contrast_id"]], " (", row[["target"]], " over ", row[["reference"]], ", ", row[["variable"]], ")")
 }
 
-draw_volcano <- function(res, cid, label_ids) {
-    df <- res[!is.na(res[["padj_num"]]) & !is.na(res[["lfc"]]), , drop = FALSE]
-    positive <- df[["padj_num"]][df[["padj_num"]] > 0]
-    floor_value <- if (length(positive) > 0) min(positive) else 1e-300
-    df[["y"]] <- -log10(pmax(df[["padj_num"]], floor_value))
-    df[["class"]] <- factor(ifelse(df[["is_deg"]] & df[["lfc"]] > 0, "up", ifelse(df[["is_deg"]] & df[["lfc"]] < 0, "down", "not significant")),
-                            levels = c("up", "down", "not significant"))
-    span <- if (nrow(df) > 0) max(abs(df[["lfc"]])) * 1.08 else 1
-    if (!is.finite(span) || span == 0) span <- 1
-    top_y <- if (nrow(df) > 0) max(df[["y"]], -log10(alpha)) * 1.08 else -log10(alpha) * 1.5
-    p <- ggplot(df, aes(x = .data[["lfc"]], y = .data[["y"]])) +
-        geom_point(aes(colour = .data[["class"]]), size = 1.4, alpha = 0.8, show.legend = TRUE) +
-        scale_colour_manual(values = c(up = "#B2182B", down = "#2166AC", "not significant" = "grey70"), drop = FALSE, name = NULL) +
-        guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1))) +
-        geom_hline(yintercept = -log10(alpha), linetype = "dashed", colour = "grey40")
-    # fold-change lines only for a positive threshold (with 0 there is no fold-change cut-off)
-    if (lfc_threshold > 0) p <- p + geom_vline(xintercept = c(-lfc_threshold, lfc_threshold), linetype = "dashed", colour = "grey40")
-    p <- p +
-        coord_cartesian(xlim = c(-span, span), ylim = c(0, top_y)) +
-        labs(title = paste0("Volcano: ", cid), x = "log2 fold change (unshrunk)", y = "-log10 adjusted p-value") +
-        theme_bw(base_size = 12) + theme(plot.title = element_text(face = "bold"), legend.position = "top")
-    labelled <- df[df[["gene_id"]] %in% label_ids, , drop = FALSE]
-    if (nrow(labelled) > 0) {
-        p <- p + ggrepel::geom_text_repel(data = labelled, aes(label = .data[["gene_name"]]), size = 3, seed = 1,
-                                          max.overlaps = Inf, min.segment.length = 0, box.padding = 0.35)
-    }
-    if (nrow(df) == 0) p <- p + annotate("text", x = 0, y = top_y / 2, label = "no gene with an adjusted p-value")
-    p
-}
-
-draw_heatmap <- function(genes, info, cid, matrix_label, mat) {
-    z <- mat[genes, info[["samples"]], drop = FALSE]
-    z <- t(scale(t(z)))
-    z[!is.finite(z)] <- 0
-    labels <- unname(gene_name_of[genes])
-    ht <- ComplexHeatmap::Heatmap(
-        z, name = "row z-score",
-        col = circlize::colorRamp2(c(-2, 0, 2), c("#2166AC", "#F7F7F7", "#B2182B")),
-        cluster_rows = length(genes) > 1, cluster_columns = length(info[["samples"]]) > 1,
-        row_labels = labels, top_annotation = column_annotation(info[["samples"]]),
-        column_title = paste0("Top DEGs: ", cid, " (", matrix_label, ")"),
-        row_names_gp = grid::gpar(fontsize = 9), column_names_gp = grid::gpar(fontsize = 9),
-        use_raster = FALSE)
-    ComplexHeatmap::draw(ht, merge_legend = TRUE)
-}
-
 draw_expression <- function(genes, info, title) {
-    labels <- unname(gene_name_of[genes])
-    duplicated_label <- labels %in% labels[duplicated(labels)]
-    labels[duplicated_label] <- paste0(labels[duplicated_label], " (", genes[duplicated_label], ")")
-    values <- norm[["values"]][genes, info[["samples"]], drop = FALSE]
-    df <- data.frame(
-        panel = factor(rep(labels, times = length(info[["samples"]])), levels = labels),
-        sample = rep(info[["samples"]], each = length(genes)),
-        group = rep(info[["group"]], each = length(genes)),
-        value = as.vector(values) + 0.5)
     colours <- level_colours(info[["variable"]])[levels(info[["group"]])]
-    # box-and-whisker per group (quartiles, median, whiskers to 1.5 x IQR; computed on the log10
-    # scale) without outlier points, then every sample as a jittered point (fixed seed), so no
-    # sample is drawn twice
-    ggplot(df, aes(x = .data[["group"]], y = .data[["value"]], colour = .data[["group"]])) +
-        geom_boxplot(aes(fill = .data[["group"]]), outlier.shape = NA, width = 0.6, alpha = 0.2, linewidth = 0.5) +
-        geom_point(position = position_jitter(width = 0.15, height = 0, seed = 1), size = 2) +
-        scale_colour_manual(values = colours, name = info[["variable"]], drop = FALSE) +
-        scale_fill_manual(values = colours, name = info[["variable"]], drop = FALSE) +
-        scale_y_log10() +
-        facet_wrap(~ panel, ncol = 5, scales = "free_y") +
-        labs(title = title, x = info[["variable"]], y = "normalized count + 0.5 (log10 scale)") +
-        theme_bw(base_size = 10) +
-        theme(plot.title = element_text(face = "bold"), axis.text.x = element_text(angle = 30, hjust = 1), legend.position = "none")
+    de_draw_expression(norm[["values"]][genes, info[["samples"]], drop = FALSE], unname(gene_name_of[genes]), info[["group"]],
+                       info[["variable"]], colours, title)
 }
 
 save_expression_pages <- function(genes, info, cid, which, what) {
@@ -682,7 +559,7 @@ for (r in seq_len(nrow(contrasts))) {
     counts_text <- paste0(n_up, " up and ", n_down, " down DEGs at ", deg_rule_text)
     log_err("contrast ", cid, ": ", counts_text)
 
-    save_figure(function() print_quiet(draw_volcano(res, cid, union(top_ids, requested_found))),
+    save_figure(function() print_quiet(de_draw_volcano(res, cid, union(top_ids, requested_found), alpha, lfc_threshold)),
                 paste0(cid, ".volcano"), paste0("de_plots.volcano.", cid), "contrast", "volcano", "Volcano plot",
                 paste0("Unshrunk log2 fold change against -log10 adjusted p-value for ", describe_contrast(row), "; ", counts_text,
                        ". Genes with padj NA are not shown; labels mark the top ", min(top_n, nrow(degs)), " DEGs and requested genes."),
@@ -694,7 +571,8 @@ for (r in seq_len(nrow(contrasts))) {
     }
     heat_genes <- top_ids[top_ids %in% rownames(heat_matrix)]
     if (length(heat_genes) > 0) {
-        save_figure(function() draw_heatmap(heat_genes, info, cid, heat_label, heat_matrix),
+        save_figure(function() de_draw_heatmap(heat_matrix, heat_genes, info[["samples"]], unname(gene_name_of[heat_genes]),
+                                               paste0("Top DEGs: ", cid, " (", heat_label, ")"), column_annotation(info[["samples"]])),
                     paste0(cid, ".top_deg_heatmap"), paste0("de_plots.top_deg_heatmap.", cid), "contrast", "top_deg_heatmap", "Top DEGs",
                     paste0("Row-centred and scaled ", heat_label, " values of the top ", length(heat_genes), " DEGs (by padj) of ",
                            describe_contrast(row), "; ", counts_text, "."),
@@ -718,23 +596,11 @@ if (n_tested >= 2 && n_empty > 0) {
 if (length(non_empty) >= 2) {
     sets_text <- paste0(length(non_empty), " contrasts with at least one DEG (", quote_list(names(non_empty)), ")")
     if (length(non_empty) <= 4) {
-        draw_venn <- function() {
-            p <- ggVennDiagram::ggVennDiagram(unname(non_empty), category.names = names(non_empty), set_size = 3.6, label_size = 3.6) +
-                scale_fill_gradient(low = "#F4FAFE", high = "#4981BF") +
-                scale_x_continuous(expand = expansion(mult = 0.25)) +
-                labs(title = "DEG overlap") +
-                theme(plot.title = element_text(face = "bold"), plot.title.position = "plot",
-                      plot.margin = margin(12, 24, 12, 24))
-            print_quiet(p)
-        }
+        draw_venn <- function() print_quiet(de_draw_venn(non_empty))
         save_figure(draw_venn, "venn", "de_plots.venn", "multi_contrast", "venn", "DEG overlap (Venn)",
                     paste0("Overlap of the DEG sets (up and down together, by gene_id) of the ", sets_text, "."), 8, 7)
     }
-    draw_upset <- function() {
-        print_quiet(UpSetR::upset(UpSetR::fromList(non_empty), nsets = length(non_empty), nintersects = NA,
-                                  order.by = "freq", sets = rev(names(non_empty)), keep.order = TRUE,
-                                  text.scale = 1.3, mainbar.y.label = "DEGs in intersection", sets.x.label = "DEGs per contrast"))
-    }
+    draw_upset <- function() print_quiet(de_draw_upset(non_empty))
     save_figure(draw_upset, "upset", "de_plots.upset", "multi_contrast", "upset", "DEG overlap (UpSet)",
                 paste0("Intersections of the DEG sets (up and down together, by gene_id) of the ", sets_text, "."),
                 max(8, 5 + 0.4 * length(non_empty)), 5.5)

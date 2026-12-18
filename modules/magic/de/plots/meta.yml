@@ -22,7 +22,13 @@ description: |
   no outlier points) with every sample overlaid as a jittered point (fixed seed), 20 genes per
   page in five columns. Across contrasts: Venn (2 to 4 non-empty DEG sets) and UpSet (2 or
   more). Contrasts that `deseq2` skipped get no figure; with no tested contrast only the
-  exploratory figures are drawn.
+  exploratory figures are drawn. The PCA figures outline every group of the first colour
+  variable in its colour, under the points (a group of one sample gets a circle, of two an
+  oval); `--pca_outlines false` draws them without outlines.
+  Figure code: every figure is drawn by the plotting functions of `assets/magic_de_plots.R`,
+  staged as the input `figure_code`; the PCA figures from the same scores and variance tables
+  the bundle holds. Stage notebooks source the same file, which also holds an interactive PCA
+  and an interactive volcano plot (plotly) that the module does not call.
   DEG rule (the same in `deseq2`, `de/plots`, `pathway` and `string/ppi`): a gene is a DEG when
   `padj < --alpha`, `log2FoldChange` (unshrunk) is neither NA nor 0, and
   `|log2FoldChange| >= --lfc_threshold`; up = DEG with `log2FoldChange > 0`, down = DEG with
@@ -30,8 +36,9 @@ description: |
   the default threshold 0 this is `padj < --alpha` with any non-zero fold change; the volcano
   then draws no fold-change lines and no caption names a fold-change cut-off.
   `ext.args`: `--alpha` (0.05), `--lfc_threshold` (0), `--top_n` (20), `--genes` (comma list of
-  gene IDs or names; default none) and `--color_by` (comma list of metadata columns; default
-  the contrast variables).
+  gene IDs or names; default none), `--color_by` (comma list of metadata columns; default
+  the contrast variables) and `--pca_outlines` (`true` or `false`; default `true`; recorded in
+  the manifest `params`).
 keywords:
   - rna-seq
   - differential expression
@@ -151,6 +158,12 @@ input:
         Optional (`[]`): genes to plot, one gene ID or gene name per line (blank lines and lines
         starting with `#` are ignored)
       pattern: "*"
+  - figure_code:
+      type: file
+      description: |
+        The figure-code file `assets/magic_de_plots.R` of this module, passed by the caller.
+        The template sources it and draws every figure with its functions.
+      pattern: "magic_de_plots.R"
 output:
   bundle:
     - - meta:

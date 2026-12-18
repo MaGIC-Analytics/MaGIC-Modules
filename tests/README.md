@@ -49,7 +49,7 @@ $NFX nextflow lint modules/magic/<tool>/main.nf
   `differential_analysis` subworkflow.
 - `nf-core modules lint` accepts `ghcr.io/...` container names because `.nf-core.yml` has
   `container-registry: [ghcr.io]` (lint reports "Container prefix is correct:
-  ghcr.io/magic-analytics/magic-r-de:1.0.1"). Lint fails
+  ghcr.io/magic-analytics/magic-r-de:1.0.2"). Lint fails
   `has_meta_topics` when `main.nf` emits `topic: versions` and `meta.yml` declares no `topics:`
   section; `nf-core modules lint <tool> --fix` writes that section (inspect the result).
 - Self-test of the scaffold: `$NFX nf-test test tests/scaffold/main.nf.test --profile docker`

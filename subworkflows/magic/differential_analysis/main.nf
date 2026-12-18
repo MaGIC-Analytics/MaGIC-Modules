@@ -1,12 +1,12 @@
 //
-// DIFFERENTIAL_ANALYSIS: DESeq2, DE plots, pathway enrichment, the optional GSVA, WGCNA and
-// STRING modules, and the Quarto report, for one or more analyses in one run.
+// DIFFERENTIAL_ANALYSIS: DESeq2, DE plots, pathway enrichment and the optional GSVA, WGCNA and
+// STRING modules, for one or more analyses in one run.
 //
 // Isolation rule: every per-analysis channel is paired by join on the whole meta
 // map and gathered by groupTuple on the whole meta map. No positional or pooling operator is
 // used, and no field of the meta map is read, so analyses that share an id but differ in any
-// other key stay apart. The reference inputs are value channels and are the only inputs
-// shared across analyses.
+// other key stay apart. The reference inputs and the modules' figure-code files are value
+// inputs and are the only inputs shared across analyses.
 //
 
 include { DESEQ2        } from '../../../modules/magic/deseq2/main'
@@ -15,7 +15,6 @@ include { PATHWAY       } from '../../../modules/magic/pathway/main'
 include { GSVA          } from '../../../modules/magic/gsva/main'
 include { WGCNA         } from '../../../modules/magic/wgcna/main'
 include { STRING_PPI    } from '../../../modules/magic/string/ppi/main'
-include { QUARTO_REPORT } from '../../../modules/magic/quarto/report/main'
 
 workflow DIFFERENTIAL_ANALYSIS {
 
@@ -26,13 +25,22 @@ workflow DIFFERENTIAL_ANALYSIS {
     ch_extra_gmt          // value channel: path(s) or []
     ch_string_db          // value channel: path or []
     ch_genes_of_interest  // value channel: path or []
-    ch_report_qmd         // value channel: path, or [] for the default template
     run_gsva              // boolean
     run_wgcna             // boolean
     run_string_ppi        // boolean
-    make_report           // boolean
 
     main:
+
+    //
+    // The figure-code file of each plotting module, from the module's own assets/ folder, found by
+    // the same relative layout as the include statements above.
+    //
+    def modules_dir = "${moduleDir}/../../../modules/magic"
+    def de_plots_code   = file("${modules_dir}/de/plots/assets/magic_de_plots.R", checkIfExists: true)
+    def pathway_code    = file("${modules_dir}/pathway/assets/magic_pathway_plots.R", checkIfExists: true)
+    def gsva_code       = file("${modules_dir}/gsva/assets/magic_gsva_plots.R", checkIfExists: true)
+    def wgcna_code      = file("${modules_dir}/wgcna/assets/magic_wgcna_plots.R", checkIfExists: true)
+    def string_ppi_code = file("${modules_dir}/string/ppi/assets/magic_string_ppi_plots.R", checkIfExists: true)
 
     //
     // DESEQ2 input: matrix and design paired by the whole meta map. An analysis with a matrix
@@ -74,25 +82,25 @@ workflow DIFFERENTIAL_ANALYSIS {
     ch_vst_metadata = DESEQ2.out.vst
         .join(DESEQ2.out.sample_metadata, failOnMismatch: true, failOnDuplicate: true)
 
-    DE_PLOTS(ch_de_plots_input, ch_genes_of_interest)
+    DE_PLOTS(ch_de_plots_input, ch_genes_of_interest, de_plots_code)
 
-    PATHWAY(ch_results, ch_geneset_db, ch_extra_gmt)
+    PATHWAY(ch_results, ch_geneset_db, ch_extra_gmt, pathway_code)
 
     ch_bundles_mixed = DESEQ2.out.bundle
         .mix(DE_PLOTS.out.bundle, PATHWAY.out.bundle)
 
     if (run_gsva) {
-        GSVA(ch_vst_metadata, ch_geneset_db, ch_extra_gmt)
+        GSVA(ch_vst_metadata, ch_geneset_db, ch_extra_gmt, gsva_code)
         ch_bundles_mixed = ch_bundles_mixed.mix(GSVA.out.bundle)
     }
 
     if (run_wgcna) {
-        WGCNA(ch_vst_metadata)
+        WGCNA(ch_vst_metadata, wgcna_code)
         ch_bundles_mixed = ch_bundles_mixed.mix(WGCNA.out.bundle)
     }
 
     if (run_string_ppi) {
-        STRING_PPI(ch_results, ch_string_db)
+        STRING_PPI(ch_results, ch_string_db, string_ppi_code)
         ch_bundles_mixed = ch_bundles_mixed.mix(STRING_PPI.out.bundle)
     }
 
@@ -104,22 +112,15 @@ workflow DIFFERENTIAL_ANALYSIS {
         .map { meta, dirs -> [ meta, dirs.sort(false) { d -> d.name } ] }
 
     //
-    // Report: the caller's template, or the default template of the report module, found by
-    // the same relative layout as the include statements above.
+    // The figure-code files of the modules that ran, sorted by name, for the stage notebooks.
     //
-    ch_report = channel.empty()
-    if (make_report) {
-        ch_qmd = ch_report_qmd.map { qmd ->
-            def given = qmd instanceof Collection ? !qmd.isEmpty() : qmd != null
-            given ? qmd : file("${moduleDir}/../../../modules/magic/quarto/report/assets/magic_de_report.qmd", checkIfExists: true)
-        }
-        QUARTO_REPORT(ch_bundles, ch_qmd)
-        ch_report = QUARTO_REPORT.out.html
-    }
+    def figure_code_files = [ de_plots_code, pathway_code ] +
+        (run_gsva ? [ gsva_code ] : []) + (run_wgcna ? [ wgcna_code ] : []) + (run_string_ppi ? [ string_ppi_code ] : [])
+    ch_figure_code = channel.value(figure_code_files.sort(false) { f -> f.name })
 
     emit:
-    bundles = ch_bundles          // channel: [ meta, [ bundle dirs ] ]
-    report  = ch_report           // channel: [ meta, html ]; empty when make_report is false
-    results = ch_results          // channel: [ meta, [ per-contrast tables ] ]; [] when no contrast was testable
-    vst     = DESEQ2.out.vst      // channel: [ meta, vst ]
+    bundles     = ch_bundles          // channel: [ meta, [ bundle dirs ] ]
+    results     = ch_results          // channel: [ meta, [ per-contrast tables ] ]; [] when no contrast was testable
+    vst         = DESEQ2.out.vst      // channel: [ meta, vst ]
+    figure_code = ch_figure_code      // value channel: [ figure-code files of the modules that ran ], sorted by name
 }

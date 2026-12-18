@@ -2,24 +2,29 @@
 name: "differential_analysis"
 description: |
   Downstream differential-expression analysis from a count matrix, a sample metadata table and
-  a contrasts table: DESEQ2, then DE_PLOTS and PATHWAY, the optional GSVA, WGCNA and STRING_PPI,
-  and a self-contained Quarto report (QUARTO_REPORT). Each module writes one bundle directory
-  `<prefix>.<module_key>/` with a `manifest.json` (schema 1.0); the report is driven only by
-  those manifests. The entry point for bulk RNA-seq (after tximport) and for pseudobulk
-  pipelines (counts only).
+  a contrasts table: DESEQ2, then DE_PLOTS and PATHWAY and the optional GSVA, WGCNA and
+  STRING_PPI. Each module writes one bundle directory `<prefix>.<module_key>/` with a
+  `manifest.json` (schema 1.0). The subworkflow renders no report: a caller draws its report
+  pages from the bundles and the figure-code files (`figure_code`), the R files of plotting
+  functions that the plotting modules themselves use. The entry point for bulk RNA-seq (after
+  tximport) and for pseudobulk pipelines (counts only).
 
   Several analyses can share one run: every join inside the subworkflow is keyed by the full
   meta map, and bundles are gathered per meta map with `groupTuple`. No positional or pooling
   operator is used and no field of the meta map is read, so two analyses never mix, even when
   they share an `id` and differ in another key. Every module receives the meta map unchanged.
-  The five reference inputs are value channels and are the only inputs shared across analyses.
+  The four reference inputs are value channels and, with the figure-code files, the only inputs
+  shared across analyses.
 
   Call convention:
-  - The five reference inputs (`ch_geneset_db`, `ch_extra_gmt`, `ch_string_db`,
-    `ch_genes_of_interest`, `ch_report_qmd`) are value channels, built with
-    `channel.value(file(...))` or `channel.value([])`.
-  - The four flags (`run_gsva`, `run_wgcna`, `run_string_ppi`, `make_report`) are plain
-    booleans, not channels. A module whose flag is false is not run and writes no bundle.
+  - The four reference inputs (`ch_geneset_db`, `ch_extra_gmt`, `ch_string_db`,
+    `ch_genes_of_interest`) are value channels, built with `channel.value(file(...))` or
+    `channel.value([])`.
+  - The three flags (`run_gsva`, `run_wgcna`, `run_string_ppi`) are plain booleans, not
+    channels. A module whose flag is false is not run and writes no bundle.
+  - Each plotting module gets its figure-code file from its own `assets/` folder, found
+    relative to this subworkflow by the layout its include statements use (in `magic-modules`
+    and in a pipeline that installed the modules); there is no input for it.
   - `ch_matrix` and `ch_design` must hold the same set of meta maps, each once. A matrix without
     a design (or the reverse), or a meta map given twice, stops the run with an error
     (`join` with `failOnMismatch` and `failOnDuplicate`).
@@ -29,16 +34,13 @@ description: |
   - `PATHWAY`, `GSVA` and `STRING_PPI` always need `--species` in their `ext.args`, also when a
     custom gene-set or STRING directory is given. Every other option reaches the modules through
     the caller's `ext.args`; the subworkflow hardcodes none.
-  - A caller's report template must declare the three knitr parameters `title`, `subtitle` and
-    `bundles_dir`, because `QUARTO_REPORT` always passes all three.
 
   No testable contrast: when `DESEQ2` can test no contrast (too few replicates, or a design that
   cannot be fitted after samples were removed) it ends `empty` / `no_contrasts_testable` and
   writes no results table. The analysis still goes through every step: its `results` item is
-  `[ meta, [] ]`, `DE_PLOTS` draws the exploratory figures, `PATHWAY` and `STRING_PPI` write
-  `skipped` / `no_contrasts` bundles, and the report is rendered with a warning box. Samples that
-  `DESEQ2` removed reach the report through the `deseq2` bundle's `samples_removed` table; there
-  is no separate input for them.
+  `[ meta, [] ]`, `DE_PLOTS` draws the exploratory figures, and `PATHWAY` and `STRING_PPI` write
+  `skipped` / `no_contrasts` bundles. Samples that `DESEQ2` removed are listed in the `deseq2`
+  bundle's `samples_removed` table; there is no separate input for them.
 
   Versions: every module emits `versions.yml` on the `versions` topic; the subworkflow has no
   `versions` emit.
@@ -48,7 +50,6 @@ keywords:
   - deseq2
   - pathway enrichment
   - pseudobulk
-  - report
 components:
   - deseq2
   - de/plots
@@ -56,7 +57,6 @@ components:
   - gsva
   - wgcna
   - string/ppi
-  - quarto/report
 input:
   - ch_matrix:
       type: file
@@ -101,16 +101,6 @@ input:
         `gene_id` or `gene_name`), or `[]`.
         Structure: path(genes) or []
       pattern: "*.txt"
-  - ch_report_qmd:
-      type: file
-      description: |
-        Value channel: the Quarto report template, or `[]` for the default template
-        `modules/magic/quarto/report/assets/magic_de_report.qmd`, resolved relative to this
-        subworkflow (the layout its include statements use, in `magic-modules` and in a
-        pipeline that installed it). A caller's template must declare the knitr parameters
-        `title`, `subtitle` and `bundles_dir`.
-        Structure: path(qmd) or []
-      pattern: "*.qmd"
   - run_gsva:
       type: boolean
       description: |
@@ -123,10 +113,6 @@ input:
       type: boolean
       description: |
         Plain boolean (not a channel): run `STRING_PPI` on the per-contrast results.
-  - make_report:
-      type: boolean
-      description: |
-        Plain boolean (not a channel): render the Quarto report with `QUARTO_REPORT`.
 output:
   - bundles:
       type: directory
@@ -138,12 +124,6 @@ output:
         contrast, `pathway` one folder per database).
         The `deseq2` manifest is the `manifest.json` of the directory named `<prefix>.deseq2`.
         Structure: [ val(meta), [ path(bundle_dir), ... ] ]
-  - report:
-      type: file
-      description: |
-        Self-contained HTML report of one analysis. Empty channel when `make_report` is false.
-        Structure: [ val(meta), path(html) ]
-      pattern: "*.html"
   - results:
       type: file
       description: |
@@ -158,6 +138,16 @@ output:
         Variance-stabilised expression matrix of one analysis, written by `DESEQ2`.
         Structure: [ val(meta), path(vst) ]
       pattern: "*.vst.tsv"
+  - figure_code:
+      type: file
+      description: |
+        Value channel with one item: the figure-code files of the plotting modules that ran,
+        sorted by name (`magic_de_plots.R` and `magic_pathway_plots.R`, plus
+        `magic_gsva_plots.R`, `magic_wgcna_plots.R` and `magic_string_ppi_plots.R` when
+        enabled). Each is the `assets/` file its module sources to draw its figures; a caller
+        hands them to its notebook stages, which draw the same figures from the bundles.
+        Structure: [ path(figure_code), ... ]
+      pattern: "*.R"
 authors:
   - "@MaGIC-Analytics"
 maintainers:

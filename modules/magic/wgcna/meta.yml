@@ -36,6 +36,9 @@ description: |
   Status (exit 0 in every case): `ok` when at least one non-grey module exists; `empty` /
   `no_modules` otherwise (the soft-threshold table and plot and the summary table are kept);
   `skipped` with `too_few_samples` or `too_few_genes`.
+  Figure code: the soft-threshold figure and the module-trait heatmap are drawn by the plotting
+  functions of `assets/magic_wgcna_plots.R`, staged as the input `figure_code`, which stage
+  notebooks source too.
 keywords:
   - rna-seq
   - co-expression
@@ -71,6 +74,12 @@ input:
         pattern: "*.tsv"
         ontologies:
           - edam: http://edamontology.org/format_3475 # TSV
+  - figure_code:
+      type: file
+      description: |
+        The figure-code file `assets/magic_wgcna_plots.R` of this module, passed by the caller.
+        The template sources it and draws both figures with its functions.
+      pattern: "magic_wgcna_plots.R"
 output:
   bundle:
     - - meta:

@@ -6,6 +6,9 @@
 # come from the bundled MSigDB table of the magic-r-enrich image, a staged gene-set directory,
 # and/or GMT files; nothing is downloaded.
 #
+# The heatmaps are drawn by the functions of the figure-code file magic_gsva_plots.R (the module's
+# assets/magic_gsva_plots.R, staged as an input), which the stage notebooks use as well.
+#
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
 # intToUtf8().
@@ -37,6 +40,7 @@ vst_file        <- nf_text("${vst}")
 metadata_file   <- nf_text("${sample_metadata}")
 geneset_db_dir  <- nf_text("${geneset_db}")
 extra_gmt_text  <- nf_text("${extra_gmt}")
+figure_code     <- nf_text("${figure_code}")
 cpus            <- suppressWarnings(as.integer(nf_text("${task.cpus}")))
 args_text       <- nf_text(r"---(${task.ext.args})---")
 if (is.na(cpus) || cpus < 1L) cpus <- 1L
@@ -79,6 +83,8 @@ if (length(parsed[["args"]]) > 0) {
                 " (options are --key value pairs)")
 }
 opt <- parsed[["options"]]
+if (figure_code == "") input_error("no figure-code file was given (magic_gsva_plots.R from the module's assets)")
+source(figure_code)
 
 parse_integer <- function(name, lower) {
     text <- opt[[name]]
@@ -341,45 +347,22 @@ run_gsva <- function(sets) {
              error = function(e) if (grepl("No gene set left", conditionMessage(e), fixed = TRUE)) NULL else stop(e))
 }
 
-annotation_columns <- function() {
-    cols <- setdiff(names(metadata), "sample")
-    cols <- cols[vapply(cols, function(cl) { n <- length(unique(metadata[[cl]])); n >= 2 && n <= 8 }, logical(1))]
-    if ("condition" %in% cols) cols <- c("condition", setdiff(cols, "condition"))
-    head(cols, 4)
-}
-ANNOTATION_PALETTES <- c("Dark 3", "Set 2", "Warm", "Cold")
 save_heatmap <- function(scores, key) {
     suppressPackageStartupMessages(library(ComplexHeatmap))
-    v <- apply(scores, 1, stats::var)
-    top <- scores[c_order(-v, rownames(scores))[seq_len(min(50L, nrow(scores)))], , drop = FALSE]
-    z <- t(scale(t(top)))
-    z[!is.finite(z)] <- 0
-    ann <- annotation_columns()
-    top_annotation <- NULL
-    if (length(ann) > 0) {
-        df <- data.frame(metadata[, ann, drop = FALSE], check.names = FALSE)
-        colours <- setNames(lapply(seq_along(ann), function(i) {
-            lv <- c_sort(unique(df[[ann[i]]]))
-            setNames(grDevices::hcl.colors(max(length(lv), 2L), ANNOTATION_PALETTES[i])[seq_along(lv)], lv)
-        }), ann)
-        top_annotation <- ComplexHeatmap::HeatmapAnnotation(df = df, col = colours, annotation_name_side = "left")
-    }
-    ht <- ComplexHeatmap::Heatmap(
-        z, name = "row z-score",
-        col = circlize::colorRamp2(c(-2, 0, 2), c("#2166AC", "#F7F7F7", "#B2182B")),
-        top_annotation = top_annotation, cluster_columns = FALSE, cluster_rows = nrow(z) > 1,
-        row_names_gp = grid::gpar(fontsize = 7), column_names_gp = grid::gpar(fontsize = 8),
-        column_title = paste0(if (method == "gsva") "GSVA" else "ssGSEA", " scores (", key, "), ", nrow(z), " most variable sets"))
-    width  <- 6.5 + 0.35 * ncol(z) + 0.075 * max(nchar(rownames(z)))
-    height <- 2.5 + 0.14 * nrow(z) + 0.3 * length(ann)
+    # the scores table as written, at full precision
+    table <- data.frame(gs_name = rownames(scores), as.data.frame(scores, check.names = FALSE), check.names = FALSE)
+    top <- gsva_top_sets(table, 50L)
+    ann <- gsva_annotation_columns(metadata)
+    width  <- 6.5 + 0.35 * ncol(top) + 0.075 * max(nchar(rownames(top)))
+    height <- 2.5 + 0.14 * nrow(top) + 0.3 * length(ann)
     base <- plot_base(paste0(key, ".gsva_heatmap"))
     dir.create(dirname(base), showWarnings = FALSE, recursive = TRUE)
     set.seed(1)
     ragg::agg_png(paste0(base, ".png"), width = width, height = height, units = "in", res = 150)
-    ComplexHeatmap::draw(ht, merge_legends = TRUE, padding = grid::unit(c(2, 18, 2, 2), "mm"))
+    gsva_draw_heatmap(table, metadata, method, key, 50L)
     invisible(grDevices::dev.off())
     grDevices::pdf(paste0(base, ".pdf"), width = width, height = height, useDingbats = FALSE)
-    ComplexHeatmap::draw(ht, merge_legends = TRUE, padding = grid::unit(c(2, 18, 2, 2), "mm"))
+    gsva_draw_heatmap(table, metadata, method, key, 50L)
     invisible(grDevices::dev.off())
     base
 }

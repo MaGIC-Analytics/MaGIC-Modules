@@ -3,6 +3,9 @@
 # WGCNA (magic): VST matrix and sample metadata to one bundle directory <prefix>.wgcna/ with
 # co-expression modules (signed hybrid network) and their correlation with sample traits.
 #
+# The figures are drawn by the functions of the figure-code file magic_wgcna_plots.R (the module's
+# assets/magic_wgcna_plots.R, staged as an input), which the stage notebooks use as well.
+#
 # Nextflow renders this file as a template before R runs it: this script therefore uses no
 # dollar sign and no backslash of its own. Tab, newline and the regex end anchor come from
 # intToUtf8().
@@ -46,6 +49,7 @@ analysis_id   <- "${meta.id}"
 process_name  <- "${task.process}"
 vst_file      <- nf_text("${vst}")
 metadata_file <- nf_text("${sample_metadata}")
+figure_code   <- nf_text("${figure_code}")
 cpus          <- suppressWarnings(as.integer(nf_text("${task.cpus}")))
 args_text     <- nf_text(r"---(${task.ext.args})---")
 if (is.na(cpus) || cpus < 1L) cpus <- 1L
@@ -93,6 +97,8 @@ parse_integer <- function(name, lower) {
 min_samples   <- parse_integer("min_samples", 1L)
 top_var_genes <- parse_integer("top_var_genes", 1L)
 traits_text   <- opt[["traits"]]
+if (figure_code == "") input_error("no figure-code file was given (magic_wgcna_plots.R from the module's assets)")
+source(figure_code)
 
 # ---------------------------------------------------------------------------------------------
 # Inputs: VST matrix and sample metadata
@@ -256,9 +262,12 @@ if (!is.na(sft[["powerEstimate"]])) {
     log_out("no soft-threshold power up to 20 reached scale-free R^2 ", RSQUARED_CUT, "; using the WGCNA FAQ fallback power ",
             power, " for a signed hybrid network with ", length(samples_used), " samples")
 }
-soft_table <- data.frame(power = fit[["Power"]], sft_r2 = sig6(fit[["SFT.R.sq"]]), slope = sig6(fit[["slope"]]),
-                         truncated_r2 = sig6(fit[["truncated.R.sq"]]), mean_k = sig6(fit[["mean.k."]]),
-                         median_k = sig6(fit[["median.k."]]), max_k = sig6(fit[["max.k."]]))
+# the soft-threshold table; the figure is drawn from it at full precision, the file holds 6 significant digits
+soft_fit <- data.frame(power = fit[["Power"]], sft_r2 = fit[["SFT.R.sq"]], slope = fit[["slope"]],
+                       truncated_r2 = fit[["truncated.R.sq"]], mean_k = fit[["mean.k."]],
+                       median_k = fit[["median.k."]], max_k = fit[["max.k."]])
+soft_table <- soft_fit
+for (column in setdiff(names(soft_table), "power")) soft_table[[column]] <- sig6(soft_table[[column]])
 soft_path <- table_path("wgcna_soft_threshold.tsv")
 write_tsv(soft_table, soft_path)
 
@@ -272,22 +281,7 @@ save_base_plot <- function(base, width, height, draw) {
     invisible(grDevices::dev.off())
 }
 soft_base <- plot_base("wgcna_soft_threshold")
-save_base_plot(soft_base, 10, 4.8, function() {
-    graphics::par(mfrow = c(1, 2), mar = c(4.5, 4.5, 3, 1))
-    signed_r2 <- -sign(fit[["slope"]]) * fit[["SFT.R.sq"]]
-    chosen <- fit[["Power"]] == power
-    graphics::plot(fit[["Power"]], signed_r2, type = "n", xlab = "Soft-threshold power",
-                   ylab = "Scale-free fit, signed R^2", ylim = range(c(signed_r2, RSQUARED_CUT, 0), na.rm = TRUE),
-                   main = "Scale-free topology fit")
-    graphics::abline(h = RSQUARED_CUT, col = "#B2182B", lty = 2)
-    graphics::text(fit[["Power"]], signed_r2, labels = fit[["Power"]], col = ifelse(chosen, "#B2182B", "grey20"), cex = 0.9)
-    if (any(chosen)) graphics::points(fit[["Power"]][chosen], signed_r2[chosen], cex = 2.6, col = "#B2182B", lwd = 1.5)
-    graphics::mtext(paste0("chosen power ", power, if (power_source == "fallback") " (fallback)" else ""), side = 3, line = 0.2, cex = 0.8)
-    graphics::plot(fit[["Power"]], fit[["mean.k."]], type = "n", xlab = "Soft-threshold power",
-                   ylab = "Mean connectivity", main = "Mean connectivity")
-    graphics::text(fit[["Power"]], fit[["mean.k."]], labels = fit[["Power"]], col = ifelse(chosen, "#B2182B", "grey20"), cex = 0.9)
-    if (any(chosen)) graphics::points(fit[["Power"]][chosen], fit[["mean.k."]][chosen], cex = 2.6, col = "#B2182B", lwd = 1.5)
-})
+save_base_plot(soft_base, 10, 4.8, function() wgcna_draw_soft_threshold(soft_fit, power, power_source, RSQUARED_CUT))
 soft_caption <- paste0("Signed scale-free topology fit (", NETWORK_TYPE, " network) and mean connectivity per soft-threshold power; ",
                        "the dashed line is the R^2 cut ", RSQUARED_CUT, ". Chosen power ", power,
                        if (power_source == "fallback") " (WGCNA FAQ fallback: no power reached the cut)." else " (lowest power above the cut).")
@@ -401,35 +395,26 @@ if (length(trait_matrix) == 0) {
     log_out("no usable trait column: no module-trait table or heatmap")
 } else {
     trait_names <- names(trait_matrix)
-    cor_mat <- matrix(NA_real_, n_modules, length(trait_names), dimnames = list(me_names, trait_names))
-    p_mat <- cor_mat
     for (me in me_names) for (tr in trait_names) {
         x <- eigengenes[, me]; y <- trait_matrix[[tr]]
         ok <- !is.na(x) & !is.na(y)
         r <- if (sum(ok) >= 3 && stats::sd(y[ok]) > 0) stats::cor(x[ok], y[ok]) else NA_real_
         p <- if (is.na(r)) NA_real_ else WGCNA::corPvalueStudent(r, sum(ok))
-        cor_mat[me, tr] <- r; p_mat[me, tr] <- p
-        trait_rows[[length(trait_rows) + 1]] <- data.frame(module = me, trait = tr, cor = sig6(r), pvalue = sig6(p), n_obs = sum(ok))
+        trait_rows[[length(trait_rows) + 1]] <- data.frame(module = me, trait = tr, cor = r, pvalue = p, n_obs = sum(ok))
     }
+    # the module-trait table; the heatmap is drawn from it at full precision, the file holds 6 significant digits
+    trait_table <- do.call(rbind, trait_rows)
+    trait_out <- trait_table
+    trait_out[["cor"]] <- sig6(trait_out[["cor"]])
+    trait_out[["pvalue"]] <- sig6(trait_out[["pvalue"]])
     trait_path <- table_path("wgcna_module_trait.tsv")
-    write_tsv(do.call(rbind, trait_rows), trait_path)
+    write_tsv(trait_out, trait_path)
 
     suppressPackageStartupMessages(library(ComplexHeatmap))
-    cell_text <- matrix(ifelse(is.na(cor_mat), "NA", paste0(formatC(cor_mat, format = "f", digits = 2), NL, "(p ", formatC(p_mat, format = "g", digits = 2), ")")),
-                        nrow = nrow(cor_mat))
-    ht <- ComplexHeatmap::Heatmap(
-        cor_mat, name = "correlation",
-        col = circlize::colorRamp2(c(-1, 0, 1), c("#2166AC", "#F7F7F7", "#B2182B")),
-        na_col = "grey85", cluster_rows = FALSE, cluster_columns = FALSE,
-        row_names_side = "left", column_names_rot = 45,
-        column_title = "Module-trait correlation (Pearson, eigengene against trait)",
-        cell_fun = function(j, i, x, y, width, height, fill) {
-            grid::grid.text(cell_text[i, j], x, y, gp = grid::gpar(fontsize = 8))
-        })
     trait_base <- plot_base("wgcna_module_trait")
     width <- 3.5 + 1.1 * length(trait_names)
     height <- 2.5 + 0.45 * n_modules
-    save_base_plot(trait_base, width, height, function() ComplexHeatmap::draw(ht, padding = grid::unit(c(2, 4, 2, 4), "mm")))
+    save_base_plot(trait_base, width, height, function() wgcna_draw_module_trait(trait_table))
 }
 
 # ---------------------------------------------------------------------------------------------

@@ -3,11 +3,12 @@ process STRING_PPI {
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-enrich:1.0.1"
+    container "ghcr.io/magic-analytics/magic-r-enrich:1.0.2"
 
     input:
     tuple val(meta), path(results)
     path string_db
+    path figure_code
 
     output:
     tuple val(meta), path("${prefix}.string_ppi"), emit: bundle

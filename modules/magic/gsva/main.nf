@@ -3,12 +3,13 @@ process GSVA {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "ghcr.io/magic-analytics/magic-r-enrich:1.0.1"
+    container "ghcr.io/magic-analytics/magic-r-enrich:1.0.2"
 
     input:
     tuple val(meta), path(vst), path(sample_metadata)
     path geneset_db
     path extra_gmt
+    path figure_code
 
     output:
     tuple val(meta), path("${prefix}.gsva"), emit: bundle

@@ -76,6 +76,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -115,6 +116,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -145,6 +147,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -178,6 +181,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
                 input[2] = file('${moduleTestDir}/fixtures/custom_sets.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -211,6 +215,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -241,6 +246,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/custom_sets_ensembl.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -272,6 +278,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/custom_sets_ensembl.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -300,6 +307,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -329,6 +337,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -356,6 +365,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file('${moduleTestDir}/fixtures/dup.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -383,6 +393,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -405,6 +416,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/geneset_db_badkey', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -427,6 +439,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/geneset_db_custom', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -450,6 +463,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file(g + 'SRP254919.vst.tsv', checkIfExists: true), file(g + 'SRP254919.sample_metadata.tsv', checkIfExists: true) ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_gsva_plots.R', checkIfExists: true)
                 """
             }
         }

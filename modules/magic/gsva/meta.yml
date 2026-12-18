@@ -31,6 +31,8 @@ description: |
   kept), `heatmap_skipped:<db_key>` (fewer than two sets scored).
   `metrics.mapped_fraction` is the share of matrix rows (before duplicate removal) that match the
   table or a GMT member.
+  Figure code: the heatmaps are drawn by the plotting functions of `assets/magic_gsva_plots.R`,
+  staged as the input `figure_code`, which stage notebooks source too.
 keywords:
   - rna-seq
   - gene set variation analysis
@@ -79,6 +81,12 @@ input:
         Optional (`[]`): one or more GMT files (name, description, members), scored as the
         database `custom` whatever `--dbs` says
       pattern: "*.gmt"
+  - figure_code:
+      type: file
+      description: |
+        The figure-code file `assets/magic_gsva_plots.R` of this module, passed by the caller.
+        The template sources it and draws every heatmap with its functions.
+      pattern: "magic_gsva_plots.R"
 output:
   bundle:
     - - meta:

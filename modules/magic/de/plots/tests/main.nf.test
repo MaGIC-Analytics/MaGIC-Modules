@@ -166,6 +166,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -182,7 +183,7 @@ nextflow_process {
                 { assert m.metrics.keySet() == ['n_samples', 'n_genes'] as Set },
                 { assert m.metrics.n_samples == 6 },
                 { assert m.metrics.n_genes == new File(goldPath('vst.tsv')).readLines().size() - 1 },
-                { assert m.params == [alpha: 0.05, lfc_threshold: 1, top_n: 20, color_by: 'condition,batch', n_requested_genes: 0] },
+                { assert m.params == [alpha: 0.05, lfc_threshold: 1, top_n: 20, color_by: 'condition,batch', n_requested_genes: 0, pca_outlines: true] },
                 { assert ofKind(m, 'pca').size() == 2 && ofKind(m, 'sample_distance').size() == 2 },
                 { assert ofKind(m, 'pca_batch_corrected') == [] },
                 { assert !m.warnings.any { it.contains('batch') } },
@@ -218,6 +219,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple(gold('vst_batch_corrected.tsv'), goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -263,6 +265,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = file('${genes}', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -316,6 +319,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS), COUNTS)}
                 input[1] = file('${genes}', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -343,6 +347,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -373,6 +378,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -399,6 +405,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -457,6 +464,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', "[ file('" + zero + "', checkIfExists: true), " + gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv') + ', ' + gold('batch_effect.deseq2.results.tsv') + ' ]')}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -491,6 +499,7 @@ nextflow_process {
                     file('${con}', checkIfExists: true),
                     [ file('${res}', checkIfExists: true), ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, ${gold('batch_effect.deseq2.results.tsv')} ], [] ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -518,6 +527,7 @@ nextflow_process {
                     file('${con}', checkIfExists: true),
                     [ ${gold('hND6_vs_mCherry.deseq2.results.tsv')}, ${gold('hND6_vs_mCherry_unadjusted.deseq2.results.tsv')}, file('${res}', checkIfExists: true) ], [] ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -539,6 +549,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -583,6 +594,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_PLAIN}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -626,6 +638,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_BATCH}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -683,6 +696,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_PLAIN}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -725,6 +739,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_PLAIN}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -767,6 +782,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_NO_RESULTS}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -819,6 +835,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_PLAIN}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -871,6 +888,7 @@ nextflow_process {
                 """
                 input[0] = ${JOIN_PLAIN}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -919,6 +937,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], file('${vst}', checkIfExists: true), [], file('${norm}', checkIfExists: true),
                     ${gold('sample_metadata.tsv')}, ${gold('contrasts.resolved.tsv')}, [], [] ]
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -943,6 +962,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -963,6 +983,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(['hND6_vs_mCherry', 'hND6_vs_mCherry_unadjusted']))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -987,6 +1008,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS).replace(' ]', ", file('" + extra + "', checkIfExists: true) ]"))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -1007,6 +1029,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -1020,6 +1043,131 @@ nextflow_process {
         }
     }
 
+    // ---------------------------------------------------------------------------------------
+    // PCA group outlines
+    // ---------------------------------------------------------------------------------------
+
+    test("PCA outlines - on by default, off with --pca_outlines false") {
+        // DE_PLOTS_REFERENCE (setup) draws with the default, DE_PLOTS with --pca_outlines false, on
+        // the same inputs: the PCA figures differ, the PCA tables and every other file do not
+        setup {
+            run("DE_PLOTS", alias: "DE_PLOTS_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = ${goldTuple(gold('vst_batch_corrected.tsv'), goldResults(GOLDEN_IDS))}
+                    input[1] = []
+                    input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--pca_outlines false'
+                reference_args = ''
+            }
+            process {
+                """
+                input[0] = ${goldTuple(gold('vst_batch_corrected.tsv'), goldResults(GOLDEN_IDS))}
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'SRP254919.de_plots'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def rm = ref ? MagicManifest.read(ref) : [params: [:], artifacts: []]
+            def pcaFiles = ['pca', 'pca_batch_corrected'].collectMany { s -> ["SRP254919.${s}.png".toString(), "SRP254919.${s}.pdf".toString()] }
+            def bytes = { Object dir, String rel -> new File(dir.toString(), rel).bytes }
+            def same = { String rel -> java.util.Arrays.equals(bytes(b, rel), bytes(ref, rel)) }
+            def otherFiles = structure(b).files.findAll { !(it in pcaFiles) && !it.endsWith('.pdf') && it != 'manifest.json' }
+            assertAll(
+                { assert process.success },
+                { assert ref != null },
+                { assert rm.params.pca_outlines == true && m.params.pca_outlines == false },
+                { assert commonProblems(b) == [] && commonProblems(ref) == [] },
+                { assert structure(b).files == structure(ref).files },
+                // the PCA images differ (outlines drawn only in the reference) ...
+                { assert ['pca', 'pca_batch_corrected'].every { s -> !same("SRP254919.${s}.png".toString()) } },
+                { assert ['pca', 'pca_batch_corrected'].every { s -> pngSize(new File(b.toString(), "SRP254919.${s}.png")) == [1050, 900] &&
+                    pngSize(new File(ref, "SRP254919.${s}.png")) == [1050, 900] } },
+                // ... while the PCA tables, every other table and every other PNG are the same bytes
+                { assert otherFiles.findAll { it.endsWith('.tsv') }.size() == 4 && otherFiles.every { same(it) } },
+                // both PDFs carry the axis percentages of the variance table
+                { assert ['pca', 'pca_batch_corrected'].every { s ->
+                    def variance = tsv("${b}/SRP254919.${s}.variance.tsv")
+                    def want = [['PC1', String.format('%.1f', variance[0].variance_percent as double)], ['PC2', String.format('%.1f', variance[1].variance_percent as double)]]
+                    pdfAxisPercents(new File("${b}/SRP254919.${s}.pdf")) == want && pdfAxisPercents(new File(ref, "SRP254919.${s}.pdf")) == want } },
+                // every manifest entry other than the PCA figures is the same
+                { assert m.artifacts.findAll { !(it.kind in ['pca', 'pca_batch_corrected']) } == rm.artifacts.findAll { !(it.kind in ['pca', 'pca_batch_corrected']) } },
+                { assert m.artifacts.collect { it.id } == rm.artifacts.collect { it.id } }
+            )
+        }
+    }
+
+    test("PCA outlines - groups of one and two samples") {
+        // --color_by grp on a copy of the golden metadata with a column grp: three samples in a, two
+        // in b, one in c; every group is outlined, and the task writes no R warning
+        def md
+        setup {
+            def lines = new File(goldPath('sample_metadata.tsv')).readLines()
+            def grp = ['a', 'a', 'a', 'b', 'b', 'c']
+            md = writeFile(launchDir, 'SRP254919.sample_metadata.tsv', ([lines[0] + '\tgrp'] + (1..6).collect { i -> lines[i] + '\t' + grp[i - 1] }).join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--color_by grp' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${gold('vst.tsv')}, [], ${gold('normalized_counts.tsv')}, file('${md}', checkIfExists: true),
+                    ${gold('contrasts.resolved.tsv')}, ${goldResults(GOLDEN_IDS)}, [] ]
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def err = new File(new File(b.toString()).parentFile, '.command.err').text
+            assertAll(
+                { assert process.success },
+                { assert tsv(md).collect { it.grp } == ['a', 'a', 'a', 'b', 'b', 'c'] },
+                { assert m.params.color_by == 'grp' && m.params.pca_outlines == true },
+                { assert ofKind(m, 'pca').size() == 2 },
+                { assert pngSize(new File(b.toString(), 'SRP254919.pca.png')) == [1050, 900] },
+                { assert !err.contains('Warning') },
+                { assert commonProblems(b) == [] }
+            )
+        }
+    }
+
+    test("PCA outlines - invalid value fails") {
+        when {
+            params { module_args = '--pca_outlines yes' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DE_PLOTS input error:') },
+                { assert out.contains('--pca_outlines') }
+            )
+        }
+    }
+
     test("golden - stub") {
         options "-stub"
         when {
@@ -1028,6 +1176,7 @@ nextflow_process {
                 """
                 input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
                 input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
                 """
             }
         }

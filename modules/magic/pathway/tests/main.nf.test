@@ -34,6 +34,7 @@ nextflow_process {
     def ID_RULES_MAPPED_FRACTION = 63.0d / 66.0d
     def ID_RULES_TOY_A_UNIVERSE  = '33'
     def CUSTOM_ENSEMBL_MAPPED_FRACTION = 96.0d / 691.0d
+    def ID_RULES_KEPT = 61
     def ALPHA_BAND_A = 0.6d
     def ALPHA_BAND_SIZE = '7'
     // ORA combinations below --ora_min_degs: one warning per contrast, database and
@@ -104,7 +105,87 @@ nextflow_process {
     // <db>/{tables,plots}/<prefix>.<cid>.<db>.<suffix> with id pathway.<kind>.<cid>.<db>[.<format>];
     // the folders are exactly the databases with a row; each folder holds the GSEA and ORA table of
     // every contrast; a table's db column is its folder; nothing else besides manifest.json
-    def SUFFIX = [gsea_table: 'gsea.tsv', ora_table: 'ora.tsv', gsea_curve: 'gsea_curves', gsea_dotplot: 'gsea_dotplot', ora_dotplot: 'ora_dotplot']
+    def SUFFIX = [gsea_table: 'gsea.tsv', ora_table: 'ora.tsv', gsea_ranking: 'gsea_ranking.tsv', gsea_members: 'gsea_members.tsv',
+                  gsea_curve: 'gsea_curves', gsea_dotplot: 'gsea_dotplot', ora_dotplot: 'ora_dotplot']
+    // GSEA data for figures, [] when every rule holds: every ranking holds unique gene_id values
+    // with finite statistics in non-increasing order; a contrast and database with GSEA rows has
+    // its ranking; one with significant GSEA sets has a members file naming exactly the sets of
+    // the dot plot (padj < alpha by padj, pvalue, gs_name, at most top_n), each with as many
+    // members as its size, every member in the ranking, and the running score computed from the
+    // two files reaching the es of the results table; without a significant set, no members file
+    def RANKING_HEADER = ['gene_id', 'gene_name', 'statistic']
+    def MEMBERS_HEADER = ['gs_name', 'gene_ids']
+    // fgsea's enrichment statistic (gseaParam 1) of the 1-based ranks `hits` in `stats`
+    def runningEs = { List stats, List hits ->
+        def h = hits.sort(false)
+        int n = stats.size()
+        int k = h.size()
+        def w = h.collect { Math.abs(stats[it - 1] as double) }
+        double total = w.sum() as double
+        double cum = 0d
+        double top = -Double.MAX_VALUE
+        double bottom = Double.MAX_VALUE
+        h.eachWithIndex { pos, i ->
+            double step = total == 0d ? 1d / k : (w[i] as double) / total
+            cum += step
+            double t = cum - ((pos as int) - (i + 1)) / (double) (n - k)
+            top = Math.max(top, t)
+            bottom = Math.min(bottom, t - step)
+        }
+        top > -bottom ? top : (top < -bottom ? bottom : 0d)
+    }
+    def gseaDataProblems = { Object bundle, Map m, String prefix ->
+        def p = []
+        double alpha = m.params.alpha as double
+        int topN = m.params.top_n as int
+        m.artifacts.findAll { it.kind == 'gsea_ranking' }.each { a ->
+            def f = "${bundle}/${a.path}"
+            def rows = tsv(f)
+            def st = rows.collect { num(it.statistic) }
+            if (headerOf(f) != RANKING_HEADER) p << "ranking header ${a.path}".toString()
+            if (rows.isEmpty()) p << "empty ranking ${a.path}".toString()
+            if (rows.collect { it.gene_id }.unique().size() != rows.size()) p << "duplicate gene_id in ${a.path}".toString()
+            if (st.any { it == null || it.isNaN() || it.isInfinite() }) p << "statistic not finite in ${a.path}".toString()
+            else if (st.size() > 1 && (0..<(st.size() - 1)).any { i -> st[i] < st[i + 1] }) p << "ranking out of order ${a.path}".toString()
+        }
+        m.metrics.contrasts.collect { it.contrast_id }.each { cid -> dbsOf(bundle).each { db ->
+            def results = tsv(gsea(bundle, prefix, cid, db))
+            def rankingFile = new File("${bundle}/${db}/tables/${prefix}.${cid}.${db}.gsea_ranking.tsv")
+            def membersFile = new File("${bundle}/${db}/tables/${prefix}.${cid}.${db}.gsea_members.tsv")
+            if (results && !rankingFile.isFile()) p << "no ranking for ${cid} in ${db}".toString()
+            def shown = results.findAll { num(it.padj) != null && num(it.padj) < alpha }
+                .sort(false) { x, y -> num(x.padj) <=> num(y.padj) ?: num(x.pvalue) <=> num(y.pvalue) ?: x.gs_name <=> y.gs_name }.take(topN)
+            if (!shown) {
+                if (membersFile.exists()) p << "members file without a significant set: ${cid} in ${db}".toString()
+                return
+            }
+            if (!membersFile.isFile() || !rankingFile.isFile()) {
+                p << "no members or ranking file for ${cid} in ${db}".toString()
+                return
+            }
+            if (headerOf(membersFile) != MEMBERS_HEADER) p << "members header ${membersFile.name}".toString()
+            def members = tsv(membersFile)
+            if (members.collect { it.gs_name } != shown.collect { it.gs_name }) p << "members sets of ${cid} in ${db}: ${members.collect { it.gs_name }}".toString()
+            def ranking = tsv(rankingFile)
+            def rankOf = [:]
+            ranking.eachWithIndex { r, i -> rankOf[r.gene_id] = i + 1 }
+            def stats = ranking.collect { num(it.statistic) }
+            members.each { row ->
+                def ids = row.gene_ids ? (row.gene_ids.split(',') as List) : []
+                def res = results.find { it.gs_name == row.gs_name }
+                if (res == null) return
+                if (ids.any { !rankOf.containsKey(it) }) {
+                    p << "member of ${row.gs_name} not in the ranking (${cid}, ${db})".toString()
+                    return
+                }
+                if (ids.size() != (res['size'] as int)) p << "${row.gs_name}: ${ids.size()} members, size ${res['size']} (${cid}, ${db})".toString()
+                double es = runningEs(stats, ids.collect { rankOf[it] })
+                double want = num(res.es)
+                if (Math.abs(es - want) > 1e-5 * Math.abs(want) + 1e-12) p << "${row.gs_name}: running score extreme ${es}, es ${want} (${cid}, ${db})".toString()
+            }
+        } }
+        p
+    }
     def layoutProblems = { Object bundle, Map m, String prefix ->
         def p = []
         def withRows = (tableFiles(bundle, 'gsea') + tableFiles(bundle, 'ora')).collectMany { f -> tsv(f).collect { it.db } }.unique().sort()
@@ -115,7 +196,7 @@ nextflow_process {
             def name = "${prefix}.${a.contrast_id}.${db}.${SUFFIX[a.kind]}" + (a.type == 'plot' ? ".${a.format}" : '')
             if (a.path != "${db}/${sub}/${name}".toString()) p << "path ${a.path}".toString()
             if (a.id != "pathway.${a.kind}.${a.contrast_id}.${db}".toString() + (a.type == 'plot' ? ".${a.format}" : '')) p << "id ${a.id} for ${a.path}".toString()
-            if (a.type == 'table' && tsv("${bundle}/${a.path}").any { it.db != db }) p << "db column of ${a.path}".toString()
+            if (a.kind in ['gsea_table', 'ora_table'] && tsv("${bundle}/${a.path}").any { it.db != db }) p << "db column of ${a.path}".toString()
         }
         def cids = m.metrics.contrasts.collect { it.contrast_id }
         dbsOf(bundle).each { db -> cids.each { c ->
@@ -123,7 +204,7 @@ nextflow_process {
         } }
         def listed = m.artifacts.collect { it.path } as Set
         files(bundle).findAll { it != 'manifest.json' && !listed.contains(it) }.each { p << "unlisted ${it}".toString() }
-        p
+        p + gseaDataProblems(bundle, m, prefix)
     }
     // snapshot content: file list, parsed manifest, tables (md5), versions; no PNG or PDF checksum
     def snap = { Object bundle, Object versions ->
@@ -146,6 +227,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -187,6 +269,13 @@ nextflow_process {
                 { assert plotFilesOk(b, m) },
                 { assert m.status != 'ok' || plots.any { it.kind in ['gsea_dotplot', 'ora_dotplot'] } },
                 { assert dotplotFormOk(m, 'SRP254919') },
+                // GSEA data for figures: a ranking per contrast and database folder (GSEA ran for every
+                // contrast), a members file wherever a GSEA dot plot is drawn; plain TSV tables
+                { assert GOLDEN_CONTRASTS.every { c -> dbsOf(b).every { db -> m.artifacts.any { it.kind == 'gsea_ranking' && it.contrast_id == c && it.id == "pathway.gsea_ranking.${c}.${db}".toString() } } } },
+                { assert m.artifacts.findAll { it.kind == 'gsea_members' }.collect { it.id.replace('.gsea_members.', '.gsea_dotplot.') + '.png' }.sort() ==
+                    m.artifacts.findAll { it.kind == 'gsea_dotplot' && it.format == 'png' }.collect { it.id }.sort() },
+                { assert m.artifacts.findAll { it.kind == 'gsea_members' }.size() > 0 },
+                { assert m.artifacts.findAll { it.kind in ['gsea_ranking', 'gsea_members'] }.every { it.type == 'table' && it.format == 'tsv' && it.section == 'pathway' } },
                 { assert snapshot(snap(b, process.out.versions)).match() }
             )
         }
@@ -201,6 +290,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -234,6 +324,7 @@ nextflow_process {
                 input[0] = [ [ id:'human_toy' ], ${HUMAN_TOY} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -246,7 +337,10 @@ nextflow_process {
                 { assert process.success },
                 { assert MagicManifest.validate(b) == [] },
                 { assert m.metrics.contrasts.collect { it.contrast_id } == ['treated_vs_control'] },
-                { assert files(b).findAll { it.contains('/tables/') } == dbsOf(b).collectMany { db -> ['gsea', 'ora'].collect { k -> "${db}/tables/human_toy.treated_vs_control.${db}.${k}.tsv".toString() } }.sort() },
+                // per database: the GSEA and ORA tables, the GSEA ranking, and the set members where a GSEA dot plot is drawn
+                { assert files(b).findAll { it.contains('/tables/') } == dbsOf(b).collectMany { db ->
+                    (['gsea', 'gsea_ranking', 'ora'] + (new File("${b}/${db}/plots/human_toy.treated_vs_control.${db}.gsea_dotplot.png").isFile() ? ['gsea_members'] : []))
+                        .collect { k -> "${db}/tables/human_toy.treated_vs_control.${db}.${k}.tsv".toString() } }.sort() },
                 { assert layoutProblems(b, m, 'human_toy') == [] },
                 { assert m.metrics.mapped_fraction > 0 },
                 { assert rows.size() >= 1 },
@@ -277,6 +371,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/custom_mouse.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -323,6 +418,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/custom_mouse_ensembl.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -358,6 +454,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -397,6 +494,13 @@ nextflow_process {
                 { assert !g.containsKey('TOY_B_SMALL') && !o.any { it.gs_name == 'TOY_B_SMALL' } },
                 // padj NA rows are outside the ORA universe
                 { assert o.findAll { it.db == 'toy_a' }.every { it.n_universe == ID_RULES_TOY_A_UNIVERSE } && o.any { it.db == 'toy_a' } },
+                // the ranking fgsea saw: the 61 kept genes, every one with a finite statistic, gene 1
+                // (stat 9) first; one identifier source, so both database folders hold the same ranking
+                { assert ['toy_a', 'toy_b'].every { db -> rowCount("${b}/${db}/tables/PRJ042.id_rules.${db}.gsea_ranking.tsv") == ID_RULES_KEPT } },
+                { assert new File("${b}/toy_a/tables/PRJ042.id_rules.toy_a.gsea_ranking.tsv").text == new File("${b}/toy_b/tables/PRJ042.id_rules.toy_b.gsea_ranking.tsv").text },
+                { assert tsv("${b}/toy_a/tables/PRJ042.id_rules.toy_a.gsea_ranking.tsv")[0].gene_name == 'TOYGENE1' },
+                { assert tsv("${b}/toy_a/tables/PRJ042.id_rules.toy_a.gsea_ranking.tsv").collect { it.gene_name }.containsAll(['TOYGENE5', 'TOYGENE7', 'TOYGENE61']) },
+                { assert !tsv("${b}/toy_a/tables/PRJ042.id_rules.toy_a.gsea_ranking.tsv").any { it.gene_name in ['TOYGENE5_LOW', 'TOYGENE7_ENS', 'toygene62'] } },
                 { assert snapshot(snap(b, process.out.versions)).match() }
             )
         }
@@ -411,6 +515,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/nomatch.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -439,6 +544,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -469,6 +575,7 @@ nextflow_process {
                     input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                     input[1] = []
                     input[2] = []
+                    input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                     """
                 }
             }
@@ -481,6 +588,7 @@ nextflow_process {
                     ${GOLDEN} + [ file('${moduleTestDir}/fixtures/SRP254919.all_na.deseq2.results.tsv', checkIfExists: true) ] ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -502,6 +610,8 @@ nextflow_process {
                 { assert dbsOf(b).every { db -> rowCount(gsea(b, 'SRP254919', 'all_na', db)) == 0 && rowCount(ora(b, 'SRP254919', 'all_na', db)) == 0 } },
                 { assert allNa.top_pathways == [] },
                 { assert m.warnings.contains('gsea_skipped_no_finite_statistic:all_na') },
+                // GSEA did not run for all_na: no ranking and no members file
+                { assert !m.artifacts.any { it.contrast_id == 'all_na' && it.kind in ['gsea_ranking', 'gsea_members'] } },
                 { assert ref != null },
                 { assert dbsOf(b) == dbsOf(ref) },
                 { assert GOLDEN_CONTRASTS.every { c -> dbsOf(ref).every { db ->
@@ -523,6 +633,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -551,6 +662,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -574,6 +686,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -599,6 +712,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], [] ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -633,6 +747,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], [] ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -659,6 +774,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], [] ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -682,6 +798,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/alpha_band.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -717,6 +834,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -739,6 +857,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/bad_key_db', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -762,6 +881,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -794,6 +914,7 @@ nextflow_process {
                 input[0] = [ [ id:'PRJ042' ], file('${moduleTestDir}/fixtures/PRJ042.id_rules.deseq2.results.tsv', checkIfExists: true) ]
                 input[1] = file('${moduleTestDir}/fixtures/mini_db', checkIfExists: true)
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -824,6 +945,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
                 input[1] = []
                 input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }
@@ -857,6 +979,7 @@ nextflow_process {
                 input[0] = [ [ id:'SRP254919' ], [ file('${zero}', checkIfExists: true) ] ]
                 input[1] = []
                 input[2] = file('${moduleTestDir}/fixtures/custom_mouse.gmt', checkIfExists: true)
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
                 """
             }
         }

@@ -32,6 +32,9 @@ description: |
   bundled table is used with a `--score` below its floor (400): lower scores are not in it.
   `metrics.mapped_fraction` is the share of distinct selected `gene_id`s, pooled over contrasts,
   that mapped to a node (`null` when no gene was selected).
+  Figure code: the networks are drawn by the plotting function of
+  `assets/magic_string_ppi_plots.R`, staged as the input `figure_code`, which stage notebooks
+  source too.
 keywords:
   - rna-seq
   - differential expression
@@ -75,6 +78,12 @@ input:
         Optional (`[]` for the bundled STRING v12.0 table of `--species`): a directory holding
         `edges.tsv.gz` (`ensembl_gene_a`, `ensembl_gene_b`, `combined_score`) and `nodes.tsv.gz`
         (`string_id`, `ensembl_gene`, `gene_symbol`)
+  - figure_code:
+      type: file
+      description: |
+        The figure-code file `assets/magic_string_ppi_plots.R` of this module, passed by the caller.
+        The template sources it and draws every network with its function.
+      pattern: "magic_string_ppi_plots.R"
 output:
   bundle:
     - - meta:

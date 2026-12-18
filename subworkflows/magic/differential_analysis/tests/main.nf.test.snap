@@ -1,266 +1,127 @@
 {
     "two cohorts, all on - stub": {
         "content": [
-            {
-                "0": [
+            [
+                [
+                    {
+                        "id": "cohort_A",
+                        "subset": "alpha"
+                    },
                     [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
                         [
+                            "manifest.json:md5,c41f1eda9733ea2e1abc3029f597da53"
+                        ],
+                        [
+                            "cohort_A.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "manifest.json:md5,adaaeacf69a13666ae7ca43a82d409b6",
                             [
-                                "manifest.json:md5,c41f1eda9733ea2e1abc3029f597da53"
-                            ],
-                            [
-                                "cohort_A.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                "manifest.json:md5,adaaeacf69a13666ae7ca43a82d409b6",
-                                [
-                                    "cohort_A.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                                ]
-                            ],
-                            [
-                                "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
-                            ],
-                            [
-                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177"
-                            ],
-                            [
-                                "manifest.json:md5,006f43358f494ced398b39a695ef5478"
-                            ],
-                            [
-                                "manifest.json:md5,21c906abfcbde9e4347173ae0b46e8c7"
+                                "cohort_A.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_A.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                             ]
-                        ]
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
+                        ],
                         [
+                            "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
+                        ],
+                        [
+                            "manifest.json:md5,0471a70077c54fcb643cefd7e7969177"
+                        ],
+                        [
+                            "manifest.json:md5,006f43358f494ced398b39a695ef5478"
+                        ],
+                        [
+                            "manifest.json:md5,21c906abfcbde9e4347173ae0b46e8c7"
+                        ]
+                    ]
+                ],
+                [
+                    {
+                        "id": "cohort_B",
+                        "subset": "beta"
+                    },
+                    [
+                        [
+                            "manifest.json:md5,244a477624363a02ebaffae7505b40d8"
+                        ],
+                        [
+                            "cohort_B.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
+                            "manifest.json:md5,ee124948871423339e620cd7b19055e9",
                             [
-                                "manifest.json:md5,244a477624363a02ebaffae7505b40d8"
-                            ],
-                            [
-                                "cohort_B.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                "manifest.json:md5,ee124948871423339e620cd7b19055e9",
-                                [
-                                    "cohort_B.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                                ]
-                            ],
-                            [
-                                "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
-                            ],
-                            [
-                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505"
-                            ],
-                            [
-                                "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
-                            ],
-                            [
-                                "manifest.json:md5,6d227c6a7964e716de4e9522f94ea790"
+                                "cohort_B.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                                "cohort_B.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                             ]
-                        ]
-                    ]
-                ],
-                "1": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
-                        "cohort_A.html:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
-                        "cohort_B.html:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ]
-                ],
-                "2": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
+                        ],
                         [
-                            "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                        ]
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
+                            "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
+                        ],
                         [
-                            "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                        ]
-                    ]
-                ],
-                "3": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
-                        "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
-                        "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ]
-                ],
-                "bundles": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
+                            "manifest.json:md5,379322d73e933e35c790a0fa680c1505"
+                        ],
                         [
-                            [
-                                "manifest.json:md5,c41f1eda9733ea2e1abc3029f597da53"
-                            ],
-                            [
-                                "cohort_A.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                "manifest.json:md5,adaaeacf69a13666ae7ca43a82d409b6",
-                                [
-                                    "cohort_A.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_A.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                                ]
-                            ],
-                            [
-                                "manifest.json:md5,cd7487928ff0b11a7a5dd977ac2b2ce7"
-                            ],
-                            [
-                                "manifest.json:md5,0471a70077c54fcb643cefd7e7969177"
-                            ],
-                            [
-                                "manifest.json:md5,006f43358f494ced398b39a695ef5478"
-                            ],
-                            [
-                                "manifest.json:md5,21c906abfcbde9e4347173ae0b46e8c7"
-                            ]
-                        ]
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
+                            "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
+                        ],
                         [
-                            [
-                                "manifest.json:md5,244a477624363a02ebaffae7505b40d8"
-                            ],
-                            [
-                                "cohort_B.dds.rds:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                "manifest.json:md5,ee124948871423339e620cd7b19055e9",
-                                [
-                                    "cohort_B.contrasts.resolved.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.de_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.normalized_counts.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.sample_metadata.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.size_factors.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
-                                    "cohort_B.vst_batch_corrected.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                                ]
-                            ],
-                            [
-                                "manifest.json:md5,c5e8fe48aa429a84200270daca0d0e9b"
-                            ],
-                            [
-                                "manifest.json:md5,379322d73e933e35c790a0fa680c1505"
-                            ],
-                            [
-                                "manifest.json:md5,50fd69adb8406f66ce47a2dd7261e388"
-                            ],
-                            [
-                                "manifest.json:md5,6d227c6a7964e716de4e9522f94ea790"
-                            ]
+                            "manifest.json:md5,6d227c6a7964e716de4e9522f94ea790"
                         ]
-                    ]
-                ],
-                "report": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
-                        "cohort_A.html:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
-                        "cohort_B.html:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ]
-                ],
-                "results": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
-                        [
-                            "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                        ]
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
-                        [
-                            "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                        ]
-                    ]
-                ],
-                "vst": [
-                    [
-                        {
-                            "id": "cohort_A",
-                            "subset": "alpha"
-                        },
-                        "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
-                    ],
-                    [
-                        {
-                            "id": "cohort_B",
-                            "subset": "beta"
-                        },
-                        "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ]
-            }
+            ],
+            [
+                [
+                    {
+                        "id": "cohort_A",
+                        "subset": "alpha"
+                    },
+                    [
+                        "cohort_A.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                [
+                    {
+                        "id": "cohort_B",
+                        "subset": "beta"
+                    },
+                    [
+                        "cohort_B.stub.deseq2.results.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "cohort_A",
+                        "subset": "alpha"
+                    },
+                    "cohort_A.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                [
+                    {
+                        "id": "cohort_B",
+                        "subset": "beta"
+                    },
+                    "cohort_B.vst.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ]
+            ],
+            [
+                "magic_de_plots.R",
+                "magic_gsva_plots.R",
+                "magic_pathway_plots.R",
+                "magic_string_ppi_plots.R",
+                "magic_wgcna_plots.R"
+            ]
         ],
-        "timestamp": "2026-12-10T21:44:12.978637259",
+        "timestamp": "2026-12-18T01:59:45.972967037",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -310,7 +171,8 @@
                             "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
-                            "n_requested_genes": 0
+                            "n_requested_genes": 0,
+                            "pca_outlines": true
                         },
                         "artifacts": [
                             {
@@ -322,7 +184,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.pca.pdf",
@@ -333,7 +195,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.sample_distance.png",
@@ -654,6 +516,7 @@
                 "SRP254919.pathway": {
                     "files": [
                         "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv",
+                        "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv",
                         "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.ora.tsv",
                         "manifest.json"
                     ],
@@ -663,6 +526,12 @@
                             "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
                             "rows": 3,
                             "first_column_md5": "892855c085bc9f0b712cd4dd4f4c7b0b"
+                        },
+                        {
+                            "file": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv",
+                            "header": "gene_id\tgene_name\tstatistic",
+                            "rows": 578,
+                            "first_column_md5": "23e3154fb9b637bfc167117a5b1c6b40"
                         },
                         {
                             "file": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.ora.tsv",
@@ -713,6 +582,17 @@
                                 "contrast_id": "hND6_vs_mCherry",
                                 "title": "ORA results (hallmark)",
                                 "caption": "hND6_vs_mCherry, hallmark: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                            },
+                            {
+                                "id": "pathway.gsea_ranking.hND6_vs_mCherry.hallmark",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "hallmark/tables/SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv",
+                                "section": "pathway",
+                                "kind": "gsea_ranking",
+                                "contrast_id": "hND6_vs_mCherry",
+                                "title": "GSEA ranking (hallmark)",
+                                "caption": "hND6_vs_mCherry, hallmark: the mapped genes with a finite ranking statistic in the order given to fgsea (the Wald statistic, highest first; ties by gene identifier), one row per ranked gene; statistic is the ranking statistic."
                             }
                         ],
                         "metrics": {
@@ -735,7 +615,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-14T02:35:31.27690833",
+        "timestamp": "2026-12-18T01:48:40.122634464",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -785,7 +665,8 @@
                             "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
-                            "n_requested_genes": 0
+                            "n_requested_genes": 0,
+                            "pca_outlines": true
                         },
                         "artifacts": [
                             {
@@ -797,7 +678,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.pca.pdf",
@@ -808,7 +689,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.sample_distance.png",
@@ -1200,6 +1081,7 @@
                 "cohort_A.pathway": {
                     "files": [
                         "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
+                        "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea_ranking.tsv",
                         "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
                         "manifest.json"
                     ],
@@ -1209,6 +1091,12 @@
                             "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
                             "rows": 1,
                             "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea_ranking.tsv",
+                            "header": "gene_id\tgene_name\tstatistic",
+                            "rows": 467,
+                            "first_column_md5": "71ae6b9bbbfdae91cb68a083ac94c073"
                         },
                         {
                             "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
@@ -1259,6 +1147,17 @@
                                 "contrast_id": "treated_vs_control",
                                 "title": "ORA results (hallmark)",
                                 "caption": "treated_vs_control, hallmark: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                            },
+                            {
+                                "id": "pathway.gsea_ranking.treated_vs_control.hallmark",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea_ranking.tsv",
+                                "section": "pathway",
+                                "kind": "gsea_ranking",
+                                "contrast_id": "treated_vs_control",
+                                "title": "GSEA ranking (hallmark)",
+                                "caption": "treated_vs_control, hallmark: the mapped genes with a finite ranking statistic in the order given to fgsea (the Wald statistic, highest first; ties by gene identifier), one row per ranked gene; statistic is the ranking statistic."
                             }
                         ],
                         "metrics": {
@@ -1400,7 +1299,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-14T02:34:53.352117512",
+        "timestamp": "2026-12-18T01:48:13.678448505",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1450,7 +1349,8 @@
                             "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
-                            "n_requested_genes": 0
+                            "n_requested_genes": 0,
+                            "pca_outlines": true
                         },
                         "artifacts": [
                             {
@@ -1462,7 +1362,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.pca.pdf",
@@ -1473,7 +1373,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.sample_distance.png",
@@ -1865,6 +1765,7 @@
                 "cohort_A.pathway": {
                     "files": [
                         "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea.tsv",
+                        "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea_ranking.tsv",
                         "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
                         "manifest.json"
                     ],
@@ -1874,6 +1775,12 @@
                             "header": "contrast_id\tdb\tgs_name\tsize\tes\tnes\tpvalue\tpadj\tdirection\tleading_edge",
                             "rows": 1,
                             "first_column_md5": "91dc7e3eba8aaf765dc144a02d5f4f2e"
+                        },
+                        {
+                            "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea_ranking.tsv",
+                            "header": "gene_id\tgene_name\tstatistic",
+                            "rows": 467,
+                            "first_column_md5": "71ae6b9bbbfdae91cb68a083ac94c073"
                         },
                         {
                             "file": "hallmark/tables/cohort_A.treated_vs_control.hallmark.ora.tsv",
@@ -1924,6 +1831,17 @@
                                 "contrast_id": "treated_vs_control",
                                 "title": "ORA results (hallmark)",
                                 "caption": "treated_vs_control, hallmark: clusterProfiler::enricher on up, down and all DEGs (padj < 0.05; up: log2FoldChange > 0, down: log2FoldChange < 0, all: up and down together) against the mapped genes with a non-NA padj; a DEG list is tested in a database only when at least 25 of its genes are in that database's gene sets (counted per database; n_query); the background is limited to universe genes found in at least one set of the database; sets of 10 to 500 genes; padj is Benjamini-Hochberg within one contrast, database and direction."
+                            },
+                            {
+                                "id": "pathway.gsea_ranking.treated_vs_control.hallmark",
+                                "type": "table",
+                                "format": "tsv",
+                                "path": "hallmark/tables/cohort_A.treated_vs_control.hallmark.gsea_ranking.tsv",
+                                "section": "pathway",
+                                "kind": "gsea_ranking",
+                                "contrast_id": "treated_vs_control",
+                                "title": "GSEA ranking (hallmark)",
+                                "caption": "treated_vs_control, hallmark: the mapped genes with a finite ranking statistic in the order given to fgsea (the Wald statistic, highest first; ties by gene identifier), one row per ranked gene; statistic is the ranking statistic."
                             }
                         ],
                         "metrics": {
@@ -2065,7 +1983,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-14T02:35:12.725808821",
+        "timestamp": "2026-12-18T01:48:27.48372933",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -2109,7 +2027,8 @@
                             "lfc_threshold": 0,
                             "top_n": 20,
                             "color_by": "condition",
-                            "n_requested_genes": 0
+                            "n_requested_genes": 0,
+                            "pca_outlines": true
                         },
                         "artifacts": [
                             {
@@ -2121,7 +2040,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.pca.pdf",
@@ -2132,7 +2051,7 @@
                                 "kind": "pca",
                                 "contrast_id": null,
                                 "title": "PCA",
-                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition."
+                                "caption": "First two principal components of the VST matrix (the 500 most variable genes, centred, not scaled), coloured by condition. Outlines enclose the samples of each condition group."
                             },
                             {
                                 "id": "de_plots.sample_distance.png",
@@ -2565,7 +2484,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-14T02:36:28.581599447",
+        "timestamp": "2026-12-18T01:49:21.90219942",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
