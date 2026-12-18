@@ -11,7 +11,6 @@
 # intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
 options(warn = 1, stringsAsFactors = FALSE)
 
 suppressPackageStartupMessages({
@@ -75,7 +74,8 @@ tokens <- if (args_text == "") character(0) else strsplit(trimws(args_text), "[[
 option_list <- list(
     make_option("--min_samples",   type = "character", default = "12"),
     make_option("--top_var_genes", type = "character", default = "5000"),
-    make_option("--traits",        type = "character", default = NA_character_)
+    make_option("--traits",        type = "character", default = NA_character_),
+    make_option("--seed",          type = "character", default = "42")
 )
 parsed <- tryCatch(
     parse_args(OptionParser(option_list = option_list, add_help_option = FALSE),
@@ -96,6 +96,9 @@ parse_integer <- function(name, lower) {
 }
 min_samples   <- parse_integer("min_samples", 1L)
 top_var_genes <- parse_integer("top_var_genes", 1L)
+# seed of the random state, of the soft-threshold fit and of the module detection
+seed          <- parse_integer("seed", 0L)
+set.seed(seed)
 traits_text   <- opt[["traits"]]
 if (figure_code == "") input_error("no figure-code file was given (magic_wgcna_plots.R from the module's assets)")
 source(figure_code)
@@ -179,6 +182,7 @@ finish <- function(status, status_reason) {
             min_samples = min_samples,
             top_var_genes = top_var_genes,
             traits = traits_text,
+            seed = seed,
             network_type = NETWORK_TYPE,
             min_module_size = MIN_MODULE_SIZE,
             merge_cut_height = MERGE_CUT_HEIGHT,
@@ -245,7 +249,7 @@ if (n_genes_used < MIN_GENES) {
 # ---------------------------------------------------------------------------------------------
 # 3. Soft threshold
 # ---------------------------------------------------------------------------------------------
-set.seed(1)
+set.seed(seed)
 sft_output <- utils::capture.output(
     sft <- WGCNA::pickSoftThreshold(dat, networkType = NETWORK_TYPE, powerVector = POWER_VECTOR,
                                     RsquaredCut = RSQUARED_CUT, verbose = 0)
@@ -292,11 +296,11 @@ add_artifact("soft_threshold_table", soft_path, "table", "tsv", "Soft-threshold 
 # 4. Modules
 # ---------------------------------------------------------------------------------------------
 cor <- WGCNA::cor
-set.seed(1)
+set.seed(seed)
 net <- WGCNA::blockwiseModules(
     dat, power = power, networkType = NETWORK_TYPE, TOMType = TOM_TYPE, corType = "pearson",
     minModuleSize = MIN_MODULE_SIZE, mergeCutHeight = MERGE_CUT_HEIGHT, deepSplit = DEEP_SPLIT,
-    numericLabels = TRUE, saveTOMs = FALSE, randomSeed = 1, maxBlockSize = n_genes_used + 1L,
+    numericLabels = TRUE, saveTOMs = FALSE, randomSeed = seed, maxBlockSize = n_genes_used + 1L,
     nThreads = cpus, verbose = 0)
 rm(cor)
 labels <- as.integer(net[["colors"]])

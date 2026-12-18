@@ -42,7 +42,8 @@ description: |
   `--ora_min_degs` (25; per contrast, database and direction, an ORA list with fewer genes in
   that database's sets (the query size `n_query`) is not tested and is recorded as the warning
   `ora_skipped_few_degs:<contrast_id>:<db_key>:<direction>`; 0 disables the rule)
-  and `--gmt_id_type` (`symbol` or `ensembl`; default `symbol`). An empty `results` list gives a
+  `--gmt_id_type` (`symbol` or `ensembl`; default `symbol`) and `--seed` (42; an integer >= 0,
+  set before each GSEA run, whose p-values come from random gene sets). An empty `results` list gives a
   `skipped` / `no_contrasts` bundle.
 keywords:
   - rna-seq

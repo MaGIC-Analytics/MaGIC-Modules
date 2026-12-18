@@ -35,6 +35,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "ensembl",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -98,7 +99,7 @@
                 "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
             ]
         ],
-        "timestamp": "2026-12-08T17:18:27.689738092",
+        "timestamp": "2026-12-18T05:31:27.919475135",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -140,6 +141,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "custom",
                         "msigdb_release": null
                     },
@@ -203,7 +205,7 @@
                 "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
             ]
         ],
-        "timestamp": "2026-12-08T17:19:01.355636212",
+        "timestamp": "2026-12-18T05:32:03.16010955",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -322,6 +324,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -550,7 +553,7 @@
                 "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
             ]
         ],
-        "timestamp": "2026-12-08T17:17:52.92324954",
+        "timestamp": "2026-12-18T05:30:51.150397558",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -600,6 +603,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "custom",
                         "msigdb_release": null
                     },
@@ -696,7 +700,7 @@
                 "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
             ]
         ],
-        "timestamp": "2026-12-08T17:18:04.790358394",
+        "timestamp": "2026-12-18T05:31:04.189240719",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -725,6 +729,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -745,7 +750,7 @@
                 "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
             ]
         ],
-        "timestamp": "2026-12-08T17:18:48.977152155",
+        "timestamp": "2026-12-18T05:31:51.888374821",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -787,6 +792,7 @@
                         "min_size": 5,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -850,7 +856,7 @@
                 "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
             ]
         ],
-        "timestamp": "2026-12-08T17:17:30.998262419",
+        "timestamp": "2026-12-18T05:30:22.41958131",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -892,6 +898,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "custom",
                         "msigdb_release": null
                     },
@@ -955,7 +962,7 @@
                 "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
             ]
         ],
-        "timestamp": "2026-12-08T17:18:16.558330549",
+        "timestamp": "2026-12-18T05:31:15.91448031",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -997,6 +1004,7 @@
                         "min_size": 5,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -1060,7 +1068,7 @@
                 "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
             ]
         ],
-        "timestamp": "2026-12-08T17:17:40.848265258",
+        "timestamp": "2026-12-18T05:30:34.560229337",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1094,6 +1102,7 @@
                         "min_size": 900,
                         "max_size": 1000,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -1124,7 +1133,7 @@
                 "versions.yml:md5,478f9b24c659ddb5895ba6b5bebb88e2"
             ]
         ],
-        "timestamp": "2026-12-08T17:18:45.875034828",
+        "timestamp": "2026-12-18T05:31:48.705794488",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1158,6 +1167,7 @@
                         "min_size": 10,
                         "max_size": 500,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -1188,7 +1198,7 @@
                 "versions.yml:md5,88790cd8faa5f169687aa70c6e1bffb0"
             ]
         ],
-        "timestamp": "2026-12-08T17:18:36.975487415",
+        "timestamp": "2026-12-18T05:31:38.539296639",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

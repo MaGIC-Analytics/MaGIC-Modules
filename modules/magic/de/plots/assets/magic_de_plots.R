@@ -29,6 +29,7 @@
 #   de_draw_venn          Venn diagram of DEG sets (ggplot2)
 #   de_draw_upset         UpSet plot of DEG sets (UpSetR object; print draws it)
 #   de_with_seed          evaluate an expression with a fixed seed, leaving the random state as found
+#   de_repel_iterations   iteration bound of the label placing for a number of labels
 #
 # DEG rule: padj < alpha, log2FoldChange neither NA nor 0, and |log2FoldChange| >= lfc_threshold;
 # up = DEG with log2FoldChange > 0, down = DEG with log2FoldChange < 0.
@@ -38,6 +39,16 @@ DE_SHAPES <- c(16, 17, 15, 18, 8, 3, 4, 0, 1, 2, 5, 6)
 DE_PLOTLY_SYMBOLS <- c("circle", "triangle-up", "square", "diamond", "asterisk-open", "cross-thin-open", "x-thin-open",
                        "square-open", "circle-open", "triangle-up-open", "diamond-open", "triangle-down-open")
 DE_DIRECTION_COLOURS <- c(up = "#B2182B", down = "#2166AC", "not significant" = "grey70")
+
+# Label placing (ggrepel) runs without its time limit, so the labels land in the same place on
+# every run whatever the load of the machine. Its iterations are bounded by a fixed amount of
+# work instead: each iteration compares every pair of labels, so n labels get
+# floor(work / n^2) iterations, at most 10000 (ggrepel's default) and at least 1. With the
+# default work of 1e8, up to 100 labels get the full 10000 iterations.
+DE_REPEL_WORK <- 1e8
+de_repel_iterations <- function(n_labels, work = DE_REPEL_WORK) {
+    as.integer(max(1, min(10000, floor(work / max(1, n_labels)^2))))
+}
 
 # ---- colours ----------------------------------------------------------------------------------
 
@@ -164,10 +175,12 @@ de_pca_outlines <- function(pc1, pc2, groups) {
 
 # Static PCA (ggplot2; returns the plot). `scores`: the scores table (columns sample, PC1 and, when
 # there is more than one component, PC2); `percent`: variance explained per component. Points are
-# coloured by the first colour variable and shaped by the second; sample labels up to 30 samples.
+# coloured by the first colour variable and shaped by the second; sample labels up to 30 samples,
+# placed with `seed`.
 # With outlines = TRUE and a colour variable, every group of the colour variable is outlined in
 # its colour under the points; without a colour variable nothing is outlined.
-de_draw_pca <- function(scores, percent, title, metadata, color_by = character(0), outlines = TRUE, palettes = DE_PALETTES) {
+de_draw_pca <- function(scores, percent, title, metadata, color_by = character(0), outlines = TRUE, palettes = DE_PALETTES,
+                        seed = 42L) {
     pc2 <- if ("PC2" %in% names(scores)) scores[["PC2"]] else rep(0, nrow(scores))
     df <- data.frame(sample = scores[["sample"]], PC1 = scores[["PC1"]], PC2 = pc2)
     if (length(color_by) >= 1) {
@@ -194,8 +207,9 @@ de_draw_pca <- function(scores, percent, title, metadata, color_by = character(0
     if (length(color_by) >= 1) p <- p + ggplot2::scale_colour_manual(values = de_level_colours(metadata[[color_by[1]]], 1L, palettes), name = color_by[1], drop = TRUE)
     if (length(color_by) >= 2) p <- p + ggplot2::scale_shape_manual(values = rep(DE_SHAPES, length.out = length(shape_levels)), name = color_by[2], drop = TRUE)
     if (nrow(df) <= 30) {
-        p <- p + ggrepel::geom_text_repel(ggplot2::aes(label = .data[["sample"]]), size = 3.2, seed = 1, max.overlaps = Inf,
-                                          box.padding = 0.4, min.segment.length = 0)
+        p <- p + ggrepel::geom_text_repel(ggplot2::aes(label = .data[["sample"]]), size = 3.2, seed = seed, max.overlaps = Inf,
+                                          box.padding = 0.4, min.segment.length = 0,
+                                          max.time = Inf, max.iter = de_repel_iterations(nrow(df)))
     }
     axis <- de_pca_axis_titles(percent)
     p + ggplot2::labs(title = title, x = axis[["x"]], y = axis[["y"]]) +
@@ -315,8 +329,9 @@ de_volcano_frame <- function(res) {
 }
 
 # Static volcano plot of a prepared results table (ggplot2; returns the plot): unshrunk log2 fold
-# change against -log10 padj, every gene with a padj; the genes of `label_ids` labelled by name.
-de_draw_volcano <- function(res, cid, label_ids, alpha, lfc_threshold, colours = DE_DIRECTION_COLOURS) {
+# change against -log10 padj, every gene with a padj; the genes of `label_ids` labelled by name,
+# the labels placed with `seed`.
+de_draw_volcano <- function(res, cid, label_ids, alpha, lfc_threshold, colours = DE_DIRECTION_COLOURS, seed = 42L) {
     df <- de_volcano_frame(res)
     df[["class"]] <- factor(ifelse(df[["is_deg"]] & df[["lfc"]] > 0, "up", ifelse(df[["is_deg"]] & df[["lfc"]] < 0, "down", "not significant")),
                             levels = c("up", "down", "not significant"))
@@ -336,8 +351,9 @@ de_draw_volcano <- function(res, cid, label_ids, alpha, lfc_threshold, colours =
         ggplot2::theme_bw(base_size = 12) + ggplot2::theme(plot.title = ggplot2::element_text(face = "bold"), legend.position = "top")
     labelled <- df[df[["gene_id"]] %in% label_ids, , drop = FALSE]
     if (nrow(labelled) > 0) {
-        p <- p + ggrepel::geom_text_repel(data = labelled, ggplot2::aes(label = .data[["gene_name"]]), size = 3, seed = 1,
-                                          max.overlaps = Inf, min.segment.length = 0, box.padding = 0.35)
+        p <- p + ggrepel::geom_text_repel(data = labelled, ggplot2::aes(label = .data[["gene_name"]]), size = 3, seed = seed,
+                                          max.overlaps = Inf, min.segment.length = 0, box.padding = 0.35,
+                                          max.time = Inf, max.iter = de_repel_iterations(nrow(labelled)))
     }
     if (nrow(df) == 0) p <- p + ggplot2::annotate("text", x = 0, y = top_y / 2, label = "no gene with an adjusted p-value")
     p
@@ -363,7 +379,7 @@ de_with_seed <- function(seed, expr) {
 # drawn, and of the other genes at most `background_points`: a sample that depends only on the
 # input and `seed` (the caller's random state is left as found). No gene is labelled; the hover
 # text gives gene name, log2 fold change and adjusted p-value.
-de_volcano_plotly <- function(res, cid, alpha, lfc_threshold, background_points = 2000L, seed = 1L,
+de_volcano_plotly <- function(res, cid, alpha, lfc_threshold, background_points = 2000L, seed = 42L,
                               colours = DE_DIRECTION_COLOURS, height = 520, font_family = NULL) {
     esc <- function(x) htmltools::htmlEscape(as.character(x))
     df <- de_volcano_frame(res)
@@ -444,8 +460,8 @@ de_draw_heatmap <- function(mat, genes, samples, labels, title, annotation = NUL
 # gene IDs), `labels` gene names (a name used twice gets its gene ID added), `group` the group of
 # each sample (a factor), `colours` per group level. One panel per gene, five per row, log10
 # scale with the pseudocount added; box-and-whisker per group (quartiles, median, whiskers to
-# 1.5 x IQR) without outlier points, every sample as a jittered point (fixed seed).
-de_draw_expression <- function(values, labels, group, variable, colours, title, pseudocount = 0.5) {
+# 1.5 x IQR) without outlier points, every sample as a jittered point (jitter drawn with `seed`).
+de_draw_expression <- function(values, labels, group, variable, colours, title, pseudocount = 0.5, seed = 42L) {
     genes <- rownames(values)
     duplicated_label <- labels %in% labels[duplicated(labels)]
     labels[duplicated_label] <- paste0(labels[duplicated_label], " (", genes[duplicated_label], ")")
@@ -456,7 +472,7 @@ de_draw_expression <- function(values, labels, group, variable, colours, title, 
         value = as.vector(values) + pseudocount)
     ggplot2::ggplot(df, ggplot2::aes(x = .data[["group"]], y = .data[["value"]], colour = .data[["group"]])) +
         ggplot2::geom_boxplot(ggplot2::aes(fill = .data[["group"]]), outlier.shape = NA, width = 0.6, alpha = 0.2, linewidth = 0.5) +
-        ggplot2::geom_point(position = ggplot2::position_jitter(width = 0.15, height = 0, seed = 1), size = 2) +
+        ggplot2::geom_point(position = ggplot2::position_jitter(width = 0.15, height = 0, seed = seed), size = 2) +
         ggplot2::scale_colour_manual(values = colours, name = variable, drop = FALSE) +
         ggplot2::scale_fill_manual(values = colours, name = variable, drop = FALSE) +
         ggplot2::scale_y_log10() +

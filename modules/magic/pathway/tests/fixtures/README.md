@@ -134,6 +134,6 @@ One set, `ALPHA_BAND`, of the golden genes with `0.05 <= padj < A` and
 - Set size **7**: `Gm4737` (padj 0.0949), `Prg2` and `Pou2af1` (0.2279), `Tac1` (0.5020), `Syt6`,
   `Ighm` and `Gm15651` (0.5276).
 - Combination of test 16 whose smallest `padj` lies in `[0.05, A)`: contrast `batch_effect`,
-  database `hallmark`, method GSEA, smallest `padj` 0.112405 (`HALLMARK_INFLAMMATORY_RESPONSE`);
+  database `hallmark`, method GSEA, smallest `padj` 0.171347 (`HALLMARK_INFLAMMATORY_RESPONSE`);
   its dot plot `plots/SRP254919.batch_effect.hallmark.gsea_dotplot.{png,pdf}` is drawn only
   because the set cut is `--alpha`.

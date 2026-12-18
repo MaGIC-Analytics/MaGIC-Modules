@@ -25,7 +25,6 @@
 # anchor come from intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
 options(warn = 1, stringsAsFactors = FALSE, mc.cores = 1L)
 
 TAB    <- intToUtf8(9L)
@@ -86,7 +85,7 @@ quietly <- function(expr, what) {
 # ---------------------------------------------------------------------------------------------
 # Options (ext.args): --key value pairs only
 # ---------------------------------------------------------------------------------------------
-KNOWN_OPTIONS <- c("species", "dbs", "rank", "alpha", "lfc_threshold", "min_size", "max_size", "top_n", "ora_min_degs", "gmt_id_type")
+KNOWN_OPTIONS <- c("species", "dbs", "rank", "alpha", "lfc_threshold", "min_size", "max_size", "top_n", "ora_min_degs", "gmt_id_type", "seed")
 tokens <- if (args_text == "") character(0) else strsplit(trimws(args_text), "[[:space:]]+")[[1]]
 opt <- list()
 i <- 1L
@@ -135,6 +134,9 @@ min_size      <- parse_integer("min_size", "10", 1L)
 max_size      <- parse_integer("max_size", "500", 1L)
 top_n         <- parse_integer("top_n", "20", 1L)
 ora_min_degs  <- parse_integer("ora_min_degs", "25", 0L)   # 0 disables the rule
+# seed of the random state and of every GSEA run (fgsea draws random gene sets)
+seed          <- parse_integer("seed", "42", 0L)
+set.seed(seed)
 if (max_size < min_size) input_error("--max_size (", max_size, ") must be >= --min_size (", min_size, ")")
 dbs_raw <- if (is.null(opt[["dbs"]])) NA_character_ else opt[["dbs"]]
 dbs_requested <- NULL
@@ -229,6 +231,7 @@ write_manifest <- function(status, status_reason, mapped_fraction, contrast_metr
             top_n = top_n,
             ora_min_degs = ora_min_degs,
             gmt_id_type = gmt_id_type,
+            seed = seed,
             geneset_source = geneset_source,
             msigdb_release = msigdb_release
         ),
@@ -504,7 +507,7 @@ empty_ora <- function() data.frame(contrast_id = character(0), db = character(0)
 
 run_gsea <- function(cid, db, stats, pathways, names_of) {
     if (length(pathways) == 0) return(empty_gsea())
-    set.seed(1)
+    set.seed(seed)
     res <- quietly(fgsea::fgsea(pathways = pathways, stats = stats, minSize = min_size, maxSize = max_size,
                                 eps = 0, scoreType = "std", BPPARAM = BiocParallel::SerialParam()), "fgsea")
     if (nrow(res) == 0) return(empty_gsea())

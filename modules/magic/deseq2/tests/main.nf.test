@@ -230,6 +230,7 @@ nextflow_process {
                 { assert m.artifacts.findAll { it.kind == 'de_table' }.every { it.caption.endsWith(' down at padj < 0.05.') } },
                 { assert m.params.min_replicates == 2 },
                 { assert m.params.allow_missing_samples == false },
+                { assert m.params.seed == 42 },
                 { assert process.out.vst_batch_corrected == [] },
                 { assert !new File(table(b, 'vst_batch_corrected.tsv')).exists() },
                 { assert ids.size() >= 1000 || m.warnings.contains('vst_small_matrix_fallback') },
@@ -1164,6 +1165,58 @@ nextflow_process {
                 { assert process.failed },
                 { assert out.contains('DESEQ2 input error:') },
                 { assert out.contains('min_replicates') }
+            )
+        }
+    }
+
+    test("mus_musculus - seed option is used and recorded") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--seed 7' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert process.success },
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.status == 'ok' },
+                { assert m.params.seed == 7 }
+            )
+        }
+    }
+
+    test("mus_musculus - seed that is not a whole number fails") {
+        def con
+        setup {
+            con = writeDesign(launchDir, 'contrasts.csv', [CONTRASTS_HEADER, 'hND6_vs_mCherry,condition,mCherry,hND6,,'].join('\n') + '\n')
+        }
+        when {
+            params { module_args = '--seed 1.5' }
+            process {
+                """
+                input[0] = [ [ id:'test' ],
+                    file(params.modules_testdata_base_path + 'genomics/mus_musculus/rnaseq_expression/SRP254919.salmon.merged.gene_counts.top1000cov.tsv', checkIfExists: true),
+                    [], file(params.magic_testdata_base + '/rnaseq/de/inputs/SRP254919.metadata.csv', checkIfExists: true), file('${con}', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DESEQ2 input error:') },
+                { assert out.contains('--seed') }
             )
         }
     }

@@ -172,7 +172,8 @@
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0,
-                            "pca_outlines": true
+                            "pca_outlines": true,
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -389,7 +390,8 @@
                             "min_replicates": 2,
                             "allow_missing_samples": false,
                             "input_type": "counts",
-                            "sf_type": "ratio"
+                            "sf_type": "ratio",
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -557,6 +559,7 @@
                             "top_n": 20,
                             "ora_min_degs": 25,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -615,7 +618,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-18T01:48:40.122634464",
+        "timestamp": "2026-12-18T05:31:19.897874422",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -666,7 +669,8 @@
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0,
-                            "pca_outlines": true
+                            "pca_outlines": true,
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -883,7 +887,8 @@
                             "min_replicates": 2,
                             "allow_missing_samples": false,
                             "input_type": "counts",
-                            "sf_type": "ratio"
+                            "sf_type": "ratio",
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -1041,6 +1046,7 @@
                             "min_size": 10,
                             "max_size": 500,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -1122,6 +1128,7 @@
                             "top_n": 20,
                             "ora_min_degs": 25,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -1217,6 +1224,7 @@
                             "top_n": 100,
                             "alpha": 0.05,
                             "lfc_threshold": 0,
+                            "seed": 42,
                             "string_source": "bundled",
                             "string_version": "12.0"
                         },
@@ -1280,6 +1288,7 @@
                             "min_samples": 12,
                             "top_var_genes": 5000,
                             "traits": null,
+                            "seed": 42,
                             "network_type": "signed hybrid",
                             "min_module_size": 30,
                             "merge_cut_height": 0.25,
@@ -1299,7 +1308,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-18T01:48:13.678448505",
+        "timestamp": "2026-12-18T05:30:47.090390799",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1350,7 +1359,8 @@
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0,
-                            "pca_outlines": true
+                            "pca_outlines": true,
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -1567,7 +1577,8 @@
                             "min_replicates": 2,
                             "allow_missing_samples": false,
                             "input_type": "counts",
-                            "sf_type": "ratio"
+                            "sf_type": "ratio",
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -1725,6 +1736,7 @@
                             "min_size": 10,
                             "max_size": 500,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -1806,6 +1818,7 @@
                             "top_n": 20,
                             "ora_min_degs": 25,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -1901,6 +1914,7 @@
                             "top_n": 100,
                             "alpha": 0.05,
                             "lfc_threshold": 0,
+                            "seed": 42,
                             "string_source": "bundled",
                             "string_version": "12.0"
                         },
@@ -1964,6 +1978,7 @@
                             "min_samples": 12,
                             "top_var_genes": 5000,
                             "traits": null,
+                            "seed": 42,
                             "network_type": "signed hybrid",
                             "min_module_size": 30,
                             "merge_cut_height": 0.25,
@@ -1983,7 +1998,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-18T01:48:27.48372933",
+        "timestamp": "2026-12-18T05:31:04.517351666",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -2028,7 +2043,8 @@
                             "top_n": 20,
                             "color_by": "condition",
                             "n_requested_genes": 0,
-                            "pca_outlines": true
+                            "pca_outlines": true,
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -2172,7 +2188,8 @@
                             "min_replicates": 4,
                             "allow_missing_samples": false,
                             "input_type": "counts",
-                            "sf_type": "ratio"
+                            "sf_type": "ratio",
+                            "seed": 42
                         },
                         "artifacts": [
                             {
@@ -2315,6 +2332,7 @@
                             "min_size": 10,
                             "max_size": 500,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -2398,6 +2416,7 @@
                             "top_n": 20,
                             "ora_min_degs": 25,
                             "gmt_id_type": "symbol",
+                            "seed": 42,
                             "geneset_source": "bundled",
                             "msigdb_release": "2026.1.Hs"
                         },
@@ -2434,6 +2453,7 @@
                             "top_n": 100,
                             "alpha": 0.05,
                             "lfc_threshold": 0,
+                            "seed": 42,
                             "string_source": "bundled",
                             "string_version": "12.0"
                         },
@@ -2465,6 +2485,7 @@
                             "min_samples": 12,
                             "top_var_genes": 5000,
                             "traits": null,
+                            "seed": 42,
                             "network_type": "signed hybrid",
                             "min_module_size": 30,
                             "merge_cut_height": 0.25,
@@ -2484,7 +2505,7 @@
                 }
             }
         ],
-        "timestamp": "2026-12-18T01:49:21.90219942",
+        "timestamp": "2026-12-18T05:32:11.784644085",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

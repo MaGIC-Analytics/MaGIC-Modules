@@ -145,6 +145,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -1379,7 +1380,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (go_mf)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
+                            "caption": "Running enrichment score of the 1 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
                         },
                         {
                             "id": "pathway.gsea_curve.hND6_vs_mCherry_unadjusted.go_mf.pdf",
@@ -1390,7 +1391,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (go_mf)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
+                            "caption": "Running enrichment score of the 1 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
                         },
                         {
                             "id": "pathway.gsea_dotplot.hND6_vs_mCherry_unadjusted.go_mf.png",
@@ -1511,35 +1512,35 @@
                                 "top_pathways": [
                                     {
                                         "db": "go_cc",
-                                        "gs_name": "GOCC_GLUTAMATERGIC_SYNAPSE",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.94012,
-                                        "padj": 0.00377219
-                                    },
-                                    {
-                                        "db": "go_cc",
                                         "gs_name": "GOCC_TERMINAL_BOUTON",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.05972,
-                                        "padj": 0.00377219
+                                        "nes": 2.14962,
+                                        "padj": 0.00554569
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_DISTAL_AXON",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.05739,
-                                        "padj": 0.00432205
+                                        "nes": 2.06935,
+                                        "padj": 0.0059192
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_GLUTAMATERGIC_SYNAPSE",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.9535,
+                                        "padj": 0.0059192
                                     },
                                     {
                                         "db": "go_mf",
                                         "gs_name": "GOMF_CYTOKINE_RECEPTOR_BINDING",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.07542,
-                                        "padj": 0.0283061
+                                        "nes": -2.03086,
+                                        "padj": 0.014875
                                     }
                                 ]
                             },
@@ -1551,40 +1552,40 @@
                                         "gs_name": "GOBP_ADAPTIVE_IMMUNE_RESPONSE",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.24938,
-                                        "padj": 0.00000235596
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_CILIUM",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 2.18111,
-                                        "padj": 0.0000375282
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_IMMUNOGLOBULIN_COMPLEX",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.89452,
-                                        "padj": 0.0000375282
-                                    },
-                                    {
-                                        "db": "go_bp",
-                                        "gs_name": "GOBP_ANTIBACTERIAL_HUMORAL_RESPONSE",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.91901,
-                                        "padj": 0.0000584079
+                                        "nes": 2.2744,
+                                        "padj": 0.00000107393
                                     },
                                     {
                                         "db": "go_bp",
                                         "gs_name": "GOBP_HUMORAL_IMMUNE_RESPONSE",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.2409,
-                                        "padj": 0.0000584079
+                                        "nes": 2.26201,
+                                        "padj": 0.0000368444
+                                    },
+                                    {
+                                        "db": "go_bp",
+                                        "gs_name": "GOBP_ANTIBACTERIAL_HUMORAL_RESPONSE",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.00701,
+                                        "padj": 0.0000383124
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_CILIUM",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.2016,
+                                        "padj": 0.0000458743
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_IMMUNOGLOBULIN_COMPLEX",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.93725,
+                                        "padj": 0.0000458743
                                     }
                                 ]
                             },
@@ -1596,40 +1597,40 @@
                                         "gs_name": "GOBP_SENSORY_PERCEPTION_OF_LIGHT_STIMULUS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.28756,
-                                        "padj": 0.0000350687
+                                        "nes": 2.32445,
+                                        "padj": 0.0000827554
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_NON_MOTILE_CILIUM",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.16822,
-                                        "padj": 0.0000617677
+                                        "nes": 2.25658,
+                                        "padj": 0.000103068
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_PHOTORECEPTOR_CELL_CILIUM",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.16981,
-                                        "padj": 0.0000617677
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_9PLUS0_NON_MOTILE_CILIUM",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 2.15299,
-                                        "padj": 0.0000643388
+                                        "nes": 2.2389,
+                                        "padj": 0.000103068
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_PHOTORECEPTOR_OUTER_SEGMENT",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.11914,
-                                        "padj": 0.00012514
+                                        "nes": 2.18418,
+                                        "padj": 0.000103068
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_9PLUS0_NON_MOTILE_CILIUM",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.25589,
+                                        "padj": 0.000123087
                                     }
                                 ]
                             }
@@ -1702,79 +1703,79 @@
                     ]
                 },
                 [
-                    "SRP254919.batch_effect.c2.gsea.tsv:md5,393549af77e1e23f576175891a562e45",
+                    "SRP254919.batch_effect.c2.gsea.tsv:md5,e53cec3ae3ab54c57c5fcd5b75cb8f96",
                     "SRP254919.batch_effect.c2.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,ed8d3e8c8fb096ac7338be4fa5af4d5d",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,7e840acab05a1d4ed2120e093ac4ac5b",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,84ea69c1eee61de5949ddfde84d50c18",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,9ceda3e47a1aded685a9bd9c011c6007",
                     "SRP254919.hND6_vs_mCherry.c2.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,728fea05d7111ec5c1ddda8759281e95",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,fa93602c6f9a09c9adfccb4f4fda4cf2",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,2b84163403a0e14638bd8685cc8fec6a",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,f65e787d58614b22f2fb4af736dcf5a7",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_bp.gsea.tsv:md5,8cf27d865ced595a6021bff6d62bc825",
+                    "SRP254919.batch_effect.go_bp.gsea.tsv:md5,96dad91ffaf110364f10545f173c7d14",
                     "SRP254919.batch_effect.go_bp.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_bp.gsea.tsv:md5,0c78c210e455e1851fd83e2c66b8c157",
-                    "SRP254919.hND6_vs_mCherry.go_bp.gsea_members.tsv:md5,cc19d6d8ce23f7c401a979c4864b8338",
+                    "SRP254919.hND6_vs_mCherry.go_bp.gsea.tsv:md5,4dc77a8a2c94b3987da4c719dd37e60d",
+                    "SRP254919.hND6_vs_mCherry.go_bp.gsea_members.tsv:md5,d28316ae785fc2a40fe08e778a6fa44f",
                     "SRP254919.hND6_vs_mCherry.go_bp.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea.tsv:md5,4b34699a42f80360024d81ccc85b64a4",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_members.tsv:md5,2fd9dd54318c5b67c4b3be81b744cbc1",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea.tsv:md5,5f513b6f79121c9968df51c3e062d749",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_members.tsv:md5,81f9e888ed7f0e77ad30fa34d0229f3d",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_cc.gsea.tsv:md5,ba697f824d08cb9bb742f0fb100be7ef",
+                    "SRP254919.batch_effect.go_cc.gsea.tsv:md5,d3d45accc745324d9a9e86e13ec9f348",
                     "SRP254919.batch_effect.go_cc.gsea_members.tsv:md5,3f4ab2ba01bc885549e4a44911453f9a",
                     "SRP254919.batch_effect.go_cc.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_cc.gsea.tsv:md5,6db1be02cd1f87edb4ab381c8f4b79f1",
-                    "SRP254919.hND6_vs_mCherry.go_cc.gsea_members.tsv:md5,f03111d113d387839f513eb6c273a15f",
+                    "SRP254919.hND6_vs_mCherry.go_cc.gsea.tsv:md5,f9d474370478adfd1c3e2097e78ffd08",
+                    "SRP254919.hND6_vs_mCherry.go_cc.gsea_members.tsv:md5,64b24e3169286d559fae3e67077f451c",
                     "SRP254919.hND6_vs_mCherry.go_cc.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea.tsv:md5,bf423441f7aafbe8ade1e4ec2eac82b8",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_members.tsv:md5,4367a1544eec7d043f3eaf0525097494",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea.tsv:md5,de16aa6fe76eab8323f0cd5f78d39946",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_members.tsv:md5,5f8fa5f444cc5551802a423a85093b8d",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_mf.gsea.tsv:md5,ea28d8e7ac507aa0ba8f322583a0d119",
+                    "SRP254919.batch_effect.go_mf.gsea.tsv:md5,9542303f7c5c4535a5c2e50a646ecc3e",
                     "SRP254919.batch_effect.go_mf.gsea_members.tsv:md5,0670bba4a74c9bff86840004e4841284",
                     "SRP254919.batch_effect.go_mf.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_mf.gsea.tsv:md5,25e4f32f4ce98acfaddfc0ee2eac610a",
+                    "SRP254919.hND6_vs_mCherry.go_mf.gsea.tsv:md5,ac55dc4fa548340ba6d2278155f4075d",
                     "SRP254919.hND6_vs_mCherry.go_mf.gsea_members.tsv:md5,d59bcdd878dfcef37e01e1228c1f3383",
                     "SRP254919.hND6_vs_mCherry.go_mf.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea.tsv:md5,beaa4191242202032be73ca442b0e65c",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_members.tsv:md5,c77fd9b486e1654ec22e08614cd816ee",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea.tsv:md5,af194367c703fbdd1ab218a4563f7a48",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_members.tsv:md5,bf5a0d335a5233d15fad13ac420670d9",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6efe43f3d020d5c5f4cb5b63b9d1eec4",
+                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6ad6f21a23204a9c95427055152bd980",
                     "SRP254919.batch_effect.hallmark.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,eda5bf9667f294ddcb386f5050836eea",
+                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,ce803d9a2995e849245bafba117739c6",
                     "SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,5035d27122b593141366e5163f730b8f",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,7507a62382f5101469d7c066622807c5",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,79b8bde6177ddfba86a44987b8cdea5a",
+                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,413ea096b362c12430d190cae21e89b6",
                     "SRP254919.batch_effect.kegg.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,3310042562d19a0bb74ef7ee686e80ec",
+                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,fddd1f5b0a20c2f0803ee9b5e4e0600b",
                     "SRP254919.hND6_vs_mCherry.kegg.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,26b9ce62a30b0f82ce0b995169a00c2e",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,693691230a0a228d654520775b8ad942",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.reactome.gsea.tsv:md5,3e67dfe337a9c44aa09d3019cda2b779",
+                    "SRP254919.batch_effect.reactome.gsea.tsv:md5,f94c8a1c1e1d250931b151de64bf58fb",
                     "SRP254919.batch_effect.reactome.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.reactome.gsea.tsv:md5,524f87d874452bd1c52e56e473b6a87e",
-                    "SRP254919.hND6_vs_mCherry.reactome.gsea_members.tsv:md5,0b607b305aa1bc5bf000bea8dbe32ca6",
+                    "SRP254919.hND6_vs_mCherry.reactome.gsea.tsv:md5,38a2d3d0eaa5fc9aae4c8c6072554d9c",
+                    "SRP254919.hND6_vs_mCherry.reactome.gsea_members.tsv:md5,ac718e1f78019181bd06a6f2eeea8d29",
                     "SRP254919.hND6_vs_mCherry.reactome.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea.tsv:md5,61f4350d5a87f6b3583c2b35892e0782",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_members.tsv:md5,f73f0a151ffc63c4142f1efd87833922",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea.tsv:md5,9f4e92b4240125cd2897f86758f9a8cb",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_members.tsv:md5,2526f4214c4108f6bb4135010961481b",
                     "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9"
                 ],
@@ -1783,7 +1784,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:42:38.928104437",
+        "timestamp": "2026-12-18T05:32:02.614264212",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1816,10 +1817,6 @@
                     "kegg/plots/SRP254919.batch_effect.kegg.gsea_curves.png",
                     "kegg/plots/SRP254919.batch_effect.kegg.gsea_dotplot.pdf",
                     "kegg/plots/SRP254919.batch_effect.kegg.gsea_dotplot.png",
-                    "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_curves.pdf",
-                    "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_curves.png",
-                    "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_dotplot.pdf",
-                    "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_dotplot.png",
                     "kegg/tables/SRP254919.batch_effect.kegg.gsea.tsv",
                     "kegg/tables/SRP254919.batch_effect.kegg.gsea_members.tsv",
                     "kegg/tables/SRP254919.batch_effect.kegg.gsea_ranking.tsv",
@@ -1828,7 +1825,6 @@
                     "kegg/tables/SRP254919.hND6_vs_mCherry.kegg.gsea_ranking.tsv",
                     "kegg/tables/SRP254919.hND6_vs_mCherry.kegg.ora.tsv",
                     "kegg/tables/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv",
-                    "kegg/tables/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_members.tsv",
                     "kegg/tables/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_ranking.tsv",
                     "kegg/tables/SRP254919.hND6_vs_mCherry_unadjusted.kegg.ora.tsv",
                     "manifest.json"
@@ -1850,6 +1846,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -1907,7 +1904,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "batch_effect",
                             "title": "Enrichment curves (kegg)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of batch_effect in kegg (fgsea::plotEnrichment on the shrunken log2 fold change)."
+                            "caption": "Running enrichment score of the 3 most significant GSEA sets of batch_effect in kegg (fgsea::plotEnrichment on the shrunken log2 fold change)."
                         },
                         {
                             "id": "pathway.gsea_curve.batch_effect.kegg.pdf",
@@ -1918,7 +1915,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "batch_effect",
                             "title": "Enrichment curves (kegg)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of batch_effect in kegg (fgsea::plotEnrichment on the shrunken log2 fold change)."
+                            "caption": "Running enrichment score of the 3 most significant GSEA sets of batch_effect in kegg (fgsea::plotEnrichment on the shrunken log2 fold change)."
                         },
                         {
                             "id": "pathway.gsea_dotplot.batch_effect.kegg.png",
@@ -2061,7 +2058,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry",
                             "title": "Enrichment curves (c2)",
-                            "caption": "Running enrichment score of the 4 most significant GSEA sets of hND6_vs_mCherry in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
+                            "caption": "Running enrichment score of the 5 most significant GSEA sets of hND6_vs_mCherry in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
                         },
                         {
                             "id": "pathway.gsea_curve.hND6_vs_mCherry.c2.pdf",
@@ -2072,7 +2069,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry",
                             "title": "Enrichment curves (c2)",
-                            "caption": "Running enrichment score of the 4 most significant GSEA sets of hND6_vs_mCherry in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
+                            "caption": "Running enrichment score of the 5 most significant GSEA sets of hND6_vs_mCherry in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
                         },
                         {
                             "id": "pathway.gsea_dotplot.hND6_vs_mCherry.c2.png",
@@ -2130,61 +2127,6 @@
                             "caption": "hND6_vs_mCherry_unadjusted, kegg: the mapped genes with a finite ranking statistic in the order given to fgsea (the shrunken log2 fold change, highest first; ties by gene identifier), one row per ranked gene; statistic is the ranking statistic."
                         },
                         {
-                            "id": "pathway.gsea_members.hND6_vs_mCherry_unadjusted.kegg",
-                            "type": "table",
-                            "format": "tsv",
-                            "path": "kegg/tables/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_members.tsv",
-                            "section": "pathway",
-                            "kind": "gsea_members",
-                            "contrast_id": "hND6_vs_mCherry_unadjusted",
-                            "title": "GSEA set members (kegg)",
-                            "caption": "hND6_vs_mCherry_unadjusted, kegg: the genes (gene_id, in rank order) of each GSEA set shown in the dot plot (padj < 0.05; at most 20 by padj) that are in the ranking of this contrast."
-                        },
-                        {
-                            "id": "pathway.gsea_curve.hND6_vs_mCherry_unadjusted.kegg.png",
-                            "type": "plot",
-                            "format": "png",
-                            "path": "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_curves.png",
-                            "section": "pathway",
-                            "kind": "gsea_curve",
-                            "contrast_id": "hND6_vs_mCherry_unadjusted",
-                            "title": "Enrichment curves (kegg)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in kegg (fgsea::plotEnrichment on the shrunken log2 fold change)."
-                        },
-                        {
-                            "id": "pathway.gsea_curve.hND6_vs_mCherry_unadjusted.kegg.pdf",
-                            "type": "plot",
-                            "format": "pdf",
-                            "path": "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_curves.pdf",
-                            "section": "pathway",
-                            "kind": "gsea_curve",
-                            "contrast_id": "hND6_vs_mCherry_unadjusted",
-                            "title": "Enrichment curves (kegg)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in kegg (fgsea::plotEnrichment on the shrunken log2 fold change)."
-                        },
-                        {
-                            "id": "pathway.gsea_dotplot.hND6_vs_mCherry_unadjusted.kegg.png",
-                            "type": "plot",
-                            "format": "png",
-                            "path": "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_dotplot.png",
-                            "section": "pathway",
-                            "kind": "gsea_dotplot",
-                            "contrast_id": "hND6_vs_mCherry_unadjusted",
-                            "title": "GSEA dot plot (kegg)",
-                            "caption": "Significant GSEA sets of hND6_vs_mCherry_unadjusted in kegg (padj < 0.05; at most 20 by padj): NES, set size and -log10 padj."
-                        },
-                        {
-                            "id": "pathway.gsea_dotplot.hND6_vs_mCherry_unadjusted.kegg.pdf",
-                            "type": "plot",
-                            "format": "pdf",
-                            "path": "kegg/plots/SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_dotplot.pdf",
-                            "section": "pathway",
-                            "kind": "gsea_dotplot",
-                            "contrast_id": "hND6_vs_mCherry_unadjusted",
-                            "title": "GSEA dot plot (kegg)",
-                            "caption": "Significant GSEA sets of hND6_vs_mCherry_unadjusted in kegg (padj < 0.05; at most 20 by padj): NES, set size and -log10 padj."
-                        },
-                        {
                             "id": "pathway.gsea_table.hND6_vs_mCherry_unadjusted.c2",
                             "type": "table",
                             "format": "tsv",
@@ -2237,7 +2179,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (c2)",
-                            "caption": "Running enrichment score of the 5 most significant GSEA sets of hND6_vs_mCherry_unadjusted in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
+                            "caption": "Running enrichment score of the 4 most significant GSEA sets of hND6_vs_mCherry_unadjusted in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
                         },
                         {
                             "id": "pathway.gsea_curve.hND6_vs_mCherry_unadjusted.c2.pdf",
@@ -2248,7 +2190,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (c2)",
-                            "caption": "Running enrichment score of the 5 most significant GSEA sets of hND6_vs_mCherry_unadjusted in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
+                            "caption": "Running enrichment score of the 4 most significant GSEA sets of hND6_vs_mCherry_unadjusted in c2 (fgsea::plotEnrichment on the shrunken log2 fold change)."
                         },
                         {
                             "id": "pathway.gsea_dotplot.hND6_vs_mCherry_unadjusted.c2.png",
@@ -2284,16 +2226,24 @@
                                         "gs_name": "KEGG_MEDICUS_REFERENCE_CCR2_GNB_G_PI3K_NFKB_SIGNALING_PATHWAY",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.48996,
-                                        "padj": 0.00822461
+                                        "nes": 1.48256,
+                                        "padj": 0.00840392
                                     },
                                     {
                                         "db": "kegg",
                                         "gs_name": "KEGG_MEDICUS_REFERENCE_HORMONE_LIKE_CYTOKINE_TO_JAK_STAT_SIGNALING_PATHWAY",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.50951,
-                                        "padj": 0.0319428
+                                        "nes": -1.51486,
+                                        "padj": 0.0210601
+                                    },
+                                    {
+                                        "db": "kegg",
+                                        "gs_name": "KEGG_MEDICUS_REFERENCE_GHRHR_PKA_GH_SIGNALING_PATHWAY",
+                                        "method": "gsea",
+                                        "direction": "down",
+                                        "nes": -1.51302,
+                                        "padj": 0.0417121
                                     }
                                 ]
                             },
@@ -2302,35 +2252,43 @@
                                 "top_pathways": [
                                     {
                                         "db": "c2",
-                                        "gs_name": "KOBAYASHI_EGFR_SIGNALING_24HR_DN",
-                                        "method": "gsea",
-                                        "direction": "down",
-                                        "nes": -1.45719,
-                                        "padj": 0.0258254
-                                    },
-                                    {
-                                        "db": "c2",
                                         "gs_name": "KRISHNAN_FURIN_TARGETS_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.41982,
-                                        "padj": 0.0258254
+                                        "nes": 1.41228,
+                                        "padj": 0.00622185
+                                    },
+                                    {
+                                        "db": "c2",
+                                        "gs_name": "KOBAYASHI_EGFR_SIGNALING_24HR_DN",
+                                        "method": "gsea",
+                                        "direction": "down",
+                                        "nes": -1.42195,
+                                        "padj": 0.0162104
                                     },
                                     {
                                         "db": "c2",
                                         "gs_name": "JOHNSTONE_PARVB_TARGETS_1_DN",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.4565,
-                                        "padj": 0.0373447
+                                        "nes": -1.42127,
+                                        "padj": 0.0249517
                                     },
                                     {
                                         "db": "c2",
                                         "gs_name": "JIANG_MELANOMA_TRM3_CD8",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.45192,
-                                        "padj": 0.0456646
+                                        "nes": 1.43009,
+                                        "padj": 0.0284123
+                                    },
+                                    {
+                                        "db": "c2",
+                                        "gs_name": "PID_IL4_2PATHWAY",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.41225,
+                                        "padj": 0.0478851
                                     }
                                 ]
                             },
@@ -2339,43 +2297,35 @@
                                 "top_pathways": [
                                     {
                                         "db": "c2",
+                                        "gs_name": "DOANE_RESPONSE_TO_ANDROGEN_DN",
+                                        "method": "gsea",
+                                        "direction": "down",
+                                        "nes": -1.594,
+                                        "padj": 0.0219899
+                                    },
+                                    {
+                                        "db": "c2",
                                         "gs_name": "KRISHNAN_FURIN_TARGETS_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.41976,
-                                        "padj": 0.0125136
+                                        "nes": 1.38584,
+                                        "padj": 0.0219899
                                     },
                                     {
                                         "db": "c2",
                                         "gs_name": "PID_IL4_2PATHWAY",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.41977,
-                                        "padj": 0.0125136
-                                    },
-                                    {
-                                        "db": "kegg",
-                                        "gs_name": "KEGG_MEDICUS_REFERENCE_GHRHR_PKA_GH_SIGNALING_PATHWAY",
-                                        "method": "gsea",
-                                        "direction": "down",
-                                        "nes": -1.38981,
-                                        "padj": 0.0160891
-                                    },
-                                    {
-                                        "db": "kegg",
-                                        "gs_name": "KEGG_MEDICUS_REFERENCE_HORMONE_LIKE_CYTOKINE_TO_JAK_STAT_SIGNALING_PATHWAY",
-                                        "method": "gsea",
-                                        "direction": "down",
-                                        "nes": -1.39019,
-                                        "padj": 0.0160891
+                                        "nes": 1.38585,
+                                        "padj": 0.0219899
                                     },
                                     {
                                         "db": "c2",
-                                        "gs_name": "DOANE_RESPONSE_TO_ANDROGEN_DN",
+                                        "gs_name": "HENDRICKS_SMARCA4_TARGETS_DN",
                                         "method": "gsea",
-                                        "direction": "down",
-                                        "nes": -1.61165,
-                                        "padj": 0.0205894
+                                        "direction": "up",
+                                        "nes": 1.3858,
+                                        "padj": 0.0359807
                                     }
                                 ]
                             }
@@ -2403,26 +2353,25 @@
                     ]
                 },
                 [
-                    "SRP254919.batch_effect.c2.gsea.tsv:md5,139ce2c4ed736ae14c16b20baab66361",
+                    "SRP254919.batch_effect.c2.gsea.tsv:md5,92e22128c60759e7b61bc25f6528365c",
                     "SRP254919.batch_effect.c2.gsea_ranking.tsv:md5,16d1932e85b64bd561534edc542ecb5c",
                     "SRP254919.batch_effect.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,391e015d540dcd562cebde3ed5e17602",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,f1ff1f35ef9e9a1fdd167514de63526a",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,8c2a9d7ffdaa0cdbc0a1651c10aacd00",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,e518136b546654ff573ca753d60afb71",
                     "SRP254919.hND6_vs_mCherry.c2.gsea_ranking.tsv:md5,04aafcfec1fb7889b90265ca4610aafa",
                     "SRP254919.hND6_vs_mCherry.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,ad46dee8f504ac568f0bc4ffd590b638",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,1829f09f0e47d6cdd2858ae0fae25335",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,2f62281848dc683135a77b56cebf6eb3",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,197086e70d05bf1f01416f01214e29d8",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_ranking.tsv:md5,797691041cd993873837ade91102c031",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,ace2d45ec9b38668c8d69edc22caeab4",
-                    "SRP254919.batch_effect.kegg.gsea_members.tsv:md5,98eef8e29c0ca402f5cfdd5be42bb26c",
+                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,bcccec48bb0460661b33fee465797f18",
+                    "SRP254919.batch_effect.kegg.gsea_members.tsv:md5,bc525a3c631e758d10c729c1c67482e7",
                     "SRP254919.batch_effect.kegg.gsea_ranking.tsv:md5,16d1932e85b64bd561534edc542ecb5c",
                     "SRP254919.batch_effect.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,ec27d7e65463703b9114a175827f6375",
+                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,268932aebba661506a84e99edf9f9b05",
                     "SRP254919.hND6_vs_mCherry.kegg.gsea_ranking.tsv:md5,04aafcfec1fb7889b90265ca4610aafa",
                     "SRP254919.hND6_vs_mCherry.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,c0475c4bf28da9f75f93ff2e96289293",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_members.tsv:md5,e88733e012e504fde8aa001cc6aeac4b",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,f3e1ca34dda0c6175528aaea1a49eef8",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_ranking.tsv:md5,797691041cd993873837ade91102c031",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9"
                 ],
@@ -2431,7 +2380,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:41:34.25635432",
+        "timestamp": "2026-12-18T05:30:41.001015224",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -2520,6 +2469,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -3240,28 +3190,28 @@
                     ]
                 },
                 [
-                    "human_toy.treated_vs_control.c2.gsea.tsv:md5,01df970f3729de6e2c997f1744a82b32",
-                    "human_toy.treated_vs_control.c2.gsea_members.tsv:md5,795cee95f000bfd1033d0b5f484b81ba",
+                    "human_toy.treated_vs_control.c2.gsea.tsv:md5,05ffbf1a807824ae448b07c9064a508e",
+                    "human_toy.treated_vs_control.c2.gsea_members.tsv:md5,7a295382e26184cd9b4f55462e3bc211",
                     "human_toy.treated_vs_control.c2.gsea_ranking.tsv:md5,462aec594098be420d90f0edfa3db458",
                     "human_toy.treated_vs_control.c2.ora.tsv:md5,32ff02082563722dedeaca188fe544e7",
-                    "human_toy.treated_vs_control.go_bp.gsea.tsv:md5,5fbb1317f61503e8c2559fd4cc3fdd6b",
-                    "human_toy.treated_vs_control.go_bp.gsea_members.tsv:md5,23f22251d0eefae2ad9ab5742438cf09",
+                    "human_toy.treated_vs_control.go_bp.gsea.tsv:md5,b21ea6ca35d38d756af270512c53ff8e",
+                    "human_toy.treated_vs_control.go_bp.gsea_members.tsv:md5,35ff897131aa8b312b67004e298e1567",
                     "human_toy.treated_vs_control.go_bp.gsea_ranking.tsv:md5,462aec594098be420d90f0edfa3db458",
                     "human_toy.treated_vs_control.go_bp.ora.tsv:md5,d0f7542d33a4c4cdc94f9d5593b6c725",
-                    "human_toy.treated_vs_control.go_cc.gsea.tsv:md5,a1250cae0b87bd82f6b15fa672760eee",
-                    "human_toy.treated_vs_control.go_cc.gsea_members.tsv:md5,9ea285546b598b9c7acc8fb72a00730c",
+                    "human_toy.treated_vs_control.go_cc.gsea.tsv:md5,0bfa2e0f47fead2b0c74ef632d3d4b8c",
+                    "human_toy.treated_vs_control.go_cc.gsea_members.tsv:md5,46d6dc8f4213af0c54c9941e9d339abe",
                     "human_toy.treated_vs_control.go_cc.gsea_ranking.tsv:md5,462aec594098be420d90f0edfa3db458",
                     "human_toy.treated_vs_control.go_cc.ora.tsv:md5,bad81c85569eda578309cddc359efbf5",
-                    "human_toy.treated_vs_control.go_mf.gsea.tsv:md5,613d3c8e007b55c029b6a736ad486805",
-                    "human_toy.treated_vs_control.go_mf.gsea_members.tsv:md5,2778bb4fe25b1989342633bca061fcbe",
+                    "human_toy.treated_vs_control.go_mf.gsea.tsv:md5,3e272e522c7f92069c3741aeb5ffbac5",
+                    "human_toy.treated_vs_control.go_mf.gsea_members.tsv:md5,ae3112d4430ca02f3ce7502fa48d602e",
                     "human_toy.treated_vs_control.go_mf.gsea_ranking.tsv:md5,462aec594098be420d90f0edfa3db458",
                     "human_toy.treated_vs_control.go_mf.ora.tsv:md5,7ef1cc5c6b26b5dba6b9d6c90bdea4a3",
-                    "human_toy.treated_vs_control.hallmark.gsea.tsv:md5,47aada892a3d7323b43f70f0a8b3ffc3",
+                    "human_toy.treated_vs_control.hallmark.gsea.tsv:md5,f8884136b289e514a5f4038d3c77fb1e",
                     "human_toy.treated_vs_control.hallmark.gsea_members.tsv:md5,fdc405ed837da82acd1d792cc6cd3f20",
                     "human_toy.treated_vs_control.hallmark.gsea_ranking.tsv:md5,462aec594098be420d90f0edfa3db458",
                     "human_toy.treated_vs_control.hallmark.ora.tsv:md5,a94b241cb9b2698fe109b9aaabc93f60",
-                    "human_toy.treated_vs_control.reactome.gsea.tsv:md5,5e6e4cb9a2f4a3f7d1c23ebe831e1690",
-                    "human_toy.treated_vs_control.reactome.gsea_members.tsv:md5,22790b7afcb54c1689e9ca0c1d877b7c",
+                    "human_toy.treated_vs_control.reactome.gsea.tsv:md5,02885ff68a467bf2234351e485d88d1a",
+                    "human_toy.treated_vs_control.reactome.gsea_members.tsv:md5,d7ef3adb5f1d288c52e9ef8964ab2e43",
                     "human_toy.treated_vs_control.reactome.gsea_ranking.tsv:md5,462aec594098be420d90f0edfa3db458",
                     "human_toy.treated_vs_control.reactome.ora.tsv:md5,f94e4da6e5b3eb313201bac3988c701b"
                 ],
@@ -3270,7 +3220,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:41:54.167500715",
+        "timestamp": "2026-12-18T05:31:07.000682717",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -3318,6 +3268,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "ensembl",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -3549,32 +3500,32 @@
                                         "gs_name": "CUSTOM_TOP_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 3.12757,
-                                        "padj": 1.38722E-24
+                                        "nes": 3.13415,
+                                        "padj": 7.0159E-25
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_TOP_DOWN",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -4.00244,
-                                        "padj": 8.41566E-24
+                                        "nes": -4.10658,
+                                        "padj": 2.54502E-24
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_UP_DEGS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.03233,
-                                        "padj": 5.81279E-8
+                                        "nes": 2.04604,
+                                        "padj": 1.44372E-8
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_SPREAD",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.04416,
-                                        "padj": 0.000848268
+                                        "nes": -2.0488,
+                                        "padj": 0.00144605
                                     }
                                 ]
                             },
@@ -3586,24 +3537,24 @@
                                         "gs_name": "CUSTOM_TOP_DOWN",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -3.73166,
-                                        "padj": 1.41122E-16
+                                        "nes": -3.75251,
+                                        "padj": 3.98336E-17
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_TOP_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.91157,
-                                        "padj": 5.53187E-15
+                                        "nes": 2.91563,
+                                        "padj": 1.66568E-14
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_UP_DEGS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.04884,
-                                        "padj": 4.40748E-7
+                                        "nes": 2.05153,
+                                        "padj": 0.00000156373
                                     }
                                 ]
                             }
@@ -3624,14 +3575,14 @@
                     ]
                 },
                 [
-                    "SRP254919.batch_effect.custom.gsea.tsv:md5,2c3b9cefac9e29a024e23450947883e3",
+                    "SRP254919.batch_effect.custom.gsea.tsv:md5,76c3c17b113115a5a3cb2f2ff262e852",
                     "SRP254919.batch_effect.custom.gsea_ranking.tsv:md5,edcf31ab5e3831cdeed61b2ec30bce50",
                     "SRP254919.batch_effect.custom.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.custom.gsea.tsv:md5,f0c0bf5355ef44d0e49612f17086bac3",
+                    "SRP254919.hND6_vs_mCherry.custom.gsea.tsv:md5,cb4b76e7b5f94a2e3eb59e64941059b2",
                     "SRP254919.hND6_vs_mCherry.custom.gsea_members.tsv:md5,50cec90496c485a4426050843e4acca7",
                     "SRP254919.hND6_vs_mCherry.custom.gsea_ranking.tsv:md5,a05ca6246343c8c4dffa6331fa67bc01",
                     "SRP254919.hND6_vs_mCherry.custom.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea.tsv:md5,1f6b50e2c966a312e0d64a05262db3a1",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea.tsv:md5,fc4a4e131c532534f4aeee78043ed9cc",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea_members.tsv:md5,805e15e890d47a0371dd561122c3eff7",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea_ranking.tsv:md5,17a7e41d5a868891983ca5b15e4eca02",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.ora.tsv:md5,84e605346a0920c547748ce484aab1d9"
@@ -3641,7 +3592,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:42:10.011781244",
+        "timestamp": "2026-12-18T05:31:26.604405627",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -3690,6 +3641,7 @@
                         "top_n": 20,
                         "ora_min_degs": 14,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "custom",
                         "msigdb_release": null
                     },
@@ -3926,16 +3878,16 @@
                                         "gs_name": "TOY_A_TOP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 3.01945,
-                                        "padj": 1.1216E-12
+                                        "nes": 2.98887,
+                                        "padj": 5.36373E-13
                                     },
                                     {
                                         "db": "toy_a",
                                         "gs_name": "TOY_A_BOTTOM",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.91665,
-                                        "padj": 1.12942E-12
+                                        "nes": -3.00698,
+                                        "padj": 9.11454E-12
                                     },
                                     {
                                         "db": "toy_b",
@@ -3958,8 +3910,8 @@
                                         "gs_name": "TOY_B_MIDDLE",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.86398,
-                                        "padj": 0.0030711
+                                        "nes": -1.85274,
+                                        "padj": 0.00250743
                                     }
                                 ]
                             }
@@ -3971,12 +3923,12 @@
                     ]
                 },
                 [
-                    "PRJ042.id_rules.toy_a.gsea.tsv:md5,76d28346b2a044da9a38536914127731",
+                    "PRJ042.id_rules.toy_a.gsea.tsv:md5,3fe51b04009bf14181e952f7fe377ada",
                     "PRJ042.id_rules.toy_a.gsea_members.tsv:md5,a8ee73f206507730c6e51903ad8147ad",
                     "PRJ042.id_rules.toy_a.gsea_ranking.tsv:md5,4d42d105c3676b032bce0383e91c66f7",
                     "PRJ042.id_rules.toy_a.ora.tsv:md5,1a3921810f725801330aeb2cb27ba0ea",
-                    "PRJ042.id_rules.toy_b.gsea.tsv:md5,f1ef303fd4742f1e4fa7d59a45d3b50d",
-                    "PRJ042.id_rules.toy_b.gsea_members.tsv:md5,c5e008b65e5d99fe164252a2b324ec74",
+                    "PRJ042.id_rules.toy_b.gsea.tsv:md5,5032c9e01482f7063274ae0f90a3796b",
+                    "PRJ042.id_rules.toy_b.gsea_members.tsv:md5,01f681bb07afb36c86bbfbdd5e3bfaab",
                     "PRJ042.id_rules.toy_b.gsea_ranking.tsv:md5,4d42d105c3676b032bce0383e91c66f7",
                     "PRJ042.id_rules.toy_b.ora.tsv:md5,2abce3b8d279ba602b310ebf0e112ae9"
                 ],
@@ -3985,7 +3937,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:43:42.357793008",
+        "timestamp": "2026-12-18T05:33:27.241904122",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -4039,6 +3991,7 @@
                         "top_n": 20,
                         "ora_min_degs": 0,
                         "gmt_id_type": "ensembl",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -4330,40 +4283,40 @@
                                         "gs_name": "HALLMARK_INFLAMMATORY_RESPONSE",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.78239,
-                                        "padj": 0.112405
+                                        "nes": -1.6992,
+                                        "padj": 0.171347
                                     },
                                     {
                                         "db": "hallmark",
                                         "gs_name": "HALLMARK_UV_RESPONSE_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.62933,
-                                        "padj": 0.139877
+                                        "nes": 1.58889,
+                                        "padj": 0.306747
                                     },
                                     {
                                         "db": "hallmark",
                                         "gs_name": "HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.30277,
-                                        "padj": 0.542017
+                                        "nes": -1.29568,
+                                        "padj": 0.517241
                                     },
                                     {
                                         "db": "hallmark",
                                         "gs_name": "HALLMARK_IL2_STAT5_SIGNALING",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.35358,
-                                        "padj": 0.542017
+                                        "nes": -1.33666,
+                                        "padj": 0.517241
                                     },
                                     {
                                         "db": "hallmark",
                                         "gs_name": "HALLMARK_PANCREAS_BETA_CELLS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 1.3613,
-                                        "padj": 0.542017
+                                        "nes": 1.35418,
+                                        "padj": 0.517241
                                     }
                                 ]
                             },
@@ -4410,14 +4363,14 @@
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea_ranking.tsv:md5,db6cfc6b3a84901d1e8e9074c1a94c5c",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.ora.tsv:md5,2763636b828b6bfb061b68ce620b31d5",
-                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6efe43f3d020d5c5f4cb5b63b9d1eec4",
-                    "SRP254919.batch_effect.hallmark.gsea_members.tsv:md5,00a8134484dac822d60fa6f647e3846e",
+                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6ad6f21a23204a9c95427055152bd980",
+                    "SRP254919.batch_effect.hallmark.gsea_members.tsv:md5,17b4dd805de11cf9cb070ae0228172ca",
                     "SRP254919.batch_effect.hallmark.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,eda5bf9667f294ddcb386f5050836eea",
+                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,ce803d9a2995e849245bafba117739c6",
                     "SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,5035d27122b593141366e5163f730b8f",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,7507a62382f5101469d7c066622807c5",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.ora.tsv:md5,a9fe0fa53de8fac9112933823ce9855f"
                 ],
@@ -4426,7 +4379,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:43:21.15270324",
+        "timestamp": "2026-12-18T05:33:04.85299639",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -4455,6 +4408,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -4479,7 +4433,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-10T21:39:56.146181609",
+        "timestamp": "2026-12-18T05:32:50.166728717",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -4631,6 +4585,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -5865,7 +5820,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (go_mf)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
+                            "caption": "Running enrichment score of the 1 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
                         },
                         {
                             "id": "pathway.gsea_curve.hND6_vs_mCherry_unadjusted.go_mf.pdf",
@@ -5876,7 +5831,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (go_mf)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
+                            "caption": "Running enrichment score of the 1 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
                         },
                         {
                             "id": "pathway.gsea_dotplot.hND6_vs_mCherry_unadjusted.go_mf.png",
@@ -5997,35 +5952,35 @@
                                 "top_pathways": [
                                     {
                                         "db": "go_cc",
-                                        "gs_name": "GOCC_GLUTAMATERGIC_SYNAPSE",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.94012,
-                                        "padj": 0.00377219
-                                    },
-                                    {
-                                        "db": "go_cc",
                                         "gs_name": "GOCC_TERMINAL_BOUTON",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.05972,
-                                        "padj": 0.00377219
+                                        "nes": 2.14962,
+                                        "padj": 0.00554569
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_DISTAL_AXON",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.05739,
-                                        "padj": 0.00432205
+                                        "nes": 2.06935,
+                                        "padj": 0.0059192
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_GLUTAMATERGIC_SYNAPSE",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.9535,
+                                        "padj": 0.0059192
                                     },
                                     {
                                         "db": "go_mf",
                                         "gs_name": "GOMF_CYTOKINE_RECEPTOR_BINDING",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.07542,
-                                        "padj": 0.0283061
+                                        "nes": -2.03086,
+                                        "padj": 0.014875
                                     }
                                 ]
                             },
@@ -6037,40 +5992,40 @@
                                         "gs_name": "GOBP_ADAPTIVE_IMMUNE_RESPONSE",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.24938,
-                                        "padj": 0.00000235596
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_CILIUM",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 2.18111,
-                                        "padj": 0.0000375282
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_IMMUNOGLOBULIN_COMPLEX",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.89452,
-                                        "padj": 0.0000375282
-                                    },
-                                    {
-                                        "db": "go_bp",
-                                        "gs_name": "GOBP_ANTIBACTERIAL_HUMORAL_RESPONSE",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.91901,
-                                        "padj": 0.0000584079
+                                        "nes": 2.2744,
+                                        "padj": 0.00000107393
                                     },
                                     {
                                         "db": "go_bp",
                                         "gs_name": "GOBP_HUMORAL_IMMUNE_RESPONSE",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.2409,
-                                        "padj": 0.0000584079
+                                        "nes": 2.26201,
+                                        "padj": 0.0000368444
+                                    },
+                                    {
+                                        "db": "go_bp",
+                                        "gs_name": "GOBP_ANTIBACTERIAL_HUMORAL_RESPONSE",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.00701,
+                                        "padj": 0.0000383124
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_CILIUM",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.2016,
+                                        "padj": 0.0000458743
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_IMMUNOGLOBULIN_COMPLEX",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.93725,
+                                        "padj": 0.0000458743
                                     }
                                 ]
                             },
@@ -6082,40 +6037,40 @@
                                         "gs_name": "GOBP_SENSORY_PERCEPTION_OF_LIGHT_STIMULUS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.28756,
-                                        "padj": 0.0000350687
+                                        "nes": 2.32445,
+                                        "padj": 0.0000827554
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_NON_MOTILE_CILIUM",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.16822,
-                                        "padj": 0.0000617677
+                                        "nes": 2.25658,
+                                        "padj": 0.000103068
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_PHOTORECEPTOR_CELL_CILIUM",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.16981,
-                                        "padj": 0.0000617677
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_9PLUS0_NON_MOTILE_CILIUM",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 2.15299,
-                                        "padj": 0.0000643388
+                                        "nes": 2.2389,
+                                        "padj": 0.000103068
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_PHOTORECEPTOR_OUTER_SEGMENT",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.11914,
-                                        "padj": 0.00012514
+                                        "nes": 2.18418,
+                                        "padj": 0.000103068
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_9PLUS0_NON_MOTILE_CILIUM",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.25589,
+                                        "padj": 0.000123087
                                     }
                                 ]
                             }
@@ -6188,79 +6143,79 @@
                     ]
                 },
                 [
-                    "SRP254919.batch_effect.c2.gsea.tsv:md5,393549af77e1e23f576175891a562e45",
+                    "SRP254919.batch_effect.c2.gsea.tsv:md5,e53cec3ae3ab54c57c5fcd5b75cb8f96",
                     "SRP254919.batch_effect.c2.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,ed8d3e8c8fb096ac7338be4fa5af4d5d",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,7e840acab05a1d4ed2120e093ac4ac5b",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,84ea69c1eee61de5949ddfde84d50c18",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,9ceda3e47a1aded685a9bd9c011c6007",
                     "SRP254919.hND6_vs_mCherry.c2.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,728fea05d7111ec5c1ddda8759281e95",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,fa93602c6f9a09c9adfccb4f4fda4cf2",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,2b84163403a0e14638bd8685cc8fec6a",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,f65e787d58614b22f2fb4af736dcf5a7",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_bp.gsea.tsv:md5,8cf27d865ced595a6021bff6d62bc825",
+                    "SRP254919.batch_effect.go_bp.gsea.tsv:md5,96dad91ffaf110364f10545f173c7d14",
                     "SRP254919.batch_effect.go_bp.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_bp.gsea.tsv:md5,0c78c210e455e1851fd83e2c66b8c157",
-                    "SRP254919.hND6_vs_mCherry.go_bp.gsea_members.tsv:md5,cc19d6d8ce23f7c401a979c4864b8338",
+                    "SRP254919.hND6_vs_mCherry.go_bp.gsea.tsv:md5,4dc77a8a2c94b3987da4c719dd37e60d",
+                    "SRP254919.hND6_vs_mCherry.go_bp.gsea_members.tsv:md5,d28316ae785fc2a40fe08e778a6fa44f",
                     "SRP254919.hND6_vs_mCherry.go_bp.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea.tsv:md5,4b34699a42f80360024d81ccc85b64a4",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_members.tsv:md5,2fd9dd54318c5b67c4b3be81b744cbc1",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea.tsv:md5,5f513b6f79121c9968df51c3e062d749",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_members.tsv:md5,81f9e888ed7f0e77ad30fa34d0229f3d",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_cc.gsea.tsv:md5,ba697f824d08cb9bb742f0fb100be7ef",
+                    "SRP254919.batch_effect.go_cc.gsea.tsv:md5,d3d45accc745324d9a9e86e13ec9f348",
                     "SRP254919.batch_effect.go_cc.gsea_members.tsv:md5,3f4ab2ba01bc885549e4a44911453f9a",
                     "SRP254919.batch_effect.go_cc.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_cc.gsea.tsv:md5,6db1be02cd1f87edb4ab381c8f4b79f1",
-                    "SRP254919.hND6_vs_mCherry.go_cc.gsea_members.tsv:md5,f03111d113d387839f513eb6c273a15f",
+                    "SRP254919.hND6_vs_mCherry.go_cc.gsea.tsv:md5,f9d474370478adfd1c3e2097e78ffd08",
+                    "SRP254919.hND6_vs_mCherry.go_cc.gsea_members.tsv:md5,64b24e3169286d559fae3e67077f451c",
                     "SRP254919.hND6_vs_mCherry.go_cc.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea.tsv:md5,bf423441f7aafbe8ade1e4ec2eac82b8",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_members.tsv:md5,4367a1544eec7d043f3eaf0525097494",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea.tsv:md5,de16aa6fe76eab8323f0cd5f78d39946",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_members.tsv:md5,5f8fa5f444cc5551802a423a85093b8d",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_mf.gsea.tsv:md5,ea28d8e7ac507aa0ba8f322583a0d119",
+                    "SRP254919.batch_effect.go_mf.gsea.tsv:md5,9542303f7c5c4535a5c2e50a646ecc3e",
                     "SRP254919.batch_effect.go_mf.gsea_members.tsv:md5,0670bba4a74c9bff86840004e4841284",
                     "SRP254919.batch_effect.go_mf.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_mf.gsea.tsv:md5,25e4f32f4ce98acfaddfc0ee2eac610a",
+                    "SRP254919.hND6_vs_mCherry.go_mf.gsea.tsv:md5,ac55dc4fa548340ba6d2278155f4075d",
                     "SRP254919.hND6_vs_mCherry.go_mf.gsea_members.tsv:md5,d59bcdd878dfcef37e01e1228c1f3383",
                     "SRP254919.hND6_vs_mCherry.go_mf.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea.tsv:md5,beaa4191242202032be73ca442b0e65c",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_members.tsv:md5,c77fd9b486e1654ec22e08614cd816ee",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea.tsv:md5,af194367c703fbdd1ab218a4563f7a48",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_members.tsv:md5,bf5a0d335a5233d15fad13ac420670d9",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6efe43f3d020d5c5f4cb5b63b9d1eec4",
+                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6ad6f21a23204a9c95427055152bd980",
                     "SRP254919.batch_effect.hallmark.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,eda5bf9667f294ddcb386f5050836eea",
+                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,ce803d9a2995e849245bafba117739c6",
                     "SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,5035d27122b593141366e5163f730b8f",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,7507a62382f5101469d7c066622807c5",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,79b8bde6177ddfba86a44987b8cdea5a",
+                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,413ea096b362c12430d190cae21e89b6",
                     "SRP254919.batch_effect.kegg.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,3310042562d19a0bb74ef7ee686e80ec",
+                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,fddd1f5b0a20c2f0803ee9b5e4e0600b",
                     "SRP254919.hND6_vs_mCherry.kegg.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,26b9ce62a30b0f82ce0b995169a00c2e",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,693691230a0a228d654520775b8ad942",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.reactome.gsea.tsv:md5,3e67dfe337a9c44aa09d3019cda2b779",
+                    "SRP254919.batch_effect.reactome.gsea.tsv:md5,f94c8a1c1e1d250931b151de64bf58fb",
                     "SRP254919.batch_effect.reactome.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.reactome.gsea.tsv:md5,524f87d874452bd1c52e56e473b6a87e",
-                    "SRP254919.hND6_vs_mCherry.reactome.gsea_members.tsv:md5,0b607b305aa1bc5bf000bea8dbe32ca6",
+                    "SRP254919.hND6_vs_mCherry.reactome.gsea.tsv:md5,38a2d3d0eaa5fc9aae4c8c6072554d9c",
+                    "SRP254919.hND6_vs_mCherry.reactome.gsea_members.tsv:md5,ac718e1f78019181bd06a6f2eeea8d29",
                     "SRP254919.hND6_vs_mCherry.reactome.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea.tsv:md5,61f4350d5a87f6b3583c2b35892e0782",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_members.tsv:md5,f73f0a151ffc63c4142f1efd87833922",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea.tsv:md5,9f4e92b4240125cd2897f86758f9a8cb",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_members.tsv:md5,2526f4214c4108f6bb4135010961481b",
                     "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9"
                 ],
@@ -6269,7 +6224,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:41:25.142662379",
+        "timestamp": "2026-12-18T05:30:28.496532786",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -6330,6 +6285,7 @@
                         "top_n": 20,
                         "ora_min_degs": 4,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -6704,32 +6660,32 @@
                                         "gs_name": "CUSTOM_TOP_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 3.12757,
-                                        "padj": 1.38722E-24
+                                        "nes": 3.13415,
+                                        "padj": 7.0159E-25
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_TOP_DOWN",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -4.00244,
-                                        "padj": 8.41566E-24
+                                        "nes": -4.10658,
+                                        "padj": 2.54502E-24
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_UP_DEGS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.03233,
-                                        "padj": 5.81279E-8
+                                        "nes": 2.04604,
+                                        "padj": 1.44372E-8
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_SPREAD",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.04416,
-                                        "padj": 0.000848268
+                                        "nes": -2.0488,
+                                        "padj": 0.00144605
                                     }
                                 ]
                             },
@@ -6741,24 +6697,24 @@
                                         "gs_name": "CUSTOM_TOP_DOWN",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -3.73166,
-                                        "padj": 1.41122E-16
+                                        "nes": -3.75251,
+                                        "padj": 3.98336E-17
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_TOP_UP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.91157,
-                                        "padj": 5.53187E-15
+                                        "nes": 2.91563,
+                                        "padj": 1.66568E-14
                                     },
                                     {
                                         "db": "custom",
                                         "gs_name": "CUSTOM_UP_DEGS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.04884,
-                                        "padj": 4.40748E-7
+                                        "nes": 2.05153,
+                                        "padj": 0.00000156373
                                     }
                                 ]
                             }
@@ -6782,24 +6738,24 @@
                     ]
                 },
                 [
-                    "SRP254919.batch_effect.custom.gsea.tsv:md5,2c3b9cefac9e29a024e23450947883e3",
+                    "SRP254919.batch_effect.custom.gsea.tsv:md5,76c3c17b113115a5a3cb2f2ff262e852",
                     "SRP254919.batch_effect.custom.gsea_ranking.tsv:md5,edcf31ab5e3831cdeed61b2ec30bce50",
                     "SRP254919.batch_effect.custom.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.custom.gsea.tsv:md5,f0c0bf5355ef44d0e49612f17086bac3",
+                    "SRP254919.hND6_vs_mCherry.custom.gsea.tsv:md5,cb4b76e7b5f94a2e3eb59e64941059b2",
                     "SRP254919.hND6_vs_mCherry.custom.gsea_members.tsv:md5,50cec90496c485a4426050843e4acca7",
                     "SRP254919.hND6_vs_mCherry.custom.gsea_ranking.tsv:md5,a05ca6246343c8c4dffa6331fa67bc01",
                     "SRP254919.hND6_vs_mCherry.custom.ora.tsv:md5,bba19319d075e24d8db7702577b16f2f",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea.tsv:md5,1f6b50e2c966a312e0d64a05262db3a1",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea.tsv:md5,fc4a4e131c532534f4aeee78043ed9cc",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea_members.tsv:md5,805e15e890d47a0371dd561122c3eff7",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.gsea_ranking.tsv:md5,17a7e41d5a868891983ca5b15e4eca02",
                     "SRP254919.hND6_vs_mCherry_unadjusted.custom.ora.tsv:md5,ff41c197da30cbc09a9c7faf5a5aa6a4",
-                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6efe43f3d020d5c5f4cb5b63b9d1eec4",
+                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6ad6f21a23204a9c95427055152bd980",
                     "SRP254919.batch_effect.hallmark.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,eda5bf9667f294ddcb386f5050836eea",
+                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,ce803d9a2995e849245bafba117739c6",
                     "SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,5035d27122b593141366e5163f730b8f",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,7507a62382f5101469d7c066622807c5",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9"
                 ],
@@ -6808,7 +6764,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:42:03.911722415",
+        "timestamp": "2026-12-18T05:31:18.950881533",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -6974,6 +6930,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "bundled",
                         "msigdb_release": "2026.1.Hs"
                     },
@@ -8362,7 +8319,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (go_mf)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
+                            "caption": "Running enrichment score of the 1 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
                         },
                         {
                             "id": "pathway.gsea_curve.hND6_vs_mCherry_unadjusted.go_mf.pdf",
@@ -8373,7 +8330,7 @@
                             "kind": "gsea_curve",
                             "contrast_id": "hND6_vs_mCherry_unadjusted",
                             "title": "Enrichment curves (go_mf)",
-                            "caption": "Running enrichment score of the 2 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
+                            "caption": "Running enrichment score of the 1 most significant GSEA sets of hND6_vs_mCherry_unadjusted in go_mf (fgsea::plotEnrichment on the Wald statistic)."
                         },
                         {
                             "id": "pathway.gsea_dotplot.hND6_vs_mCherry_unadjusted.go_mf.png",
@@ -8500,35 +8457,35 @@
                                 "top_pathways": [
                                     {
                                         "db": "go_cc",
-                                        "gs_name": "GOCC_GLUTAMATERGIC_SYNAPSE",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.94012,
-                                        "padj": 0.00377219
-                                    },
-                                    {
-                                        "db": "go_cc",
                                         "gs_name": "GOCC_TERMINAL_BOUTON",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.05972,
-                                        "padj": 0.00377219
+                                        "nes": 2.14962,
+                                        "padj": 0.00554569
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_DISTAL_AXON",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.05739,
-                                        "padj": 0.00432205
+                                        "nes": 2.06935,
+                                        "padj": 0.0059192
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_GLUTAMATERGIC_SYNAPSE",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.9535,
+                                        "padj": 0.0059192
                                     },
                                     {
                                         "db": "go_mf",
                                         "gs_name": "GOMF_CYTOKINE_RECEPTOR_BINDING",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.07542,
-                                        "padj": 0.0283061
+                                        "nes": -2.03086,
+                                        "padj": 0.014875
                                     }
                                 ]
                             },
@@ -8540,40 +8497,40 @@
                                         "gs_name": "GOBP_ADAPTIVE_IMMUNE_RESPONSE",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.24938,
-                                        "padj": 0.00000235596
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_CILIUM",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 2.18111,
-                                        "padj": 0.0000375282
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_IMMUNOGLOBULIN_COMPLEX",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.89452,
-                                        "padj": 0.0000375282
-                                    },
-                                    {
-                                        "db": "go_bp",
-                                        "gs_name": "GOBP_ANTIBACTERIAL_HUMORAL_RESPONSE",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 1.91901,
-                                        "padj": 0.0000584079
+                                        "nes": 2.2744,
+                                        "padj": 0.00000107393
                                     },
                                     {
                                         "db": "go_bp",
                                         "gs_name": "GOBP_HUMORAL_IMMUNE_RESPONSE",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.2409,
-                                        "padj": 0.0000584079
+                                        "nes": 2.26201,
+                                        "padj": 0.0000368444
+                                    },
+                                    {
+                                        "db": "go_bp",
+                                        "gs_name": "GOBP_ANTIBACTERIAL_HUMORAL_RESPONSE",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.00701,
+                                        "padj": 0.0000383124
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_CILIUM",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.2016,
+                                        "padj": 0.0000458743
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_IMMUNOGLOBULIN_COMPLEX",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 1.93725,
+                                        "padj": 0.0000458743
                                     }
                                 ]
                             },
@@ -8585,40 +8542,40 @@
                                         "gs_name": "GOBP_SENSORY_PERCEPTION_OF_LIGHT_STIMULUS",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.28756,
-                                        "padj": 0.0000350687
+                                        "nes": 2.32445,
+                                        "padj": 0.0000827554
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_NON_MOTILE_CILIUM",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.16822,
-                                        "padj": 0.0000617677
+                                        "nes": 2.25658,
+                                        "padj": 0.000103068
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_PHOTORECEPTOR_CELL_CILIUM",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.16981,
-                                        "padj": 0.0000617677
-                                    },
-                                    {
-                                        "db": "go_cc",
-                                        "gs_name": "GOCC_9PLUS0_NON_MOTILE_CILIUM",
-                                        "method": "gsea",
-                                        "direction": "up",
-                                        "nes": 2.15299,
-                                        "padj": 0.0000643388
+                                        "nes": 2.2389,
+                                        "padj": 0.000103068
                                     },
                                     {
                                         "db": "go_cc",
                                         "gs_name": "GOCC_PHOTORECEPTOR_OUTER_SEGMENT",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 2.11914,
-                                        "padj": 0.00012514
+                                        "nes": 2.18418,
+                                        "padj": 0.000103068
+                                    },
+                                    {
+                                        "db": "go_cc",
+                                        "gs_name": "GOCC_9PLUS0_NON_MOTILE_CILIUM",
+                                        "method": "gsea",
+                                        "direction": "up",
+                                        "nes": 2.25589,
+                                        "padj": 0.000123087
                                     }
                                 ]
                             }
@@ -8715,91 +8672,91 @@
                 [
                     "SRP254919.all_na.c2.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.c2.gsea.tsv:md5,393549af77e1e23f576175891a562e45",
+                    "SRP254919.batch_effect.c2.gsea.tsv:md5,e53cec3ae3ab54c57c5fcd5b75cb8f96",
                     "SRP254919.batch_effect.c2.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,ed8d3e8c8fb096ac7338be4fa5af4d5d",
-                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,7e840acab05a1d4ed2120e093ac4ac5b",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea.tsv:md5,84ea69c1eee61de5949ddfde84d50c18",
+                    "SRP254919.hND6_vs_mCherry.c2.gsea_members.tsv:md5,9ceda3e47a1aded685a9bd9c011c6007",
                     "SRP254919.hND6_vs_mCherry.c2.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,728fea05d7111ec5c1ddda8759281e95",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,fa93602c6f9a09c9adfccb4f4fda4cf2",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea.tsv:md5,2b84163403a0e14638bd8685cc8fec6a",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_members.tsv:md5,f65e787d58614b22f2fb4af736dcf5a7",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.c2.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
                     "SRP254919.all_na.go_bp.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_bp.gsea.tsv:md5,8cf27d865ced595a6021bff6d62bc825",
+                    "SRP254919.batch_effect.go_bp.gsea.tsv:md5,96dad91ffaf110364f10545f173c7d14",
                     "SRP254919.batch_effect.go_bp.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_bp.gsea.tsv:md5,0c78c210e455e1851fd83e2c66b8c157",
-                    "SRP254919.hND6_vs_mCherry.go_bp.gsea_members.tsv:md5,cc19d6d8ce23f7c401a979c4864b8338",
+                    "SRP254919.hND6_vs_mCherry.go_bp.gsea.tsv:md5,4dc77a8a2c94b3987da4c719dd37e60d",
+                    "SRP254919.hND6_vs_mCherry.go_bp.gsea_members.tsv:md5,d28316ae785fc2a40fe08e778a6fa44f",
                     "SRP254919.hND6_vs_mCherry.go_bp.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea.tsv:md5,4b34699a42f80360024d81ccc85b64a4",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_members.tsv:md5,2fd9dd54318c5b67c4b3be81b744cbc1",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea.tsv:md5,5f513b6f79121c9968df51c3e062d749",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_members.tsv:md5,81f9e888ed7f0e77ad30fa34d0229f3d",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_bp.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
                     "SRP254919.all_na.go_cc.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_cc.gsea.tsv:md5,ba697f824d08cb9bb742f0fb100be7ef",
+                    "SRP254919.batch_effect.go_cc.gsea.tsv:md5,d3d45accc745324d9a9e86e13ec9f348",
                     "SRP254919.batch_effect.go_cc.gsea_members.tsv:md5,3f4ab2ba01bc885549e4a44911453f9a",
                     "SRP254919.batch_effect.go_cc.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_cc.gsea.tsv:md5,6db1be02cd1f87edb4ab381c8f4b79f1",
-                    "SRP254919.hND6_vs_mCherry.go_cc.gsea_members.tsv:md5,f03111d113d387839f513eb6c273a15f",
+                    "SRP254919.hND6_vs_mCherry.go_cc.gsea.tsv:md5,f9d474370478adfd1c3e2097e78ffd08",
+                    "SRP254919.hND6_vs_mCherry.go_cc.gsea_members.tsv:md5,64b24e3169286d559fae3e67077f451c",
                     "SRP254919.hND6_vs_mCherry.go_cc.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea.tsv:md5,bf423441f7aafbe8ade1e4ec2eac82b8",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_members.tsv:md5,4367a1544eec7d043f3eaf0525097494",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea.tsv:md5,de16aa6fe76eab8323f0cd5f78d39946",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_members.tsv:md5,5f8fa5f444cc5551802a423a85093b8d",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_cc.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
                     "SRP254919.all_na.go_mf.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.go_mf.gsea.tsv:md5,ea28d8e7ac507aa0ba8f322583a0d119",
+                    "SRP254919.batch_effect.go_mf.gsea.tsv:md5,9542303f7c5c4535a5c2e50a646ecc3e",
                     "SRP254919.batch_effect.go_mf.gsea_members.tsv:md5,0670bba4a74c9bff86840004e4841284",
                     "SRP254919.batch_effect.go_mf.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.go_mf.gsea.tsv:md5,25e4f32f4ce98acfaddfc0ee2eac610a",
+                    "SRP254919.hND6_vs_mCherry.go_mf.gsea.tsv:md5,ac55dc4fa548340ba6d2278155f4075d",
                     "SRP254919.hND6_vs_mCherry.go_mf.gsea_members.tsv:md5,d59bcdd878dfcef37e01e1228c1f3383",
                     "SRP254919.hND6_vs_mCherry.go_mf.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea.tsv:md5,beaa4191242202032be73ca442b0e65c",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_members.tsv:md5,c77fd9b486e1654ec22e08614cd816ee",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea.tsv:md5,af194367c703fbdd1ab218a4563f7a48",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_members.tsv:md5,bf5a0d335a5233d15fad13ac420670d9",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.go_mf.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
                     "SRP254919.all_na.hallmark.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6efe43f3d020d5c5f4cb5b63b9d1eec4",
+                    "SRP254919.batch_effect.hallmark.gsea.tsv:md5,6ad6f21a23204a9c95427055152bd980",
                     "SRP254919.batch_effect.hallmark.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,eda5bf9667f294ddcb386f5050836eea",
+                    "SRP254919.hND6_vs_mCherry.hallmark.gsea.tsv:md5,ce803d9a2995e849245bafba117739c6",
                     "SRP254919.hND6_vs_mCherry.hallmark.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,5035d27122b593141366e5163f730b8f",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea.tsv:md5,7507a62382f5101469d7c066622807c5",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.hallmark.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
                     "SRP254919.all_na.kegg.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,79b8bde6177ddfba86a44987b8cdea5a",
+                    "SRP254919.batch_effect.kegg.gsea.tsv:md5,413ea096b362c12430d190cae21e89b6",
                     "SRP254919.batch_effect.kegg.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,3310042562d19a0bb74ef7ee686e80ec",
+                    "SRP254919.hND6_vs_mCherry.kegg.gsea.tsv:md5,fddd1f5b0a20c2f0803ee9b5e4e0600b",
                     "SRP254919.hND6_vs_mCherry.kegg.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,26b9ce62a30b0f82ce0b995169a00c2e",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea.tsv:md5,693691230a0a228d654520775b8ad942",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.kegg.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
                     "SRP254919.all_na.reactome.gsea.tsv:md5,0482e6d52c0c2413959a9365cdf87129",
                     "SRP254919.all_na.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.batch_effect.reactome.gsea.tsv:md5,3e67dfe337a9c44aa09d3019cda2b779",
+                    "SRP254919.batch_effect.reactome.gsea.tsv:md5,f94c8a1c1e1d250931b151de64bf58fb",
                     "SRP254919.batch_effect.reactome.gsea_ranking.tsv:md5,8ab0862347f1da13db2c40916e07dd2d",
                     "SRP254919.batch_effect.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry.reactome.gsea.tsv:md5,524f87d874452bd1c52e56e473b6a87e",
-                    "SRP254919.hND6_vs_mCherry.reactome.gsea_members.tsv:md5,0b607b305aa1bc5bf000bea8dbe32ca6",
+                    "SRP254919.hND6_vs_mCherry.reactome.gsea.tsv:md5,38a2d3d0eaa5fc9aae4c8c6072554d9c",
+                    "SRP254919.hND6_vs_mCherry.reactome.gsea_members.tsv:md5,ac718e1f78019181bd06a6f2eeea8d29",
                     "SRP254919.hND6_vs_mCherry.reactome.gsea_ranking.tsv:md5,c42d50635439e84a8a3c5e3fd4af06d9",
                     "SRP254919.hND6_vs_mCherry.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea.tsv:md5,61f4350d5a87f6b3583c2b35892e0782",
-                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_members.tsv:md5,f73f0a151ffc63c4142f1efd87833922",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea.tsv:md5,9f4e92b4240125cd2897f86758f9a8cb",
+                    "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_members.tsv:md5,2526f4214c4108f6bb4135010961481b",
                     "SRP254919.hND6_vs_mCherry_unadjusted.reactome.gsea_ranking.tsv:md5,d922aa3f49d7e226a2a7c6c7f0e4e4a6",
                     "SRP254919.hND6_vs_mCherry_unadjusted.reactome.ora.tsv:md5,84e605346a0920c547748ce484aab1d9"
                 ],
@@ -8808,7 +8765,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:42:56.459724833",
+        "timestamp": "2026-12-18T05:32:23.686791361",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -8857,6 +8814,7 @@
                         "top_n": 20,
                         "ora_min_degs": 13,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "custom",
                         "msigdb_release": null
                     },
@@ -9093,16 +9051,16 @@
                                         "gs_name": "TOY_A_TOP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 3.01945,
-                                        "padj": 1.1216E-12
+                                        "nes": 2.98887,
+                                        "padj": 5.36373E-13
                                     },
                                     {
                                         "db": "toy_a",
                                         "gs_name": "TOY_A_BOTTOM",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.91665,
-                                        "padj": 1.12942E-12
+                                        "nes": -3.00698,
+                                        "padj": 9.11454E-12
                                     },
                                     {
                                         "db": "toy_b",
@@ -9125,8 +9083,8 @@
                                         "gs_name": "TOY_B_MIDDLE",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.86398,
-                                        "padj": 0.0030711
+                                        "nes": -1.85274,
+                                        "padj": 0.00250743
                                     }
                                 ]
                             }
@@ -9137,12 +9095,12 @@
                     ]
                 },
                 [
-                    "PRJ042.id_rules.toy_a.gsea.tsv:md5,76d28346b2a044da9a38536914127731",
+                    "PRJ042.id_rules.toy_a.gsea.tsv:md5,3fe51b04009bf14181e952f7fe377ada",
                     "PRJ042.id_rules.toy_a.gsea_members.tsv:md5,a8ee73f206507730c6e51903ad8147ad",
                     "PRJ042.id_rules.toy_a.gsea_ranking.tsv:md5,4d42d105c3676b032bce0383e91c66f7",
                     "PRJ042.id_rules.toy_a.ora.tsv:md5,127737197c5388ae0a043bdebd07d4d6",
-                    "PRJ042.id_rules.toy_b.gsea.tsv:md5,f1ef303fd4742f1e4fa7d59a45d3b50d",
-                    "PRJ042.id_rules.toy_b.gsea_members.tsv:md5,c5e008b65e5d99fe164252a2b324ec74",
+                    "PRJ042.id_rules.toy_b.gsea.tsv:md5,5032c9e01482f7063274ae0f90a3796b",
+                    "PRJ042.id_rules.toy_b.gsea_members.tsv:md5,01f681bb07afb36c86bbfbdd5e3bfaab",
                     "PRJ042.id_rules.toy_b.gsea_ranking.tsv:md5,4d42d105c3676b032bce0383e91c66f7",
                     "PRJ042.id_rules.toy_b.ora.tsv:md5,2abce3b8d279ba602b310ebf0e112ae9"
                 ],
@@ -9151,7 +9109,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:43:34.190241553",
+        "timestamp": "2026-12-18T05:33:18.355140111",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -9180,6 +9138,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -9229,7 +9188,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-10T21:39:03.142813718",
+        "timestamp": "2026-12-18T05:31:40.960854021",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -9258,6 +9217,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -9299,7 +9259,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-10T21:39:46.07509045",
+        "timestamp": "2026-12-18T05:32:26.997405625",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -9363,6 +9323,7 @@
                         "top_n": 20,
                         "ora_min_degs": 0,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "custom",
                         "msigdb_release": null
                     },
@@ -9599,16 +9560,16 @@
                                         "gs_name": "TOY_A_TOP",
                                         "method": "gsea",
                                         "direction": "up",
-                                        "nes": 3.01945,
-                                        "padj": 1.1216E-12
+                                        "nes": 2.98887,
+                                        "padj": 5.36373E-13
                                     },
                                     {
                                         "db": "toy_a",
                                         "gs_name": "TOY_A_BOTTOM",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -2.91665,
-                                        "padj": 1.12942E-12
+                                        "nes": -3.00698,
+                                        "padj": 9.11454E-12
                                     },
                                     {
                                         "db": "toy_b",
@@ -9631,8 +9592,8 @@
                                         "gs_name": "TOY_B_MIDDLE",
                                         "method": "gsea",
                                         "direction": "down",
-                                        "nes": -1.86398,
-                                        "padj": 0.0030711
+                                        "nes": -1.85274,
+                                        "padj": 0.00250743
                                     }
                                 ]
                             }
@@ -9643,12 +9604,12 @@
                     ]
                 },
                 [
-                    "PRJ042.id_rules.toy_a.gsea.tsv:md5,76d28346b2a044da9a38536914127731",
+                    "PRJ042.id_rules.toy_a.gsea.tsv:md5,3fe51b04009bf14181e952f7fe377ada",
                     "PRJ042.id_rules.toy_a.gsea_members.tsv:md5,a8ee73f206507730c6e51903ad8147ad",
                     "PRJ042.id_rules.toy_a.gsea_ranking.tsv:md5,4d42d105c3676b032bce0383e91c66f7",
                     "PRJ042.id_rules.toy_a.ora.tsv:md5,127737197c5388ae0a043bdebd07d4d6",
-                    "PRJ042.id_rules.toy_b.gsea.tsv:md5,f1ef303fd4742f1e4fa7d59a45d3b50d",
-                    "PRJ042.id_rules.toy_b.gsea_members.tsv:md5,c5e008b65e5d99fe164252a2b324ec74",
+                    "PRJ042.id_rules.toy_b.gsea.tsv:md5,5032c9e01482f7063274ae0f90a3796b",
+                    "PRJ042.id_rules.toy_b.gsea_members.tsv:md5,01f681bb07afb36c86bbfbdd5e3bfaab",
                     "PRJ042.id_rules.toy_b.gsea_ranking.tsv:md5,4d42d105c3676b032bce0383e91c66f7",
                     "PRJ042.id_rules.toy_b.ora.tsv:md5,2abce3b8d279ba602b310ebf0e112ae9"
                 ],
@@ -9657,7 +9618,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-18T01:42:18.106323358",
+        "timestamp": "2026-12-18T05:31:36.418293675",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -9686,6 +9647,7 @@
                         "top_n": 20,
                         "ora_min_degs": 25,
                         "gmt_id_type": "symbol",
+                        "seed": 42,
                         "geneset_source": "none",
                         "msigdb_release": null
                     },
@@ -9710,7 +9672,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-10T21:39:59.251807128",
+        "timestamp": "2026-12-18T05:32:52.880035439",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

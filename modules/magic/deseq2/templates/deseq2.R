@@ -8,7 +8,6 @@
 # intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
 options(warn = 1, stringsAsFactors = FALSE, mc.cores = 1L)
 
 suppressPackageStartupMessages({
@@ -106,7 +105,8 @@ option_list <- list(
     make_option("--min_samples",           type = "character", default = NA_character_),
     make_option("--allow_missing_samples", action = "store_true", default = FALSE),
     make_option("--min_replicates",        type = "character", default = "2"),
-    make_option("--sf_type",               type = "character", default = "ratio")
+    make_option("--sf_type",               type = "character", default = "ratio"),
+    make_option("--seed",                  type = "character", default = "42")
 )
 parsed <- tryCatch(
     parse_args(OptionParser(option_list = option_list, add_help_option = FALSE),
@@ -147,6 +147,9 @@ lfc_threshold  <- parse_number("lfc_threshold", 0, TRUE)
 deg_rule_text <- if (lfc_threshold > 0) paste0("padj < ", alpha, " and |log2FC| >= ", lfc_threshold) else paste0("padj < ", alpha)
 min_count      <- parse_integer("min_count", 0)
 min_replicates <- parse_integer("min_replicates", 1)
+# seed of the random state and of each fold-change shrinkage
+seed           <- parse_integer("seed", 0)
+set.seed(seed)
 min_samples_opt <- if (is.na(opt[["min_samples"]])) NA_integer_ else parse_integer("min_samples", 1)
 allow_missing  <- isTRUE(opt[["allow_missing_samples"]])
 shrink         <- opt[["shrink"]]
@@ -552,7 +555,8 @@ write_manifest <- function(status, status_reason, contrast_metrics, replicate_co
             min_replicates = min_replicates,
             allow_missing_samples = allow_missing,
             input_type = input_type,
-            sf_type = sf_type
+            sf_type = sf_type,
+            seed = seed
         ),
         artifacts = artifacts,
         metrics = list(
@@ -805,7 +809,7 @@ for (i in seq_len(n_contrasts)) {
     if (shrink == "none") {
         shrinkage_used[i] <- "none"
     } else if (shrink == "apeglm" && !is.na(coef_for_apeglm)) {
-        set.seed(1)
+        set.seed(seed)
         lfc_shrunk <- lfcShrink(dds, coef = coef_for_apeglm, res = res, type = "apeglm", quiet = TRUE)[["log2FoldChange"]]
         shrinkage_used[i] <- "apeglm"
     } else {
@@ -813,7 +817,7 @@ for (i in seq_len(n_contrasts)) {
             warn_apeglm[i] <- paste0("apeglm_fallback_ashr:", cid)
             announce(warn_apeglm[i], "apeglm needs a single coefficient of the fit; this row is shrunk with ashr")
         }
-        set.seed(1)
+        set.seed(seed)
         lfc_shrunk <- lfcShrink(dds, res = res, type = "ashr", quiet = TRUE)[["log2FoldChange"]]
         shrinkage_used[i] <- "ashr"
     }

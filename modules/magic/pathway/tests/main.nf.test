@@ -26,7 +26,7 @@ nextflow_process {
     def ORA_HEADER  = ['contrast_id', 'db', 'direction', 'gs_name', 'n_overlap', 'n_query', 'set_size', 'n_universe',
                        'fold_enrichment', 'pvalue', 'padj', 'genes']
     def PARAM_KEYS  = ['species', 'dbs', 'rank', 'alpha', 'lfc_threshold', 'min_size', 'max_size', 'top_n', 'ora_min_degs',
-                       'gmt_id_type', 'geneset_source', 'msigdb_release']
+                       'gmt_id_type', 'seed', 'geneset_source', 'msigdb_release']
     def PLOT_KINDS  = ['gsea_dotplot', 'ora_dotplot', 'gsea_curve']
     def BACKGROUND_TEXT = 'the background is limited to universe genes found in at least one set'
 
@@ -245,6 +245,7 @@ nextflow_process {
                 { assert m.params.species == 'mouse' && m.params.dbs == null && m.params.geneset_source == 'bundled' },
                 // default --ora_min_degs 25: the golden lists hold at most 4 DEGs, so no ORA list is tested
                 { assert m.params.ora_min_degs == 25 },
+                { assert m.params.seed == 42 },
                 { assert m.warnings == oraSkips(GOLDEN_CONTRASTS, SEVEN_KEYS, ['up', 'down', 'all']) },
                 { assert tableFiles(b, 'ora').every { rowCount(it) == 0 } },
                 { assert !m.artifacts.any { it.kind == 'ora_dotplot' } },
@@ -672,6 +673,127 @@ nextflow_process {
                 { assert process.failed },
                 { assert out.contains('PATHWAY input error:') },
                 { assert out.contains('--rank') }
+            )
+        }
+    }
+
+    test("seed - the same seed gives the same GSEA results") {
+        // PATHWAY_REFERENCE (setup) and PATHWAY run with the same options and --seed 7
+        setup {
+            run("PATHWAY", alias: "PATHWAY_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                    input[1] = []
+                    input[2] = []
+                    input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args    = '--species mouse --dbs hallmark --min_size 5 --seed 7'
+                reference_args = '--species mouse --dbs hallmark --min_size 5 --seed 7'
+            }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'SRP254919.pathway'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def rm = ref ? MagicManifest.read(ref) : [params: [:]]
+            // GSEA p-values of every contrast, keyed by contrast and set
+            def pvalues = { Object dir -> GOLDEN_CONTRASTS.collectEntries { c -> tsv(gsea(dir, 'SRP254919', c, 'hallmark')).collectEntries { r -> [("${c} ${r.gs_name}".toString()): r.pvalue] } } }
+            assertAll(
+                { assert process.success },
+                { assert ref != null },
+                { assert m.params.seed == 7 && rm.params.seed == 7 },
+                { assert pvalues(b).size() > 0 },
+                { assert GOLDEN_CONTRASTS.every { c -> new File(gsea(b, 'SRP254919', c, 'hallmark')).text == new File(gsea(ref, 'SRP254919', c, 'hallmark')).text } }
+            )
+        }
+    }
+
+    test("seed - another seed gives other GSEA p-values") {
+        // PATHWAY_REFERENCE (setup) runs at the default seed 42, PATHWAY with --seed 7: the same
+        // sets are tested, with other permutation p-values
+        setup {
+            run("PATHWAY", alias: "PATHWAY_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                    input[1] = []
+                    input[2] = []
+                    input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args    = '--species mouse --dbs hallmark --min_size 5 --seed 7'
+                reference_args = '--species mouse --dbs hallmark --min_size 5'
+            }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'SRP254919.pathway'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def rm = ref ? MagicManifest.read(ref) : [params: [:]]
+            // GSEA p-values of every contrast, keyed by contrast and set
+            def pvalues = { Object dir -> GOLDEN_CONTRASTS.collectEntries { c -> tsv(gsea(dir, 'SRP254919', c, 'hallmark')).collectEntries { r -> [("${c} ${r.gs_name}".toString()): r.pvalue] } } }
+            assertAll(
+                { assert process.success },
+                { assert ref != null },
+                { assert m.params.seed == 7 && rm.params.seed == 42 },
+                { assert pvalues(b).size() > 0 && pvalues(b).keySet() == pvalues(ref).keySet() },
+                { assert pvalues(b) != pvalues(ref) }
+            )
+        }
+    }
+
+    test("seed - not a whole number fails") {
+        when {
+            params { module_args = '--species mouse --seed 1.5' }
+            process {
+                """
+                input[0] = [ [ id:'SRP254919' ], ${GOLDEN} ]
+                input[1] = []
+                input[2] = []
+                input[3] = file('${moduleDir}/assets/magic_pathway_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('PATHWAY input error:') },
+                { assert out.contains('--seed') }
             )
         }
     }

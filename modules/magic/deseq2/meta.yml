@@ -10,7 +10,8 @@ description: |
   variable is categorical. `ext.args`: `--batch_col` (unset), `--alpha` (0.05),
   `--lfc_threshold` (0), `--shrink` (`ashr`, `apeglm` or `none`; default `ashr`),
   `--min_count` (10), `--min_samples` (default: smallest group of any contrast variable),
-  `--min_replicates` (2), `--sf_type` (`ratio` or `poscounts`; default `ratio`) and the flag
+  `--min_replicates` (2), `--sf_type` (`ratio` or `poscounts`; default `ratio`), `--seed` (42;
+  an integer >= 0, set before each fold-change shrinkage) and the flag
   `--allow_missing_samples` (remove metadata rows without a matrix column instead of failing).
   Contrasts with too few replicates or whose design is no longer fittable after removal are
   skipped and reported in the manifest warnings.

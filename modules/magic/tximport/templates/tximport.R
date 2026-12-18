@@ -8,7 +8,8 @@
 # dollar sign and no backslash of its own. Tab and newline come from intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
+# tximport draws no random numbers; the seed only makes the random state defined
+set.seed(42)
 options(warn = 1, stringsAsFactors = FALSE)
 
 suppressPackageStartupMessages(library(tximport))

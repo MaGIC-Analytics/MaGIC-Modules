@@ -25,6 +25,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 1000,
+                        "seed": 42,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -53,7 +54,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:21.816850116",
+        "timestamp": "2026-12-18T05:31:32.358649727",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -99,6 +100,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -171,7 +173,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-10T21:36:54.556245573",
+        "timestamp": "2026-12-18T05:30:34.513587268",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -198,6 +200,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "none",
                         "string_version": null
                     },
@@ -216,7 +219,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-10T21:37:25.852259902",
+        "timestamp": "2026-12-18T05:31:28.642130343",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -248,6 +251,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -276,7 +280,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-10T21:37:31.891592616",
+        "timestamp": "2026-12-18T05:31:35.700767811",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -322,6 +326,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -394,7 +399,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-10T21:37:14.596082065",
+        "timestamp": "2026-12-18T05:31:16.31808531",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -503,6 +508,7 @@
                         "top_n": 100,
                         "alpha": 0.25,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -641,7 +647,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-10T21:36:48.483656059",
+        "timestamp": "2026-12-18T05:30:27.029818843",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -687,6 +693,7 @@
                         "top_n": 8,
                         "alpha": 0.05,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -759,7 +766,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-10T21:37:10.785515325",
+        "timestamp": "2026-12-18T05:31:12.073305974",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -805,6 +812,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 1,
+                        "seed": 42,
                         "string_source": "custom",
                         "string_version": null
                     },
@@ -877,7 +885,7 @@
                 "versions.yml:md5,f0980611932433be505429099c0a436e"
             ]
         ],
-        "timestamp": "2026-12-08T17:12:00.305921066",
+        "timestamp": "2026-12-18T05:30:58.072900459",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -904,6 +912,7 @@
                         "top_n": 100,
                         "alpha": 0.05,
                         "lfc_threshold": 0,
+                        "seed": 42,
                         "string_source": "bundled",
                         "string_version": "12.0"
                     },
@@ -922,7 +931,7 @@
                 "versions.yml:md5,25269a568fe050a238967fecb1b7c091"
             ]
         ],
-        "timestamp": "2026-12-10T21:37:22.910235176",
+        "timestamp": "2026-12-18T05:31:25.71305255",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

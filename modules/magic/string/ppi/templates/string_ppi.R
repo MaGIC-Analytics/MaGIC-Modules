@@ -12,7 +12,6 @@
 # intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
 options(warn = 1, stringsAsFactors = FALSE)
 
 suppressPackageStartupMessages({
@@ -67,7 +66,8 @@ option_list <- list(
     make_option("--score",         type = "character", default = "700"),
     make_option("--top_n",         type = "character", default = "100"),
     make_option("--alpha",         type = "character", default = "0.05"),
-    make_option("--lfc_threshold", type = "character", default = "0")
+    make_option("--lfc_threshold", type = "character", default = "0"),
+    make_option("--seed",          type = "character", default = "42")
 )
 parsed <- tryCatch(
     parse_args(OptionParser(option_list = option_list, add_help_option = FALSE),
@@ -109,6 +109,9 @@ score_cut     <- parse_integer("score", 0L, 1000L)
 top_n         <- parse_integer("top_n", 1L)
 alpha         <- parse_number("alpha", 0, FALSE, 1)
 lfc_threshold <- parse_number("lfc_threshold", 0, TRUE)
+# seed of the random state, of the network layout and of the label placing
+seed          <- parse_integer("seed", 0L)
+set.seed(seed)
 # DEG rule (the same in deseq2, de/plots and pathway): padj < alpha,
 # log2FoldChange neither NA nor 0, |log2FoldChange| >= lfc_threshold; direction up for
 # log2FoldChange > 0, down for < 0. The text names no fold-change cut-off when the threshold is 0.
@@ -177,6 +180,7 @@ write_manifest <- function(status, status_reason, mapped_fraction) {
             top_n = top_n,
             alpha = alpha,
             lfc_threshold = lfc_threshold,
+            seed = seed,
             string_source = string_source,
             string_version = string_version
         ),
@@ -395,7 +399,7 @@ for (i in seq_along(contrast_ids)) {
             side <- min(12, max(6, 4 + sqrt(length(connected))))
             base <- plot_base(paste0(cid, ".string_ppi.network"))
             suppressPackageStartupMessages(library(ggraph))
-            save_plot(ppi_draw_network(nodes, sub_edges, cid, score_cut), base, side + 1, side)
+            save_plot(ppi_draw_network(nodes, sub_edges, cid, score_cut, seed = seed), base, side + 1, side)
             caption <- paste0("Mapped top DEGs of ", cid, " with at least one STRING edge (combined score >= ", score_cut,
                               "), labelled by gene name and coloured by direction (up: higher in the target level).")
             add_artifact("ppi_network", paste0(base, ".png"), "plot", "png", paste0("PPI network: ", cid), caption, contrast_id = cid)

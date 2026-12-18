@@ -20,7 +20,8 @@ description: |
   `manifest.json` (schema 1.0).
   `ext.args`: `--species` (required: `human`, `mouse` or `other`, also when `string_db` is
   staged, where it is recorded but not used for lookup), `--score` (700; 0 to 1000), `--top_n`
-  (100), `--alpha` (0.05), `--lfc_threshold` (0). A bad or missing option, an unreadable or
+  (100), `--alpha` (0.05), `--lfc_threshold` (0), `--seed` (42; an integer >= 0, the seed of
+  the network layout and of the label placing). A bad or missing option, an unreadable or
   incomplete table, a results file name without the `.deseq2.results.tsv` suffix, and an invalid
   or duplicated contrast ID are errors (non-zero exit).
   Contrast IDs come from the file names: the suffix `.deseq2.results.tsv` is removed, then a

@@ -21,7 +21,8 @@ description: |
   `ext.args`: `--species` (required: `human`, `mouse` or `other`, also with a staged
   `geneset_db`, where it is recorded but not used for lookup), `--dbs` (comma list of keys;
   absent: every key of the loaded table), `--method` (`gsva`), `--min_size` (10), `--max_size`
-  (500), `--gmt_id_type` (`symbol`). A bad or missing option, a missing or malformed table, a
+  (500), `--gmt_id_type` (`symbol`), `--seed` (42; an integer >= 0, set before scoring and before
+  each heatmap). A bad or missing option, a missing or malformed table, a
   bad `db_key` and differing sample sets of matrix and metadata are errors (non-zero exit).
   Status (exit 0 in every case): `skipped` / `no_reference_data` with `--species other`, no
   `geneset_db` and no GMT; `ok` when at least one database was scored; otherwise `empty` with

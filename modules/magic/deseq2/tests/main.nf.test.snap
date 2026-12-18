@@ -73,7 +73,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "txi",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -209,7 +210,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T13:46:37.411732215",
+        "timestamp": "2026-12-18T05:34:53.59161444",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -324,7 +325,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -539,7 +541,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:52:36.352039152",
+        "timestamp": "2026-12-18T05:35:08.8048561",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -626,7 +628,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -773,7 +776,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:48:30.811399885",
+        "timestamp": "2026-12-18T05:30:05.532055569",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -846,7 +849,8 @@
                         "min_replicates": 4,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -957,7 +961,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:50:27.693512058",
+        "timestamp": "2026-12-18T05:32:40.455559041",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1037,7 +1041,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "txi",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -1171,7 +1176,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:48:47.238870002",
+        "timestamp": "2026-12-18T05:30:25.286206645",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1258,7 +1263,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -1405,7 +1411,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:48:38.470885854",
+        "timestamp": "2026-12-18T05:30:14.665081844",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1649,7 +1655,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -1759,7 +1766,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:51:25.470984558",
+        "timestamp": "2026-12-18T05:33:44.367378656",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -1846,7 +1853,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "ratio"
+                        "sf_type": "ratio",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -1996,7 +2004,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:47:01.897892377",
+        "timestamp": "2026-12-18T05:34:28.296145204",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -2083,7 +2091,8 @@
                         "min_replicates": 2,
                         "allow_missing_samples": false,
                         "input_type": "counts",
-                        "sf_type": "poscounts"
+                        "sf_type": "poscounts",
+                        "seed": 42
                     },
                     "artifacts": [
                         {
@@ -2232,7 +2241,7 @@
                 "versions.yml:md5,6bfa71f9805f40169a8a32dd5c7d1258"
             ]
         ],
-        "timestamp": "2026-12-11T12:47:10.311794379",
+        "timestamp": "2026-12-18T05:34:36.980254639",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

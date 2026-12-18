@@ -183,7 +183,7 @@ nextflow_process {
                 { assert m.metrics.keySet() == ['n_samples', 'n_genes'] as Set },
                 { assert m.metrics.n_samples == 6 },
                 { assert m.metrics.n_genes == new File(goldPath('vst.tsv')).readLines().size() - 1 },
-                { assert m.params == [alpha: 0.05, lfc_threshold: 1, top_n: 20, color_by: 'condition,batch', n_requested_genes: 0, pca_outlines: true] },
+                { assert m.params == [alpha: 0.05, lfc_threshold: 1, top_n: 20, color_by: 'condition,batch', n_requested_genes: 0, pca_outlines: true, seed: 42] },
                 { assert ofKind(m, 'pca').size() == 2 && ofKind(m, 'sample_distance').size() == 2 },
                 { assert ofKind(m, 'pca_batch_corrected') == [] },
                 { assert !m.warnings.any { it.contains('batch') } },
@@ -1164,6 +1164,76 @@ nextflow_process {
                 { assert process.failed },
                 { assert out.contains('DE_PLOTS input error:') },
                 { assert out.contains('--pca_outlines') }
+            )
+        }
+    }
+
+    test("seed option - used for the jitter and recorded") {
+        // DE_PLOTS_REFERENCE (setup) draws at the default seed 42, DE_PLOTS with --seed 7, on the
+        // same inputs: the box plots (jittered points) differ, every table is the same
+        setup {
+            run("DE_PLOTS", alias: "DE_PLOTS_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                    input[1] = []
+                    input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--seed 7'
+                reference_args = ''
+            }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'SRP254919.de_plots'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def rm = ref ? MagicManifest.read(ref) : [params: [:], artifacts: []]
+            def same = { String rel -> java.util.Arrays.equals(new File(b.toString(), rel).bytes, new File(ref, rel).bytes) }
+            def boxPlots = m.artifacts.findAll { it.kind == 'gene_expression' && it.format == 'png' }.collect { it.path }
+            assertAll(
+                { assert process.success },
+                { assert ref != null },
+                { assert m.params.seed == 7 && rm.params.seed == 42 },
+                { assert structure(b).files == structure(ref).files },
+                { assert boxPlots.size() > 0 && boxPlots.every { !same(it) } },
+                { assert structure(b).files.findAll { it.endsWith('.tsv') }.every { same(it) } }
+            )
+        }
+    }
+
+    test("seed option - not a whole number fails") {
+        when {
+            params { module_args = '--seed 1.5' }
+            process {
+                """
+                input[0] = ${goldTuple('[]', goldResults(GOLDEN_IDS))}
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_de_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('DE_PLOTS input error:') },
+                { assert out.contains('--seed') }
             )
         }
     }

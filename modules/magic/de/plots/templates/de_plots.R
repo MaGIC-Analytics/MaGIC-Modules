@@ -17,7 +17,6 @@
 # intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
 options(warn = 1, stringsAsFactors = FALSE)
 # any device opened implicitly (text metrics) goes nowhere, so no Rplots.pdf is written
 options(device = function(...) grDevices::pdf(file = NULL))
@@ -80,7 +79,7 @@ fmt_num <- function(x) format(x, scientific = FALSE, trim = TRUE, drop0trailing 
 # ---------------------------------------------------------------------------------------------
 # Options (ext.args): --key value pairs only
 # ---------------------------------------------------------------------------------------------
-KNOWN_OPTIONS <- c("alpha", "lfc_threshold", "top_n", "genes", "color_by", "pca_outlines")
+KNOWN_OPTIONS <- c("alpha", "lfc_threshold", "top_n", "genes", "color_by", "pca_outlines", "seed")
 opt <- list()
 tokens <- if (args_text == "") character(0) else strsplit(trimws(args_text), "[[:space:]]+")[[1]]
 i <- 1L
@@ -127,6 +126,13 @@ color_by_option <- opt[["color_by"]]   # NULL when absent
 outlines_text <- if (is.null(opt[["pca_outlines"]])) "true" else opt[["pca_outlines"]]
 if (!outlines_text %in% c("true", "false")) input_error("--pca_outlines must be true or false; got '", outlines_text, "'")
 pca_outlines <- outlines_text == "true"
+# seed of the random state, of the label placing and of the jitter of the box plots
+seed_text <- if (is.null(opt[["seed"]])) "42" else opt[["seed"]]
+if (!full_match(INTEGER_PATTERN, seed_text) || as.numeric(seed_text) > .Machine[["integer.max"]]) {
+    input_error("--seed must be an integer >= 0; got '", seed_text, "'")
+}
+seed <- as.integer(seed_text)
+set.seed(seed)
 
 if (figure_code_file == "") input_error("no figure-code file was given (magic_de_plots.R from the module's assets)")
 source(figure_code_file)
@@ -317,7 +323,8 @@ write_manifest <- function() {
             top_n = top_n,
             color_by = color_by_param,
             n_requested_genes = length(requested),
-            pca_outlines = pca_outlines
+            pca_outlines = pca_outlines,
+            seed = seed
         ),
         artifacts = artifacts,
         metrics = list(n_samples = n_samples, n_genes = n_genes),
@@ -456,7 +463,8 @@ write_pca_tables <- function(tables, name, id_stem, title, matrix_text) {
                  paste0("Percentage of the total variance of the ", tables[["n_genes"]], " genes used that each principal component of ", matrix_text, " explains."))
 }
 draw_pca <- function(tables, label) {
-    de_draw_pca(tables[["scores"]], tables[["variance"]][["variance_percent"]], label, metadata, color_by, outlines = pca_outlines)
+    de_draw_pca(tables[["scores"]], tables[["variance"]][["variance_percent"]], label, metadata, color_by, outlines = pca_outlines,
+                seed = seed)
 }
 
 if (n_samples >= 3) {
@@ -521,7 +529,7 @@ describe_contrast <- function(row) {
 draw_expression <- function(genes, info, title) {
     colours <- level_colours(info[["variable"]])[levels(info[["group"]])]
     de_draw_expression(norm[["values"]][genes, info[["samples"]], drop = FALSE], unname(gene_name_of[genes]), info[["group"]],
-                       info[["variable"]], colours, title)
+                       info[["variable"]], colours, title, seed = seed)
 }
 
 save_expression_pages <- function(genes, info, cid, which, what) {
@@ -559,7 +567,7 @@ for (r in seq_len(nrow(contrasts))) {
     counts_text <- paste0(n_up, " up and ", n_down, " down DEGs at ", deg_rule_text)
     log_err("contrast ", cid, ": ", counts_text)
 
-    save_figure(function() print_quiet(de_draw_volcano(res, cid, union(top_ids, requested_found), alpha, lfc_threshold)),
+    save_figure(function() print_quiet(de_draw_volcano(res, cid, union(top_ids, requested_found), alpha, lfc_threshold, seed = seed)),
                 paste0(cid, ".volcano"), paste0("de_plots.volcano.", cid), "contrast", "volcano", "Volcano plot",
                 paste0("Unshrunk log2 fold change against -log10 adjusted p-value for ", describe_contrast(row), "; ", counts_text,
                        ". Genes with padj NA are not shown; labels mark the top ", min(top_n, nrow(degs)), " DEGs and requested genes."),

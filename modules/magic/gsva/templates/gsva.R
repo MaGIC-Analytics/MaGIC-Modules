@@ -14,7 +14,6 @@
 # intToUtf8().
 
 invisible(Sys.setlocale("LC_COLLATE", "C"))
-set.seed(1)
 options(warn = 1, stringsAsFactors = FALSE)
 
 suppressPackageStartupMessages({
@@ -71,7 +70,8 @@ option_list <- list(
     make_option("--method",      type = "character", default = "gsva"),
     make_option("--min_size",    type = "character", default = "10"),
     make_option("--max_size",    type = "character", default = "500"),
-    make_option("--gmt_id_type", type = "character", default = "symbol")
+    make_option("--gmt_id_type", type = "character", default = "symbol"),
+    make_option("--seed",        type = "character", default = "42")
 )
 parsed <- tryCatch(
     parse_args(OptionParser(option_list = option_list, add_help_option = FALSE),
@@ -104,6 +104,9 @@ if (!gmt_id_type %in% c("symbol", "ensembl")) input_error("--gmt_id_type must be
 min_size <- parse_integer("min_size", 1L)
 max_size <- parse_integer("max_size", 1L)
 if (max_size < min_size) input_error("--max_size (", max_size, ") must be >= --min_size (", min_size, ")")
+# seed of the random state and of each heatmap
+seed <- parse_integer("seed", 0L)
+set.seed(seed)
 dbs_text <- opt[["dbs"]]
 requested_dbs <- NULL
 if (!is.na(dbs_text)) {
@@ -252,6 +255,7 @@ finish <- function(status, status_reason, mapped_fraction) {
             min_size = min_size,
             max_size = max_size,
             gmt_id_type = gmt_id_type,
+            seed = seed,
             geneset_source = geneset_source,
             msigdb_release = msigdb_release
         ),
@@ -357,7 +361,7 @@ save_heatmap <- function(scores, key) {
     height <- 2.5 + 0.14 * nrow(top) + 0.3 * length(ann)
     base <- plot_base(paste0(key, ".gsva_heatmap"))
     dir.create(dirname(base), showWarnings = FALSE, recursive = TRUE)
-    set.seed(1)
+    set.seed(seed)
     ragg::agg_png(paste0(base, ".png"), width = width, height = height, units = "in", res = 150)
     gsva_draw_heatmap(table, metadata, method, key, 50L)
     invisible(grDevices::dev.off())

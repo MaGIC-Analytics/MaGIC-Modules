@@ -148,8 +148,131 @@ nextflow_process {
                 { assert nodes.size() > 0 && nodes.every { it.ensembl_gene.startsWith('ENSG') } },
                 { assert edges.size() > 0 && edges.every { (it.combined_score as double) >= 700 } },
                 { assert m.params.string_source == 'bundled' && m.params.species == 'human' },
+                { assert m.params.seed == 42 },
                 { assert m.metrics.mapped_fraction > 0 },
                 { assert snapshot(structure(b), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("string_ppi - the network figure is the same on every run") {
+        // STRING_PPI_REFERENCE (setup) and STRING_PPI draw the network of the same inputs (71
+        // labelled genes, enough for the label placing to take a while): the two PNGs must be the
+        // same bytes, as must every table
+        setup {
+            run("STRING_PPI", alias: "STRING_PPI_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'human_toy' ],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true) ]
+                    input[1] = []
+                    input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args    = '--species human'
+                reference_args = '--species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'human_toy' ],
+                    file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'human_toy.string_ppi'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def png = 'plots/human_toy.treated_vs_control.string_ppi.network.png'
+            def same = { String rel -> java.util.Arrays.equals(new File(b.toString(), rel).bytes, new File(ref, rel).bytes) }
+            assertAll(
+                { assert process.success },
+                { assert ref != null },
+                { assert common(b, 'human_toy', 'ok') == [] && common(ref, 'human_toy', 'ok') == [] },
+                { assert structure(b).files == structure(ref).files },
+                { assert new File(b.toString(), png).isFile() },
+                { assert same(png) },
+                { assert structure(b).files.findAll { it.endsWith('.tsv') }.every { same(it) } }
+            )
+        }
+    }
+
+    test("string_ppi - seed option is used for the network and recorded") {
+        // STRING_PPI_REFERENCE (setup) draws at the default seed 42, STRING_PPI with --seed 7, on
+        // the same inputs: the network PNGs differ (layout and labels), every table is the same
+        setup {
+            run("STRING_PPI", alias: "STRING_PPI_REFERENCE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'human_toy' ],
+                        file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true) ]
+                    input[1] = []
+                    input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args    = '--species human --seed 7'
+                reference_args = '--species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'human_toy' ],
+                    file(params.magic_testdata_base + '/rnaseq/de/inputs/human_toy.treated_vs_control.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = []
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def workRoot = new File(b.toString()).parentFile.parentFile.parentFile
+            def refs = []
+            workRoot.eachDir { d1 -> d1.eachDir { d2 -> def r = new File(d2, 'human_toy.string_ppi'); if (r.isDirectory() && r.canonicalPath != new File(b.toString()).canonicalPath) refs << r } }
+            def ref = refs.size() == 1 ? refs[0] : null
+            def png = 'plots/human_toy.treated_vs_control.string_ppi.network.png'
+            def same = { String rel -> java.util.Arrays.equals(new File(b.toString(), rel).bytes, new File(ref, rel).bytes) }
+            assertAll(
+                { assert process.success },
+                { assert ref != null },
+                { assert m.params.seed == 7 && MagicManifest.read(ref).params.seed == 42 },
+                { assert structure(b).files == structure(ref).files },
+                { assert !same(png) },
+                { assert structure(b).files.findAll { it.endsWith('.tsv') }.every { same(it) } }
+            )
+        }
+    }
+
+    test("string_ppi - seed that is not a whole number fails") {
+        when {
+            params { module_args = '--species other --seed 1.5' }
+            process {
+                """
+                input[0] = [ [ id:'toy' ], file('${moduleTestDir}/fixtures/toy.contrast_a.deseq2.results.tsv', checkIfExists: true) ]
+                input[1] = file('${moduleTestDir}/fixtures/string_db_custom', checkIfExists: true)
+                input[2] = file('${moduleDir}/assets/magic_string_ppi_plots.R', checkIfExists: true)
+                """
+            }
+        }
+        then {
+            def out = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert out.contains('STRING_PPI error:') },
+                { assert out.contains('--seed') }
             )
         }
     }

@@ -37,8 +37,9 @@ description: |
   then draws no fold-change lines and no caption names a fold-change cut-off.
   `ext.args`: `--alpha` (0.05), `--lfc_threshold` (0), `--top_n` (20), `--genes` (comma list of
   gene IDs or names; default none), `--color_by` (comma list of metadata columns; default
-  the contrast variables) and `--pca_outlines` (`true` or `false`; default `true`; recorded in
-  the manifest `params`).
+  the contrast variables), `--pca_outlines` (`true` or `false`; default `true`; recorded in
+  the manifest `params`) and `--seed` (42; an integer >= 0, the seed of the label placing of the
+  PCA and volcano figures and of the jitter of the box plots; recorded in the manifest `params`).
 keywords:
   - rna-seq
   - differential expression
