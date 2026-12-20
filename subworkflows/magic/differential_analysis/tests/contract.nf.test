@@ -131,7 +131,8 @@ nextflow_workflow {
             def de = man['deseq2'] ?: [:]
             def groups = (de.metrics?.replicate_correlation ?: []) as List
             def cids = contrastIds('two_factor.contrasts.csv')
-            // the published folder names of magic-rnaseq (secondary/de, plots, pathway, ...)
+            // short folder names in place of the emitted ones, as magic-rnaseq 1.0.0 published its bundles
+            // (secondary/de, plots, pathway, ...)
             def published = [deseq2: 'de', de_plots: 'plots', pathway: 'pathway', gsva: 'gsva', wgcna: 'wgcna', string_ppi: 'string_ppi']
             def copies = bk.collectEntries { k, d -> [(k): copyAs(d, new File("${launchDir}/published/${published[k]}"))] }
             def plots = man['de_plots'] ?: [artifacts: []]
