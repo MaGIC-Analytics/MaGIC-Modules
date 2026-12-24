@@ -9,7 +9,8 @@ description: |
 
   The task directory has the layout of the published tree, so every relative path in the params
   file is valid both in the task and after publishing with `mode: 'copy'` at the output root:
-  bundles are staged as `secondary/<bundle directory>/`, primary inputs as `primary/<name>`, and
+  bundles are staged as `secondary/<bundle directory>/`, the bundles of a bundle group as
+  `secondary/<group>/<bundle directory>/`, primary inputs as `primary/<name>`, and
   the notebook is copied (`cp -L`) to `secondary/notebooks/<stage>.qmd` beside a minimal
   `_quarto.yml` (`project: type: default`, `execute: freeze: true`, `plotly-connected: false`),
   the params file and the shared files. The render (`quarto render <stage>.qmd`) runs from `secondary/notebooks/`, with `HOME`, `TMPDIR`
@@ -54,10 +55,40 @@ description: |
   `y`, `yes`, `no`, `on`, `off` as Booleans), with the reserved keys first:
   `"stage"` (the stage name), `"analysis_id"` (`meta.id`), `"bundles"` (a mapping from module
   key to `../<bundle directory>`, `{}` when there is none) and `"primary"` (a list of
-  `../../primary/<name>`, `[]` when there is none), then one key per `ext.args` option.
+  `../../primary/<name>`, `[]` when there is none), then, only when a bundle group is given,
+  `"bundle_groups"`, then one key per `ext.args` option. `"bundle_groups"` maps each group to a
+  mapping from module key to the list of `../<group>/<bundle directory>` paths of that key, with
+  groups, module keys and paths in C-locale order and list items indented two spaces under
+  their key:
+
+  ```yaml
+  "bundle_groups":
+    "pseudobulk":
+      "deseq2":
+        - "../pseudobulk/PRJ042__NK_cell.deseq2"
+        - "../pseudobulk/PRJ042__b_cell.deseq2"
+  ```
+
+  A call without a group writes no `"bundle_groups"` key, so its params file is the same as
+  before groups existed.
+
+  Bundle groups hold bundles that exist once per cell type, subset or similar unit, published
+  one level down as `secondary/<group>/<prefix>.<module_key>/` by the modules that emit them.
+  They are given as `[group_names, group_bundles]`: one group name per bundle directory, in the
+  same order (paired by position; the counts must agree). Nextflow stages the i-th bundle as
+  `.magic_groups/<i>/<bundle directory>` and the task moves that link (it copies nothing) to
+  `secondary/<group>/<bundle directory>/`. A group name matches `^[a-z][a-z0-9_]{0,39}$` and is
+  neither `notebooks` nor `report`; each bundle of a group is valid by the bundle rules (a
+  `<prefix>.<module_key>` directory with a `manifest.json`); within a group the pair of prefix
+  and module key, that is the directory name, is unique, while two groups may hold bundles of the
+  same name. Refused, failing the task with a named error: a name outside that form (given by
+  its position) or a reserved name; names without a bundle; counts that disagree; an entry that
+  is not a bundle, a bundle without `manifest.json`, a `manifest.json` given as an entry of a
+  group, two bundles of one name in one group, and a link that does not resolve in the task.
 
   `ext.args`: `--key value` pairs. A key matches `^[a-z][a-z0-9_]{0,39}$`, is given once and is
-  not a reserved key; a value matches `^[A-Za-z0-9 _.,:()/+-]{0,120}$`. Integers and decimals
+  not a reserved key (`stage`, `analysis_id`, `bundles`, `primary`, `bundle_groups`); a value
+  matches `^[A-Za-z0-9 _.,:()/+-]{0,120}$`. Integers and decimals
   (`-3`, `50`, `0.25`; no leading zeros), `true` and `false` are written as YAML scalars,
   everything else as a double-quoted string (`007` stays the string `"007"`).
 
@@ -127,6 +158,21 @@ input:
         Quarto would render as a page (`.qmd`, `.ipynb`, `.md`, `.html`, any case, which includes
         the stage's notebook); a name ending in `.params.yml` (the params file of this or
         another stage in the published folder); `jupytext.toml`.
+  - - group_names:
+        type: list
+        description: |
+          Bundle-group names, one per directory of `group_bundles` and in the same order: the
+          i-th bundle belongs to the group of the i-th name. A name matches
+          `^[a-z][a-z0-9_]{0,39}$` and is neither `notebooks` nor `report`. An empty list when the
+          stage reads no group (`[[], []]` for the whole input).
+    - group_bundles:
+        type: directory
+        description: |
+          Bundle directories `<prefix>.<module_key>/` that belong to bundle groups, each with a
+          `manifest.json`, staged as `secondary/<group>/<prefix>.<module_key>/` (Nextflow's link,
+          moved inside the task; nothing is copied). Within a group the directory name is
+          unique. An empty list when the stage reads no group.
+        pattern: "*.*"
 output:
   stage:
     - - meta:

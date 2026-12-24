@@ -53,11 +53,13 @@ process QUARTO_ASSEMBLE {
     magic_shared_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,199}\$'
     magic_md5_line_re='^[0-9a-f]{32}  [A-Za-z0-9][A-Za-z0-9_.-]{0,199}\$'
 
-    # Options from ext.args: --title, --subtitle (the values go into YAML and HTML) and
-    # --landing <stage> (the stage whose page index.html shows).
+    # Options from ext.args: --title, --subtitle (the values go into YAML and HTML),
+    # --landing <stage> (the stage whose page index.html shows) and --menu, repeatable
+    # ("<Label>=<stage>[,<stage>...]", a navbar dropdown holding those stages).
     magic_title='MaGIC analysis report'
     magic_subtitle=''
     magic_landing=''
+    magic_menus=()
     magic_assemble_options() {
         while [ "\$#" -gt 0 ]; do
             case "\$1" in
@@ -73,8 +75,13 @@ process QUARTO_ASSEMBLE {
                     magic_landing="\$2"
                     shift 2
                     ;;
+                --menu)
+                    [ "\$#" -ge 2 ] || magic_fail "option \$1 needs a value"
+                    magic_menus+=("\$2")
+                    shift 2
+                    ;;
                 *)
-                    magic_fail "unknown option '\$1' (allowed: --title, --subtitle, --landing)"
+                    magic_fail "unknown option '\$1' (allowed: --title, --subtitle, --landing, --menu)"
                     ;;
             esac
         done
@@ -105,6 +112,49 @@ process QUARTO_ASSEMBLE {
     }
     if [ -n "\$magic_landing" ]; then
         magic_is_stage "\$magic_landing" || magic_fail "option --landing \$magic_landing names no stage notebook (stages: \${stages[*]})"
+    fi
+
+    # Menus: each --menu is a label (the characters of the --title rule, 1 to 24, not only
+    # spaces) and one or more given stages, none of them the landing stage. A stage belongs to
+    # one menu at most, and no two menus share a label. A menu takes the navbar position of its
+    # first stage in name order and lists its stages in name order; other stages stay top-level.
+    magic_menu_label_re='^[A-Za-z0-9 _.,:()/+-]{1,24}\$'
+    magic_menu_labels=()
+    magic_menu_members=0
+    declare -A magic_menu_of
+    for m in "\${magic_menus[@]}"; do
+        [[ "\$m" == *=* ]] || magic_fail "option --menu '\${m:0:80}' must be <Label>=<stage>[,<stage>...]"
+        label="\${m%%=*}"
+        list="\${m#*=}"
+        { magic_match "\$label" "\$magic_menu_label_re" && [[ "\$label" == *[![:space:]]* ]]; } \\
+            || magic_fail "option --menu: the label '\${label:0:80}' must be 1 to 24 letters, digits, spaces and _ . , : ( ) / + - (not only spaces)"
+        n="\${#magic_menu_labels[@]}"
+        for l in "\${magic_menu_labels[@]}"; do
+            [ "\$l" != "\$label" ] || magic_fail "option --menu: two menus have the label '\$label'"
+        done
+        [ -n "\$list" ] || magic_fail "option --menu: the menu '\$label' names no stage"
+        [[ ",\$list," != *,,* ]] || magic_fail "option --menu: the menu '\$label' has an empty stage name in '\${list:0:200}'"
+        IFS=, read -r -a members <<< "\$list"
+        for s in "\${members[@]}"; do
+            magic_match "\$s" "\$magic_stage_re" || magic_fail "option --menu: the menu '\$label' names '\${s:0:80}', which is not a stage name (^[A-Za-z0-9][A-Za-z0-9_-]{0,59}\$)"
+            magic_is_stage "\$s" || magic_fail "option --menu: the menu '\$label' names \$s, which is no stage notebook (stages: \${stages[*]})"
+            [ "\$s" != "\$magic_landing" ] || magic_fail "option --menu: the menu '\$label' holds the landing stage \$s, which stays a top-level entry"
+            if [ -n "\${magic_menu_of[\$s]+x}" ]; then
+                if [ "\${magic_menu_of[\$s]}" = "\$n" ]; then magic_fail "option --menu: the menu '\$label' names the stage \$s twice"; fi
+                magic_fail "option --menu: the stage \$s is in two menus, '\${magic_menu_labels[\${magic_menu_of[\$s]}]}' and '\$label'"
+            fi
+            magic_menu_of[\$s]="\$n"
+            magic_menu_members=\$(( magic_menu_members + 1 ))
+        done
+        magic_menu_labels+=("\$label")
+    done
+    # The navbar's top-level entries: the overview (without a landing stage), the stages in no
+    # menu and the menus. More than eight may wrap the navbar and clip the logo at narrower
+    # widths: the report is still assembled, with a warning.
+    magic_top=\$(( \${#stages[@]} - magic_menu_members + \${#magic_menu_labels[@]} ))
+    if [ -z "\$magic_landing" ]; then magic_top=\$(( magic_top + 1 )); fi
+    if [ "\$magic_top" -gt 8 ]; then
+        echo "QUARTO_ASSEMBLE warning: the navbar has \$magic_top top-level entries (more than 8); the report is assembled as given, but the navbar may wrap and clip the logo at narrower widths: group more stages with --menu" >&2
     fi
     for f in .magic_inputs/params/*; do
         [ -e "\$f" ] || continue
@@ -200,6 +250,11 @@ process QUARTO_ASSEMBLE {
     for f in rebuild_report.sh vendor/require.min.js vendor/jquery.min.js magic-light.scss magic-dark.scss fonts.css magic-pages.css magic-pages.html MaGIC_Logo_KO.svg MaGIC_Icon_0f344c.svg; do
         [ -f "\$nb/_magic_theme/\$f" ] || magic_fail "the theme folder has no \$f"
     done
+    if [ "\${#magic_menu_labels[@]}" -gt 0 ]; then
+        for f in magic-menus.css magic-menus.html; do
+            [ -f "\$nb/_magic_theme/\$f" ] || magic_fail "the theme folder has no \$f (needed with --menu)"
+        done
+    fi
 
     # Page titles: the title: of each notebook's front matter when it is a plain line of allowed
     # characters (the --title rule), else the stage name. Written into Markdown and HTML with
@@ -251,7 +306,19 @@ process QUARTO_ASSEMBLE {
         printf '  favicon: _magic_theme/MaGIC_Icon_0f344c.svg\\n'
         printf '  navbar:\\n    logo: _magic_theme/MaGIC_Logo_KO.svg\\n    logo-alt: MaGIC\\n    left:\\n'
         if [ -z "\$magic_landing" ]; then printf '      - href: index.qmd\\n        text: Overview\\n'; fi
-        for s in "\${stages[@]}"; do printf '      - %s.qmd\\n' "\$s"; done
+        # A menu is written where its first stage (in name order) stands, holding its stages in
+        # name order; Quarto lists each under its page title.
+        declare -A magic_menu_done
+        for s in "\${stages[@]}"; do
+            if [ -z "\${magic_menu_of[\$s]+x}" ]; then printf '      - %s.qmd\\n' "\$s"; continue; fi
+            n="\${magic_menu_of[\$s]}"
+            [ -z "\${magic_menu_done[\$n]+x}" ] || continue
+            magic_menu_done[\$n]=1
+            printf '      - text: "%s"\\n        menu:\\n' "\${magic_menu_labels[\$n]}"
+            for t in "\${stages[@]}"; do
+                if [ "\${magic_menu_of[\$t]-}" = "\$n" ]; then printf '          - %s.qmd\\n' "\$t"; fi
+            done
+        done
         printf '  page-footer:\\n'
         printf "    center: '<div class=\\"magic-footer\\"><span class=\\"magic-lockup\\" role=\\"img\\" aria-label=\\"MaGIC, Molecular and Genomics Informatics Core\\"></span>%s</div>'\\n" "\$magic_sitemap"
         printf 'format:\\n  html:\\n    embed-resources: true\\n    code-fold: true\\n    code-tools: true\\n'
@@ -259,7 +326,14 @@ process QUARTO_ASSEMBLE {
         printf '    theme:\\n      light: [default, _magic_theme/magic-light.scss]\\n      dark: [slate, _magic_theme/magic-dark.scss]\\n'
         printf '    respect-user-color-scheme: true\\n'
         printf '    css:\\n      - _magic_theme/fonts.css\\n      - _magic_theme/magic-pages.css\\n'
-        printf '    include-after-body: _magic_theme/magic-pages.html\\n'
+        if [ "\${#magic_menu_labels[@]}" -eq 0 ]; then
+            printf '    include-after-body: _magic_theme/magic-pages.html\\n'
+        else
+            # With menus: the styles of the navbar dropdowns, and the menu script that marks the
+            # open page in its menu and carries the cell type chosen on a page to the others.
+            printf '      - _magic_theme/magic-menus.css\\n'
+            printf '    include-after-body:\\n      - _magic_theme/magic-pages.html\\n      - _magic_theme/magic-menus.html\\n'
+        fi
     } > "\$nb/_quarto.yml"
 
     # Overview page: no code. The introduction is the one block meant for editing. With a

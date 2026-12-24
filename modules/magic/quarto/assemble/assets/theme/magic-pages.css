@@ -60,7 +60,7 @@ body.quarto-dark .magic-status-skipped, body.quarto-dark .magic-status-absent { 
 body:not(.quarto-dark) .magic-tabs > .magic-nav .nav-link { color: #0f344c; }
 body:not(.quarto-dark) .magic-tabs > .magic-nav .nav-link.active { background-color: #0f344c; border-color: #0f344c; color: #ffffff; }
 body.quarto-dark .magic-tabs > .magic-nav .nav-link { color: #d5dbe1; }
-body.quarto-dark .magic-tabs > .magic-nav .nav-link.active { background-color: #3ac1d0; border-color: #3ac1d0; color: #0f344c; }
+body.quarto-dark .magic-tabs > .magic-nav .nav-link.active { background-color: #3ac1d0; background-image: none; border-color: #3ac1d0; color: #0f344c; }
 
 .magic-tabs.magic-subtabs { margin: 0.3em 0 1.2em 0; }
 .magic-tabs.magic-subtabs > .magic-nav { display: inline-flex; gap: 0; border: 1px solid rgba(127, 127, 127, 0.45); border-radius: 6px; overflow: hidden; margin-bottom: 0.8em; }

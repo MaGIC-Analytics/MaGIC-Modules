@@ -1,0 +1,80 @@
+nextflow_process {
+
+    name "Test Process QUARTO_ASSEMBLE fed by QUARTO_STAGE with bundle groups"
+    script "../../assemble/main.nf"
+    process "QUARTO_ASSEMBLE"
+    config "./with_assemble.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "quarto"
+    tag "quarto/stage"
+
+    // ---------------------------------------------------------------------------------------
+    // A stage that reads two bundle groups (magic-testdata scrnaseq/stage_groups/) beside an
+    // ordinary bundle (scrna/skeleton/bundles/), rendered by QUARTO_STAGE and assembled into a
+    // report with the theme of quarto/assemble. Every input is built as Nextflow code text.
+    // ---------------------------------------------------------------------------------------
+    def grouped = { String rel -> "file(params.magic_testdata_base + '/scrnaseq/stage_groups/${rel}', checkIfExists: true)".toString() }
+    def skeleton = { String name -> "file(params.magic_testdata_base + '/scrna/skeleton/bundles/${name}', checkIfExists: true)".toString() }
+    def GROUP_BUNDLES = ['b_cell', 'NK_cell', 't_cell'].collectMany { ct -> ['deseq2', 'de_plots', 'pathway'].collect { k -> ['pseudobulk', grouped("pseudobulk/PRJ042__${ct}.${k}")] } } +
+        ['lymphoid', 'myeloid'].collect { s -> ['subsets', grouped("subsets/PRJ042__${s}.annotation")] }
+
+    def reportDir = { proc -> new File(proc.out.report[0][1].toString()) }
+    def page = { File dir, String name -> new File(dir, "${name}.html").getText('UTF-8') }
+    def stripData = { String h -> h.replaceAll(/data:[^"'\s)]*/, 'data:') }
+    def figures = { String h -> (h =~ /<img[^>]*\ssrc="data:image\/png;base64,[^"]+"[^>]*class="[^"]*figure-img/).size() }
+    // src and href values of resource tags that are neither data: URIs nor #fragments
+    def remoteResources = { String h ->
+        (h =~ /<(?:script|link|img|iframe|source|embed|object|video|audio|track)\b[^>]*?\s(?:src|href)\s*=\s*["']([^"']*)["']/)
+            .collect { m -> m[1] }.findAll { v -> !(v.startsWith('data:') || v.startsWith('#')) }
+    }
+
+    test("QUARTO_STAGE with two bundle groups feeding QUARTO_ASSEMBLE") {
+        setup {
+            run("QUARTO_STAGE") {
+                script "../main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'PRJ042' ], file('${moduleDir}/../stage/tests/fixtures/05_groups_r.qmd', checkIfExists: true) ]
+                    input[1] = [ ${skeleton('PRJ042.mock_r_anndata')} ]
+                    input[2] = []
+                    input[3] = []
+                    input[4] = [ [ ${GROUP_BUNDLES.collect { p -> "'${p[0]}'" }.join(', ')} ], [ ${GROUP_BUNDLES.collect { p -> p[1] }.join(', ')} ] ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--title "Stage with bundle groups"'
+                outdir      = "$outputDir"
+            }
+            process {
+                """
+                input[0] = QUARTO_STAGE.out.stage.groupTuple()
+                input[1] = file('${moduleDir}/assets/theme', checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            def report = reportDir(process)
+            def h = page(report, '05_groups_r')
+            def text = stripData(h)
+            def published = new File("${outputDir}/secondary/notebooks/05_groups_r.params.yml")
+            assertAll(
+                { assert process.success },
+                { assert report.listFiles().collect { it.name }.sort() == ['05_groups_r.html', 'index.html'] },
+                // the page shows what the notebook read from both groups
+                { assert text.contains('MAGIC-GROUP pseudobulk deseq2 3 character') && text.contains('MAGIC-GROUP subsets annotation 2 character') },
+                { assert text.contains('MAGIC-GROUP-BUNDLE pseudobulk deseq2 PRJ042__NK_cell.deseq2 deseq2 PRJ042__NK_cell 28') },
+                { assert text.contains('MAGIC-GROUP-BUNDLE subsets annotation PRJ042__myeloid.annotation annotation PRJ042__myeloid 0') },
+                { assert figures(h) == 1 },
+                { assert remoteResources(h) == [] },
+                // the published params file names the groups for a later render of the published tree
+                { assert published.text.contains('"bundle_groups":\n  "pseudobulk":\n    "de_plots":\n      - "../pseudobulk/PRJ042__NK_cell.de_plots"\n') }
+            )
+        }
+    }
+}

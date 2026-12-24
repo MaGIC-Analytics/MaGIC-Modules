@@ -27,8 +27,8 @@ description: |
   `execute: freeze: true` and `plotly-connected: false` (so that a single-file render in the
   published project records a Python plotly figure with plotly.js inline); `website:` with the
   title, `search: false`, the favicon, a navy navbar with the knock-out wordmark linking the
-  overview (not with `--landing`) and every stage, and a footer holding the lock-up and the
-  site map; `format: html:` with `embed-resources: true`, `code-fold: true`, `code-tools: true`
+  overview (not with `--landing`) and every stage (with `--menu`, the stages of a menu under a
+  dropdown, below), and a footer holding the lock-up and the site map; `format: html:` with `embed-resources: true`, `code-fold: true`, `code-tools: true`
   (one page-level control that shows the page's source and opens or closes all code; code
   stays folded), `toc: true` with `toc-depth: 2`, light (`default` + `magic-light.scss`) and
   dark (`slate` + `magic-dark.scss`) themes with the reader's toggle (starting from the
@@ -106,12 +106,36 @@ description: |
   redirect, no network), its own site-map entry marked. `<stage>.html` stays, under its own
   name.
 
+  Navbar menus: with `--menu "<Label>=<stage>[,<stage>...]"` (repeatable) the stages named are
+  listed under a dropdown with that label, under their page titles in name order, and the
+  dropdown stands where its first stage (in name order) would stand; the other stages stay
+  top-level and the overview (without `--landing`) stays first. A menu may hold one stage. The
+  menus are written into the navbar of `_quarto.yml` (`text: "<Label>"` with a `menu:` list), so
+  the published rebuild script, which takes the navbar from that file, rebuilds the same
+  dropdowns with no option passed again. The site map stays flat (every page). With menus,
+  `_quarto.yml` also names the theme's `magic-menus.css` (the dropdown, its hover and
+  current-page states in light and dark, the dark navbar at the light navbar's width, and the
+  collapsed navbar at narrow widths) and, after `magic-pages.html`, `magic-menus.html`: the
+  menu script, which marks the open page's entry in its menu (`active`, `aria-current="page"`)
+  and the menu holding it, and carries the cell type as `magic-pages.html` carries the contrast
+  (all `data-magic-nav="cell_type"` navigations of a page show one entry, the key chosen is set
+  as `?cell_type=<key>` in the links to the report's pages through `URLSearchParams`, beside
+  `contrast` and any other query key and before a `#fragment`, and a page opened with it
+  selects that entry; a page without such a navigation is left alone; no browser storage).
+  Without `--menu` neither file is named and `_quarto.yml` and every page are as before. A
+  navbar with more than eight top-level entries (the overview, the stages in no menu and the
+  menus) gives a warning on standard error and the report is assembled.
+
   Shared files are published in `secondary/notebooks/` (output `shared`), never in
   `secondary/report/`; a name is refused as by `QUARTO_STAGE`.
 
   `ext.args`: `--title` (default `MaGIC analysis report`) and `--subtitle` (default empty); each
   value must match `^[A-Za-z0-9 _.,:()/+-]{0,120}$`; `--landing <stage>` (default none), a stage
-  name (`^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$`) that must be one of the given stages; any other
+  name (`^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$`) that must be one of the given stages; `--menu
+  "<Label>=<stage>[,<stage>...]"` (repeatable, default none): the label 1 to 24 characters of
+  the `--title` rule and not only spaces, one or more stages, each a given stage and not the
+  landing stage; refused are a value without `=`, a menu with no stage or an empty stage name,
+  a stage named twice in one menu or in two menus, and two menus with one label; any other
   option is an error.
 
   Never consumes MultiQC output (its versions output feeds the pipeline-wide versions topic that
@@ -171,7 +195,8 @@ input:
         It is copied to `secondary/notebooks/_magic_theme/` and must hold `rebuild_report.sh`,
         `vendor/require.min.js`, `vendor/jquery.min.js`, `magic-light.scss`, `magic-dark.scss`
         (whose image paths name `_magic_theme/`), `fonts.css`, `magic-pages.css`,
-        `magic-pages.html`, `MaGIC_Logo_KO.svg` and `MaGIC_Icon_0f344c.svg`. The default folder also holds the navy wordmark, the navy and
+        `magic-pages.html`, `MaGIC_Logo_KO.svg` and `MaGIC_Icon_0f344c.svg`, and with `--menu`
+        also `magic-menus.css` and `magic-menus.html`. The default folder also holds the navy wordmark, the navy and
         knock-out PNG lock-ups, the Yantramanav typeface with its licence (`font/OFL.txt`) and,
         in `vendor/`, the MIT licences of RequireJS and jQuery and a README with the sources and
         integrity hashes of the two vendored scripts.

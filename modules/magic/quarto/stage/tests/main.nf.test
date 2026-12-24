@@ -19,7 +19,7 @@ nextflow_process {
     def local = { Object dir, String rel -> "file('${dir}/fixtures/${rel}', checkIfExists: true)".toString() }
     def inputs = { String id, String qmd, List bundles, List primary, List sharedFiles = [] ->
         ("input[0] = [ [ id:'${id}' ], ${qmd} ]\ninput[1] = [ ${bundles.join(', ')} ]\ninput[2] = [ ${primary.join(', ')} ]\n" +
-         "input[3] = [ ${sharedFiles.join(', ')} ]").toString()
+         "input[3] = [ ${sharedFiles.join(', ')} ]\ninput[4] = [ [], [] ]").toString()
     }
     def SHARED = { Object dir -> ['Zeta_notes.txt', 'magic_test_settings.yml'].collect { n -> "file('${dir}/fixtures/shared/${n}', checkIfExists: true)".toString() } }
     def SETTINGS = { Object dir -> ["file('${dir}/fixtures/shared/magic_test_settings.yml', checkIfExists: true)".toString()] }
@@ -79,6 +79,45 @@ nextflow_process {
                                          writeFile(launch, "refused/${name}", 'refused\n')
         ["file('${path}', checkIfExists: true)".toString()]
     }
+
+    // Bundle groups: the bundles of magic-testdata (scrnaseq/stage_groups/), and a call with a
+    // group input. input[4] pairs one group name with each group bundle, in the same order.
+    def grouped = { String rel -> "file(params.magic_testdata_base + '/scrnaseq/stage_groups/${rel}', checkIfExists: true)".toString() }
+    def groupCall = { String id, String qmd, List bundles, List names, List groupBundles, List primary = [] ->
+        ("input[0] = [ [ id:'${id}' ], ${qmd} ]\ninput[1] = [ ${bundles.join(', ')} ]\ninput[2] = [ ${primary.join(', ')} ]\n" +
+         "input[3] = []\ninput[4] = [ [ ${names.collect { n -> "'${n}'" }.join(', ')} ], [ ${groupBundles.join(', ')} ] ]").toString()
+    }
+    def pairCall = { String id, String qmd, List bundles, List pairs, List primary = [] ->
+        groupCall(id, qmd, bundles, pairs.collect { p -> p[0] }, pairs.collect { p -> p[1] }, primary)
+    }
+    // The pseudobulk group (3 cell types x 3 module keys) in an order that is neither the C-locale
+    // order nor its reverse, and the subsets group (2 bundles)
+    def PSEUDOBULK = [['t_cell', 'pathway'], ['b_cell', 'deseq2'], ['NK_cell', 'de_plots'], ['t_cell', 'deseq2'], ['NK_cell', 'pathway'],
+                      ['b_cell', 'de_plots'], ['t_cell', 'de_plots'], ['b_cell', 'pathway'], ['NK_cell', 'deseq2']]
+        .collect { p -> ['pseudobulk', grouped("pseudobulk/PRJ042__${p[0]}.${p[1]}")] }
+    def SUBSETS = ['myeloid', 'lymphoid'].collect { s -> ['subsets', grouped("subsets/PRJ042__${s}.annotation")] }
+    // both groups, interleaved: a subsets bundle first
+    def BOTH_GROUPS = [SUBSETS[0]] + PSEUDOBULK.take(4) + [SUBSETS[1]] + PSEUDOBULK.drop(4)
+    // What the module writes for them: groups, module keys and paths in C-locale order (upper case
+    // before lower case: PRJ042__NK_cell first)
+    def PSEUDOBULK_YAML = '  "pseudobulk":\n' +
+        '    "de_plots":\n' +
+        '      - "../pseudobulk/PRJ042__NK_cell.de_plots"\n      - "../pseudobulk/PRJ042__b_cell.de_plots"\n      - "../pseudobulk/PRJ042__t_cell.de_plots"\n' +
+        '    "deseq2":\n' +
+        '      - "../pseudobulk/PRJ042__NK_cell.deseq2"\n      - "../pseudobulk/PRJ042__b_cell.deseq2"\n      - "../pseudobulk/PRJ042__t_cell.deseq2"\n' +
+        '    "pathway":\n' +
+        '      - "../pseudobulk/PRJ042__NK_cell.pathway"\n      - "../pseudobulk/PRJ042__b_cell.pathway"\n      - "../pseudobulk/PRJ042__t_cell.pathway"\n'
+    def SUBSETS_YAML = '  "subsets":\n    "annotation":\n      - "../subsets/PRJ042__lymphoid.annotation"\n      - "../subsets/PRJ042__myeloid.annotation"\n'
+    // The bundles a group notebook read, in the order it read them: "group key bundle module analysis_id n_significant"
+    def PSEUDOBULK_READ = [
+        'pseudobulk de_plots PRJ042__NK_cell.de_plots de_plots PRJ042__NK_cell 35', 'pseudobulk de_plots PRJ042__b_cell.de_plots de_plots PRJ042__b_cell 14',
+        'pseudobulk de_plots PRJ042__t_cell.de_plots de_plots PRJ042__t_cell 56', 'pseudobulk deseq2 PRJ042__NK_cell.deseq2 deseq2 PRJ042__NK_cell 28',
+        'pseudobulk deseq2 PRJ042__b_cell.deseq2 deseq2 PRJ042__b_cell 7', 'pseudobulk deseq2 PRJ042__t_cell.deseq2 deseq2 PRJ042__t_cell 49',
+        'pseudobulk pathway PRJ042__NK_cell.pathway pathway PRJ042__NK_cell 42', 'pseudobulk pathway PRJ042__b_cell.pathway pathway PRJ042__b_cell 21',
+        'pseudobulk pathway PRJ042__t_cell.pathway pathway PRJ042__t_cell 63']
+    def SUBSETS_READ = ['subsets annotation PRJ042__lymphoid.annotation annotation PRJ042__lymphoid 0',
+                        'subsets annotation PRJ042__myeloid.annotation annotation PRJ042__myeloid 0']
+    def groupBundlesRead = { String md -> (md =~ /MAGIC-GROUP-BUNDLE (\S+ \S+ \S+ \S+ \S+ \d+)/).collect { m -> m[1] } }
 
     // ---------------------------------------------------------------------------------------
 
@@ -485,6 +524,267 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    test("R tier - two bundle groups beside an ordinary bundle") {
+        config "./r_tier.config"
+        when {
+            params {
+                module_args = '--n 3'
+                outdir      = "$outputDir"
+            }
+            process { pairCall('PRJ042', local(moduleTestDir, '05_groups_r.qmd'), [shared('PRJ042.mock_r_anndata')], BOTH_GROUPS) }
+        }
+        then {
+            def (qmd, params, freeze) = stageFiles(process)
+            def md = frozenMarkdown(freeze)
+            assertAll(
+                { assert process.success },
+                // groups, module keys and paths in C-locale order, whatever the order given;
+                // after "primary" and before the option keys
+                { assert params.text == '"stage": "05_groups_r"\n"analysis_id": "PRJ042"\n"bundles":\n  "mock_r_anndata": "../PRJ042.mock_r_anndata"\n' +
+                                        '"primary": []\n"bundle_groups":\n' + PSEUDOBULK_YAML + SUBSETS_YAML + '"n": 3\n' },
+                // R's yaml reads the groups as named lists and each list of paths as a character vector
+                { assert md.contains('MAGIC-PARAM-TYPES stage=character analysis_id=character bundles=list primary=list bundle_groups=list n=integer') },
+                { assert md.contains('MAGIC-GROUP pseudobulk deseq2 3 character') && md.contains('MAGIC-GROUP subsets annotation 2 character') },
+                // the notebook opened every bundle of both groups through the params file and read its table
+                { assert groupBundlesRead(md) == PSEUDOBULK_READ + SUBSETS_READ },
+                { assert md.contains('MAGIC-ORDINARY-ROWS 36') },
+                { assert frozenFigures(freeze).size() >= 1 },
+                { assert json(new File(freeze, 'execute-results/html.json')).hash == md5(qmd) }
+            )
+        }
+    }
+
+    test("Python tier - a bundle group beside an ordinary bundle") {
+        config "./python_tier.config"
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process { pairCall('PRJ042', local(moduleTestDir, '06_groups_py.qmd'), [shared('PRJ042.mock_py_gpu')], PSEUDOBULK) }
+        }
+        then {
+            def (qmd, params, freeze) = stageFiles(process)
+            def md = frozenMarkdown(freeze)
+            assertAll(
+                { assert process.success },
+                { assert params.text == '"stage": "06_groups_py"\n"analysis_id": "PRJ042"\n"bundles":\n  "mock_py_gpu": "../PRJ042.mock_py_gpu"\n' +
+                                        '"primary": []\n"bundle_groups":\n' + PSEUDOBULK_YAML },
+                { assert md.contains('MAGIC-PARAM-TYPES stage=str analysis_id=str bundles=dict primary=list bundle_groups=dict') },
+                { assert md.contains('MAGIC-GROUP pseudobulk deseq2 3 list') },
+                { assert groupBundlesRead(md) == PSEUDOBULK_READ },
+                { assert md.contains('MAGIC-STAGE-CELLS 60') },
+                // the table of the deseq2 bundles, as an HTML table
+                { assert md.contains('<table') && md.contains('dataframe') },
+                { assert frozenFigures(freeze).size() >= 1 },
+                { assert json(new File(freeze, 'execute-results/html.json')).hash == md5(qmd) },
+                { assert new File(taskDir(process), '.command.log').text.contains('Starting magic-py-gpu-base kernel') }
+            )
+        }
+    }
+
+    test("bundle groups - published tree and task directory") {
+        config "./r_tier.config"
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process {
+                pairCall('PRJ042', local(moduleTestDir, '05_groups_r.qmd'), [shared('PRJ042.mock_r_anndata')], BOTH_GROUPS,
+                         [local(moduleTestDir, 'primary/PRJ042.cells.tsv')])
+            }
+        }
+        then {
+            def out = new File("${outputDir}")
+            def nb = new File(out, 'secondary/notebooks')
+            // the stage publishes its notebook outputs only, never a bundle or a group
+            def publishedBefore = new File(out, 'secondary').list().toList().sort()
+            // The bundle producers publish their bundles straight to secondary/<group>/ under the
+            // names they are emitted with; here the fixtures are copied there in their place.
+            copyTree(new File("${SKELETON}/PRJ042.mock_r_anndata"), new File(out, 'secondary/PRJ042.mock_r_anndata'))
+            ['pseudobulk', 'subsets'].each { g ->
+                new File("${System.getenv('MAGIC_TESTDATA_BASE')}/scrnaseq/stage_groups/${g}").listFiles().each { b ->
+                    copyTree(b, new File(out, "secondary/${g}/${b.name}"))
+                }
+            }
+            copyTree(new File("${moduleTestDir}/fixtures/primary"), new File(out, 'primary'))
+            def text = new File(nb, '05_groups_r.params.yml').text
+            def groupPaths = (text =~ /(?m)^      - "([^"]+)"$/).collect { m -> m[1] }
+            def task = taskDir(process)
+            def taskSecondary = new File(task, 'secondary')
+            def links = ['pseudobulk', 'subsets'].collectMany { g -> new File(taskSecondary, g).listFiles().toList() }
+            def visibleRoot = task.listFiles().findAll { it.isDirectory() && !it.name.startsWith('.') }.collect { it.name }.sort()
+            def staged = new File(task, '.magic_groups')
+            assertAll(
+                { assert process.success },
+                { assert publishedBefore == ['notebooks'] : "published under secondary/: ${publishedBefore}" },
+                { assert groupPaths.size() == 11 },
+                // every group path of the published params file resolves from secondary/notebooks/
+                { assert groupPaths.every { p -> new File(nb, "${p}/manifest.json").isFile() } },
+                // and from the task's own secondary/notebooks/: the task has the published layout
+                { assert groupPaths.every { p -> new File(task, "secondary/notebooks/${p}/manifest.json").isFile() } },
+                { assert new File(task, 'secondary/notebooks/05_groups_r.params.yml').text == text },
+                { assert taskSecondary.list().toList().sort() == ['PRJ042.mock_r_anndata', 'notebooks', 'pseudobulk', 'subsets'] },
+                // each group entry is the link Nextflow staged, moved: nothing was copied
+                { assert links.size() == 11 && links.every { f -> java.nio.file.Files.isSymbolicLink(f.toPath()) } },
+                // the staging folder is hidden and left empty
+                { assert staged.isDirectory() && staged.listFiles().every { d -> d.isDirectory() && d.list().length == 0 } },
+                { assert visibleRoot == ['primary', 'secondary'] : "visible folders in the task directory: ${visibleRoot}" }
+            )
+        }
+    }
+
+    test("a call without a bundle group writes no bundle_groups key") {
+        config "./r_tier.config"
+        when {
+            params {
+                module_args = ''
+                outdir      = "$outputDir"
+            }
+            process { inputs('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [shared('PRJ042.mock_py_gpu'), shared('PRJ042.mock_r_anndata')], []) }
+        }
+        then {
+            def (qmd, params, freeze) = stageFiles(process)
+            assertAll(
+                { assert process.success },
+                { assert !params.text.contains('bundle_groups') },
+                { assert params.text == '"stage": "02_mock_r"\n"analysis_id": "PRJ042"\n"bundles":\n  "mock_py_gpu": "../PRJ042.mock_py_gpu"\n' +
+                                        '  "mock_r_anndata": "../PRJ042.mock_r_anndata"\n"primary": []\n' },
+                { assert !new File(taskDir(process), '.magic_groups').exists() && !new File(taskDir(process), 'secondary').list().any { n -> !n.contains('.') && n != 'notebooks' } }
+            )
+        }
+    }
+
+    test("rejects a group name outside the allowed form") {
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], [PSEUDOBULK[0], ['Pseudo-bulk', PSEUDOBULK[1][1]]]) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle groups: group name number 2 must match ^[a-z][a-z0-9_]{0,39}$') })
+        }
+    }
+
+    test("rejects the group name notebooks") {
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], [['notebooks', PSEUDOBULK[0][1]]]) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle group notebooks: the name notebooks is reserved') })
+        }
+    }
+
+    test("rejects the group name report") {
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], [['report', PSEUDOBULK[0][1]]]) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle group report: the name report is reserved') })
+        }
+    }
+
+    test("rejects a group with no bundle") {
+        when {
+            params { module_args = '' }
+            process { groupCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], ['pseudobulk'], []) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle group pseudobulk holds no bundle') })
+        }
+    }
+
+    test("rejects group names that do not pair with the bundles") {
+        when {
+            params { module_args = '' }
+            process { groupCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], ['pseudobulk', 'pseudobulk'], [PSEUDOBULK[0][1]]) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_STAGE input error: bundle groups: 2 group name(s) for 1 bundle(s); give one group name per bundle, in the same order') }
+            )
+        }
+    }
+
+    test("rejects an entry of a group that is not a bundle") {
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], [PSEUDOBULK[0], ['pseudobulk', grouped('invalid/not_a_bundle')]]) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle group pseudobulk: not_a_bundle is not a bundle') })
+        }
+    }
+
+    test("rejects a manifest.json directly in a group") {
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], [PSEUDOBULK[0], ['pseudobulk', grouped('invalid/manifest_in_group/manifest.json')]]) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle group pseudobulk has a manifest.json of its own') })
+        }
+    }
+
+    test("rejects a group bundle without a manifest") {
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [], [['subsets', grouped('invalid/no_manifest/PRJ042__x_cell.deseq2')]]) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains('QUARTO_STAGE input error: bundle group subsets: bundle PRJ042__x_cell.deseq2 has no manifest.json') })
+        }
+    }
+
+    test("rejects two bundles of one name in a group") {
+        // the same prefix and module key twice in one group; in two groups the name is allowed
+        when {
+            params { module_args = '' }
+            process {
+                pairCall('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [],
+                         [['subsets', grouped('pseudobulk/PRJ042__b_cell.deseq2')], ['pseudobulk', grouped('pseudobulk/PRJ042__b_cell.deseq2')],
+                          ['pseudobulk', grouped('invalid/duplicate/PRJ042__b_cell.deseq2')]])
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_STAGE input error: bundle group pseudobulk: two bundles are named PRJ042__b_cell.deseq2') },
+                { assert !failureText(process).contains('bundle group subsets:') }
+            )
+        }
+    }
+
+    test("rejects an option named bundle_groups") {
+        when {
+            params { module_args = '--bundle_groups x' }
+            process { inputs('PRJ042', local(moduleTestDir, '02_mock_r.qmd'), [shared('PRJ042.mock_r_anndata')], []) }
+        }
+        then {
+            assertAll({ assert process.failed }, { assert failureText(process).contains("QUARTO_STAGE input error: option --bundle_groups: 'bundle_groups' is a reserved key") })
+        }
+    }
+
+    test("stub - with bundle groups") {
+        options "-stub"
+        when {
+            params { module_args = '' }
+            process { pairCall('PRJ042', local(moduleTestDir, '05_groups_r.qmd'), [shared('PRJ042.mock_r_anndata')], BOTH_GROUPS) }
+        }
+        then {
+            def (qmd, params, freeze) = stageFiles(process)
+            assertAll(
+                { assert process.success },
+                { assert [qmd.name, params.name, freeze.name] == ['05_groups_r.qmd', '05_groups_r.params.yml', '05_groups_r'] },
+                { assert new File(freeze, 'execute-results/html.json').isFile() },
+                { assert new File(process.out.versions[0].toString()).text.startsWith('"QUARTO_STAGE":\n    quarto: ') }
             )
         }
     }

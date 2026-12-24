@@ -435,6 +435,7 @@ nextflow_process {
                     input[1] = [ ${bundle('PRJ042.mock_py_gpu')}, ${bundle('PRJ042.mock_r_anndata')} ]
                     input[2] = []
                     input[3] = []
+                    input[4] = [ [], [] ]
                     """
                 }
             }
@@ -482,6 +483,7 @@ nextflow_process {
                     input[1] = [ ${bundle('PRJ042.mock_py_gpu')} ]
                     input[2] = []
                     input[3] = []
+                    input[4] = [ [], [] ]
                     """
                 }
             }
@@ -829,6 +831,7 @@ nextflow_process {
                     input[1] = []
                     input[2] = []
                     input[3] = [ ${settings.join(', ')} ]
+                    input[4] = [ [], [] ]
                     """
                 }
             }
@@ -886,6 +889,7 @@ nextflow_process {
                     input[1] = []
                     input[2] = []
                     input[3] = []
+                    input[4] = [ [], [] ]
                     """
                 }
             }
@@ -1026,6 +1030,417 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert snapshot(process.out).match() }
+            )
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Navbar menus (--menu) and the menu script. Thirteen frozen stages of a single-cell report
+    // come from magic-testdata (scrnaseq/report_menus/; page titles are placeholders, and some
+    // pages hold cell-type and contrast navigations and test links, data-magic-test="<name>").
+    // ---------------------------------------------------------------------------------------
+    def MENU_STAGES = ['00_summary', '10_qc_doublets', '20_integration', '30_annotation', '40_composition', '50_pseudobulk_de',
+                       '55_pseudobulk_pathways', '60_programs_tfs', '70_communication', '80_trajectory_velocity', '85_cnv', '90_vdj', '95_subsets']
+    def MENU_TITLES = ['00_summary': 'Summary', '10_qc_doublets': 'QC and doublets', '20_integration': 'Integration', '30_annotation': 'Annotation',
+                       '40_composition': 'Composition', '50_pseudobulk_de': 'Pseudobulk DE', '55_pseudobulk_pathways': 'Pseudobulk pathways',
+                       '60_programs_tfs': 'Programs and TFs', '70_communication': 'Communication', '80_trajectory_velocity': 'Trajectory and velocity',
+                       '85_cnv': 'CNV', '90_vdj': 'Immune repertoire', '95_subsets': 'Subsets']
+    def MENU_FROZEN = System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/report_menus/frozen'
+    def menuFrozen = { String rel -> "file(params.magic_testdata_base + '/scrnaseq/report_menus/frozen/${rel}', checkIfExists: true)".toString() }
+    def menuInputs = { Object dir ->
+        inputs('PRJ042', MENU_STAGES.collect { s -> menuFrozen("${s}.qmd") }, MENU_STAGES.collect { s -> menuFrozen("${s}.params.yml") },
+               MENU_STAGES.collect { s -> menuFrozen("_freeze/${s}") }, dir)
+    }
+    def DIFFERENTIAL = '--menu "Differential=40_composition,50_pseudobulk_de,55_pseudobulk_pathways"'
+    def BIOLOGY = '--menu "Biology=60_programs_tfs,70_communication,80_trajectory_velocity,85_cnv"'
+    def EXAMPLE_ARGS = "--title \"PRJ042 single-cell report\" --landing 00_summary ${DIFFERENTIAL} ${BIOLOGY}".toString()
+    def menuOf = { String label, List stages -> [label, stages.collect { s -> [s, MENU_TITLES[s]] }] }
+    def DIFFERENTIAL_MENU = menuOf('Differential', ['40_composition', '50_pseudobulk_de', '55_pseudobulk_pathways'])
+    def BIOLOGY_MENU = menuOf('Biology', ['60_programs_tfs', '70_communication', '80_trajectory_velocity', '85_cnv'])
+    // The navbar of a page in order: a top-level entry as its page name, a menu as
+    // [label, [[page, title], ...]] (the dropdown entries, with the href form ./<page>.html)
+    def navbarTree = { String h ->
+        def m = (stripData(h) =~ /(?s)<div class="collapse navbar-collapse" id="navbarCollapse">(.*?)<\/div> <!-- \/navcollapse -->/)
+        if (!m.find()) return null
+        def tree = []
+        (m.group(1) =~ /<a class="nav-link(?: active)?" href="\.\/([^"]+)\.html"|<a class="nav-link dropdown-toggle"[^>]*>\s*<span class="menu-text">([^<]*)<\/span>|<a class="dropdown-item" href="\.\/([^"]+)\.html">\s*<span class="dropdown-text">([^<]*)<\/span>/).each { t ->
+            if (t[1] != null) tree << t[1]
+            else if (t[2] != null) tree << [t[2], []]
+            else tree[-1][1] << [t[3], t[4]]
+        }
+        tree
+    }
+    // the navbar block of _quarto.yml (the lines under "left:")
+    def navbarYaml = { String y -> (y =~ /(?s)\n    left:\n(.*?)\n  page-footer:/).with { it.find() ? it.group(1).readLines() : null } }
+    // the task's error output (a warning does not fail the task)
+    def taskErr = { proc -> new File(taskDir(proc), '.command.err').text }
+    // the menu script and the menu styles of the theme, embedded in a page
+    def menuScript = { String h -> h.contains('var KEYS = ["cell_type"];') && h.contains('function markMenus()') }
+    def menuStyles = { String h -> pageCss(h).any { c -> c.contains('nav.navbar .dropdown-menu .dropdown-item.active') } }
+    // A link split into [path, query map, fragment]
+    def splitLink = { String href ->
+        def (rest, fragment) = href.contains('#') ? [href.substring(0, href.indexOf('#')), href.substring(href.indexOf('#'))] : [href, '']
+        def (path, query) = rest.contains('?') ? [rest.substring(0, rest.indexOf('?')), rest.substring(rest.indexOf('?') + 1)] : [rest, '']
+        [path, query ? query.split('&').collectEntries { kv -> kv.split('=', 2).with { [it[0], it.size() > 1 ? it[1] : ''] } } : [:], fragment]
+    }
+    // the test links of the fixture as written in the notebooks
+    def TEST_LINKS = ['query-fragment': './50_pseudobulk_de.html?view=table#results', 'plain': './40_composition.html', 'bare': '55_pseudobulk_pathways.html',
+                      'fragment': './30_annotation.html#markers', 'external': 'https://example.org/guide.html', 'folder': '../tables/summary.html', 'self': '#top']
+    // the test links that lead to pages of the report, and those the script leaves alone
+    def CARRIED_LINKS = ['query-fragment', 'plain', 'bare', 'fragment']
+    def OTHER_LINKS = ['external', 'folder', 'self']
+    // each link of `links` (names as above) carries exactly the keys `keys` beside its own query and fragment
+    def carries = { Map links, Map keys ->
+        CARRIED_LINKS.every { n ->
+            def (p0, q0, f0) = splitLink(TEST_LINKS[n])
+            def (p1, q1, f1) = splitLink(links[n])
+            p1 == p0 && f1 == f0 && q1 == q0 + keys && links[n].endsWith(f0)
+        } && OTHER_LINKS.every { n -> links[n] == TEST_LINKS[n] }
+    }
+    // every navbar, menu, brand and site-map link of a state carries exactly `keys`
+    def allNavCarry = { Map st, Map keys ->
+        (st.navbar + st.menu_items + st.brand + st.sitemap).every { href -> splitLink(href)[1] == keys && splitLink(href)[2] == '' }
+    }
+    // The browser check of the theme (tests/browser/report_menus_check.py) in headless Chromium:
+    // the public image selenium/standalone-chromium, pinned by digest, run with no network as the
+    // calling user; it writes what it observed as JSON.
+    def CHROMIUM = 'selenium/standalone-chromium@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3'
+    def browserCheck = { File report, File out, Object dir ->
+        def uid = ['id', '-u'].execute().text.trim()
+        def gid = ['id', '-g'].execute().text.trim()
+        def script = new File("${dir}/tests/browser/report_menus_check.py").canonicalFile
+        def cmd = ['docker', 'run', '--rm', '--network', 'none', '--shm-size=1g', '-u', "${uid}:${gid}".toString(), '-e', 'HOME=/tmp/home',
+                   '-v', "${script.parent}:${script.parent}:ro".toString(), '-v', "${report}:${report}:ro".toString(),
+                   '-v', "${out.parent}:${out.parent}".toString(), '--entrypoint', 'python3', CHROMIUM,
+                   '-I', script.toString(), 'chromium', report.toString(), out.toString()]
+        def proc = new ProcessBuilder(cmd).redirectErrorStream(true).start()
+        proc.outputStream.close()
+        def log = proc.inputStream.getText('UTF-8')
+        [proc.waitFor(), log]
+    }
+
+    test("menus - thirteen pages, menus at their first stage's position, a menu of one stage") {
+        // the options in another order than the menus' positions and one menu's stages out of
+        // name order; no landing stage, so the overview is first and the navbar has 9 top-level
+        // entries (a warning)
+        when {
+            params {
+                module_args = ("--title \"PRJ042 single-cell report\" --menu \"Repertoire=90_vdj\" " +
+                               "--menu \"Biology=85_cnv,60_programs_tfs,80_trajectory_velocity,70_communication\" ${DIFFERENTIAL}").toString()
+                outdir      = "$outputDir"
+            }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            def report = reportDir(process)
+            def quarto = new File(process.out.project[0][1].toString())
+            def pages = ['index'] + MENU_STAGES
+            def html = pages.collectEntries { p -> [p, page(report, p)] }
+            def tree = ['index', '00_summary', '10_qc_doublets', '20_integration', '30_annotation', DIFFERENTIAL_MENU, BIOLOGY_MENU,
+                        menuOf('Repertoire', ['90_vdj']), '95_subsets']
+            def entries = [['index', 'Overview']] + MENU_STAGES.collect { s -> [s, MENU_TITLES[s]] }
+            assertAll(
+                { assert process.success },
+                { assert report.listFiles().collect { it.name }.sort() == pages.collect { p -> "${p}.html".toString() }.sort() },
+                { assert html.collectEntries { p, h -> [p, selfContainedProblems(h)] } == pages.collectEntries { p -> [p, []] } },
+                // the navbar of the overview and of an inner page: each menu where its first stage
+                // stands, its stages in name order under their page titles, the others top-level
+                { assert navbarTree(html['index']) == tree },
+                { assert navbarTree(html['50_pseudobulk_de']) == tree },
+                { assert html.every { p, h -> navbarTree(h) == tree } },
+                // the footer's site map stays flat: every page, the page's own entry marked
+                { assert html.every { p, h -> sitemap(h) == entries.collect { e -> e + [e[0] == p] } } },
+                // the overview lists every stage
+                { assert overviewLinks(html['index']).collect { it[0] } == MENU_STAGES },
+                // _quarto.yml carries the menus, the menu styles and the menu script
+                { assert navbarYaml(quarto.text) == [
+                    '      - href: index.qmd', '        text: Overview',
+                    '      - 00_summary.qmd', '      - 10_qc_doublets.qmd', '      - 20_integration.qmd', '      - 30_annotation.qmd',
+                    '      - text: "Differential"', '        menu:', '          - 40_composition.qmd', '          - 50_pseudobulk_de.qmd', '          - 55_pseudobulk_pathways.qmd',
+                    '      - text: "Biology"', '        menu:', '          - 60_programs_tfs.qmd', '          - 70_communication.qmd', '          - 80_trajectory_velocity.qmd', '          - 85_cnv.qmd',
+                    '      - text: "Repertoire"', '        menu:', '          - 90_vdj.qmd',
+                    '      - 95_subsets.qmd'] },
+                { assert quarto.text.contains('    css:\n      - _magic_theme/fonts.css\n      - _magic_theme/magic-pages.css\n      - _magic_theme/magic-menus.css\n' +
+                                              '    include-after-body:\n      - _magic_theme/magic-pages.html\n      - _magic_theme/magic-menus.html\n') },
+                { assert html.every { p, h -> menuScript(h) && menuStyles(h) && h.contains('magic-nav-select') } },
+                // more than eight top-level entries: assembled, with a warning naming the count
+                { assert taskErr(process).contains('QUARTO_ASSEMBLE warning: the navbar has 9 top-level entries (more than 8); the report is assembled as given') }
+            )
+        }
+    }
+
+    test("menus - with a landing stage: index.html is its page, the menus as in the other pages") {
+        when {
+            params {
+                module_args = EXAMPLE_ARGS
+                outdir      = "$outputDir"
+            }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            def report = reportDir(process)
+            def quarto = new File(process.out.project[0][1].toString())
+            def html = (['index'] + MENU_STAGES).collectEntries { p -> [p, page(report, p)] }
+            def tree = ['00_summary', '10_qc_doublets', '20_integration', '30_annotation', DIFFERENTIAL_MENU, BIOLOGY_MENU, '90_vdj', '95_subsets']
+            def entries = MENU_STAGES.collect { s -> [s, MENU_TITLES[s]] }
+            assertAll(
+                { assert process.success },
+                { assert new File(report, 'index.html').bytes == new File(report, '00_summary.html').bytes },
+                { assert html.every { p, h -> navbarTree(h) == tree } },
+                { assert html.every { p, h -> !(h =~ /<span class="menu-text">Overview<\/span>/).find() } },
+                { assert sitemap(html['index']) == entries.collect { e -> e + [e[0] == '00_summary'] } },
+                { assert sitemap(html['55_pseudobulk_pathways']) == entries.collect { e -> e + [e[0] == '55_pseudobulk_pathways'] } },
+                { assert html.collectEntries { p, h -> [p, selfContainedProblems(h)] } == html.collectEntries { p, h -> [p, []] } },
+                { assert quarto.text.contains('\nmagic-landing: 00_summary\n') },
+                { assert navbarYaml(quarto.text)[0] == '      - 00_summary.qmd' && navbarYaml(quarto.text).size() == 17 },
+                // eight top-level entries: no warning
+                { assert !taskErr(process).contains('warning') }
+            )
+        }
+    }
+
+    test("menus - the published project rebuilds the same report in place") {
+        when {
+            params {
+                module_args = EXAMPLE_ARGS
+                outdir      = "$outputDir"
+            }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            // The published secondary/ tree (this module's outputs and the stage files beside
+            // them), rebuilt by its own rebuild script with no option
+            def root = new File("${outputDir}/rebuild")
+            copyTree(new File("${outputDir}/secondary"), new File(root, 'secondary'))
+            def nb = new File(root, 'secondary/notebooks')
+            MENU_STAGES.each { s ->
+                ['qmd', 'params.yml'].each { ext -> java.nio.file.Files.copy(new File("${MENU_FROZEN}/${s}.${ext}").toPath(), new File(nb, "${s}.${ext}").toPath()) }
+                copyTree(new File("${MENU_FROZEN}/_freeze/${s}"), new File(nb, "_freeze/${s}"))
+            }
+            def report = new File(root, 'secondary/report')
+            def before = report.listFiles().collectEntries { f -> [f.name, f.bytes] }
+            report.listFiles().each { it.setLastModified(0L) }
+            def (status, log) = rebuild(root)
+            def after = report.listFiles().collectEntries { f -> [f.name, f.bytes] }
+            def tree = ['00_summary', '10_qc_doublets', '20_integration', '30_annotation', DIFFERENTIAL_MENU, BIOLOGY_MENU, '90_vdj', '95_subsets']
+            assertAll(
+                { assert process.success },
+                { assert status == 0 : log },
+                { assert report.listFiles().every { it.lastModified() > 0L } },
+                // the same pages, byte for byte, and so the same dropdowns
+                { assert after.keySet() == before.keySet() && after.keySet().size() == 14 },
+                { assert after.every { n, b -> b == before[n] } },
+                { assert (['index'] + MENU_STAGES).every { p -> navbarTree(page(report, p)) == tree } }
+            )
+        }
+    }
+
+    test("menus - the cell type and the contrast carried on real links (headless Chromium)") {
+        when {
+            params {
+                module_args = EXAMPLE_ARGS
+                outdir      = "$outputDir"
+            }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            def report = new File("${outputDir}/secondary/report").canonicalFile
+            def out = new File("${outputDir}/browser/report_menus_check.json").canonicalFile
+            out.parentFile.mkdirs()
+            def (status, log) = process.success ? browserCheck(report, out, moduleDir) : [-1, 'the assembly failed']
+            def r = status == 0 ? new groovy.json.JsonSlurper().parse(out) : [:]
+            def contrastOf = { Map st -> st.contrast.collect { c -> c.active } }
+            def cellTypeOf = { Map st -> st.cell_type.collect { c -> c.active } }
+            assertAll(
+                { assert process.success },
+                { assert status == 0 : log },
+                // the page script and the menu script, in every page
+                { assert (['index'] + MENU_STAGES).every { p -> menuScript(page(report, p)) } },
+                // a page opened alone: links as written; the open page and its menu marked
+                { assert r.de_initial.links == TEST_LINKS && allNavCarry(r.de_initial, [:]) },
+                { assert r.de_initial.menu_items.every { h -> h ==~ /\.\/[0-9a-z_]+\.html/ } && r.de_initial.menu_items.size() == 7 },
+                { assert r.de_initial.active_menu_items == ['./50_pseudobulk_de.html'] && r.de_initial.active_toggles == ['Differential'] },
+                // a cell type chosen: both cell-type navigations show it; it is added to every link
+                // of the report (navbar, menus, brand, site map, text) beside the link's own query
+                // key and before its fragment; other links are left alone
+                { assert cellTypeOf(r.de_nk) == ['NK_cell', 'NK_cell'] },
+                { assert carries(r.de_nk.links, [cell_type: 'NK_cell']) },
+                { assert r.de_nk.links['query-fragment'] == './50_pseudobulk_de.html?view=table&cell_type=NK_cell#results' },
+                { assert allNavCarry(r.de_nk, [cell_type: 'NK_cell']) },
+                // then a contrast: both keys side by side; the contrast navigations of the other
+                // panes that have that contrast follow it, the pane without it keeps its own
+                { assert cellTypeOf(r.de_t_c) == ['t_cell', 't_cell'] && contrastOf(r.de_t_c) == ['C_vs_B', 'A_vs_B', 'C_vs_B'] },
+                { assert carries(r.de_t_c.links, [cell_type: 't_cell', contrast: 'C_vs_B']) },
+                { assert r.de_t_c.links['query-fragment'] == './50_pseudobulk_de.html?view=table&cell_type=t_cell&contrast=C_vs_B#results' },
+                { assert allNavCarry(r.de_t_c, [cell_type: 't_cell', contrast: 'C_vs_B']) },
+                // back to the cell type where that contrast was not tested: its pane shows its own
+                // contrast, the links keep the contrast chosen
+                { assert cellTypeOf(r.de_nk_after_c) == ['NK_cell', 'NK_cell'] && contrastOf(r.de_nk_after_c) == ['C_vs_B', 'A_vs_B', 'C_vs_B'] },
+                { assert carries(r.de_nk_after_c.links, [cell_type: 'NK_cell', contrast: 'C_vs_B']) },
+                // a menu entry followed: the next page opens with both keys and selects both (its
+                // cell-type navigation of seven entries is a dropdown)
+                { assert r.pw_followed.page == '55_pseudobulk_pathways.html' && splitLink('x' + r.pw_followed.search)[1] == [cell_type: 'NK_cell', contrast: 'C_vs_B'] },
+                { assert cellTypeOf(r.pw_followed) == ['NK_cell'] && r.pw_followed.cell_type[0].select == 'NK cell' && contrastOf(r.pw_followed) == ['C_vs_B'] },
+                { assert r.pw_followed.active_menu_items == ['./55_pseudobulk_pathways.html'] && allNavCarry(r.pw_followed, [cell_type: 'NK_cell', contrast: 'C_vs_B']) },
+                { assert cellTypeOf(r.pw_select) == ['dendritic_cell'] && allNavCarry(r.pw_select, [cell_type: 'dendritic_cell', contrast: 'C_vs_B']) },
+                // pages opened with both keys: each selects and carries the keys it has a
+                // navigation for; a page with neither navigation leaves its links as written
+                { assert cellTypeOf(r.opened_30_annotation) == ['t_cell'] && carries(r.opened_30_annotation.links, [cell_type: 't_cell']) },
+                { assert contrastOf(r.opened_40_composition) == ['C_vs_B'] && allNavCarry(r.opened_40_composition, [contrast: 'C_vs_B']) },
+                { assert r.opened_10_qc_doublets.links == TEST_LINKS && allNavCarry(r.opened_10_qc_doublets, [:]) },
+                { assert carries(r.opened_00_summary.links, [contrast: 'C_vs_B']) && carries(r.opened_index.links, [contrast: 'C_vs_B']) },
+                { assert r.opened_index.active_menu_items == [] && r.opened_index.active_toggles == [] },
+                { assert cellTypeOf(r.opened_50_pseudobulk_de) == ['t_cell', 't_cell'] && carries(r.opened_50_pseudobulk_de.links, [cell_type: 't_cell', contrast: 'C_vs_B']) },
+                // a cell type the page does not have selects nothing and is not carried
+                { assert cellTypeOf(r.de_unknown) == ['b_cell', 'b_cell'] && carries(r.de_unknown.links, [contrast: 'A_vs_B']) },
+                // an address with a fragment
+                { assert cellTypeOf(r.de_with_fragment) == ['NK_cell', 'NK_cell'] && carries(r.de_with_fragment.links, [contrast: 'C_vs_B', cell_type: 'NK_cell']) },
+                // nothing requested from outside the page, no script error
+                { assert r.findAll { k, v -> v instanceof Map && v.containsKey('requests') }.every { k, v -> v.requests == [] } },
+                { assert r.console_errors == [] }
+            )
+        }
+    }
+
+    test("menus - a menu with no stage is refused") {
+        when {
+            params { module_args = '--menu "Differential="' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the menu 'Differential' names no stage") }
+            )
+        }
+    }
+
+    test("menus - an empty stage name is refused") {
+        when {
+            params { module_args = '--menu "Biology=60_programs_tfs,,70_communication"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the menu 'Biology' has an empty stage name in '60_programs_tfs,,70_communication'") }
+            )
+        }
+    }
+
+    test("menus - a stage named twice in one menu is refused") {
+        when {
+            params { module_args = '--menu "Differential=40_composition,50_pseudobulk_de,40_composition"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the menu 'Differential' names the stage 40_composition twice") }
+            )
+        }
+    }
+
+    test("menus - a stage in two menus is refused") {
+        when {
+            params { module_args = "${DIFFERENTIAL} --menu \"Biology=55_pseudobulk_pathways,60_programs_tfs\"".toString() }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the stage 55_pseudobulk_pathways is in two menus, 'Differential' and 'Biology'") }
+            )
+        }
+    }
+
+    test("menus - a stage that is not given is refused") {
+        when {
+            params { module_args = '--menu "Differential=40_composition,45_missing"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the menu 'Differential' names 45_missing, which is no stage notebook") }
+            )
+        }
+    }
+
+    test("menus - the landing stage inside a menu is refused") {
+        when {
+            params { module_args = '--landing 00_summary --menu "Start=00_summary,10_qc_doublets"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the menu 'Start' holds the landing stage 00_summary, which stays a top-level entry") }
+            )
+        }
+    }
+
+    test("menus - two menus with one label are refused") {
+        when {
+            params { module_args = '--menu "Biology=60_programs_tfs" --menu "Biology=70_communication"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: two menus have the label 'Biology'") }
+            )
+        }
+    }
+
+    test("menus - a label with other characters is refused") {
+        when {
+            params { module_args = '--menu "<b>Biology</b>=60_programs_tfs"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the label '<b>Biology</b>' must be 1 to 24 letters, digits, spaces and _ . , : ( ) / + - (not only spaces)") }
+            )
+        }
+    }
+
+    test("menus - a label longer than 24 characters is refused") {
+        when {
+            params { module_args = '--menu "Programs, networks and more=60_programs_tfs"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu: the label 'Programs, networks and more' must be 1 to 24") }
+            )
+        }
+    }
+
+    test("menus - a value without a label is refused") {
+        when {
+            params { module_args = '--menu "60_programs_tfs,70_communication"' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("QUARTO_ASSEMBLE input error: option --menu '60_programs_tfs,70_communication' must be <Label>=<stage>[,<stage>...]") }
+            )
+        }
+    }
+
+    test("menus - an option without a value is refused") {
+        when {
+            params { module_args = '--title "PRJ042 single-cell report" --menu' }
+            process { menuInputs(moduleDir) }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('QUARTO_ASSEMBLE input error: option --menu needs a value') }
             )
         }
     }

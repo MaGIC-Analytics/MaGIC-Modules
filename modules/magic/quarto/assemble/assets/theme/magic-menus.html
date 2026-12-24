@@ -1,0 +1,108 @@
+<script>
+/* MaGIC page behaviour of a report with navbar menus, beside the page script of every report
+   (magic-pages.html), which carries the contrast:
+   - the entry of the open page in its navbar menu is marked (class active, aria-current="page"),
+     and so is the menu that holds it (its dropdown-toggle gets the class active), as Quarto marks
+     a top-level entry;
+   - the cell type is carried the same way as the contrast: every cell-type navigation
+     (.magic-tabs[data-magic-nav="cell_type"] > ul.magic-nav, links with data-magic-key) of a
+     page shows the same cell type; the cell type chosen is added to the links that lead to the
+     report's other pages, in the navbar, its menus and the text (?cell_type=<key>), through
+     URLSearchParams, so any other query key of a link (the contrast among them) is kept and a
+     #fragment stays at the end; a page opened with ?cell_type=<key> selects that entry when it
+     has one. A page without a cell-type navigation is left as it is.
+   Pages are known from the site map; nothing is stored in the browser. Text from the page is
+   only ever read through textContent. */
+(function () {
+  "use strict";
+  var KEYS = ["cell_type"];
+
+  function onReady(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+  function each(selector, fn, root) { Array.prototype.forEach.call((root || document).querySelectorAll(selector), fn); }
+  function showTab(a) { if (window.bootstrap && window.bootstrap.Tab) window.bootstrap.Tab.getOrCreateInstance(a).show(); }
+
+  // The file name of a link to a page beside this one ("x.html", "./x.html", with an optional
+  // query or fragment); null for any other link (another folder, a scheme, a fragment only).
+  function pageFile(href) {
+    if (!href || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(href) || href.charAt(0) === "/" || href.charAt(0) === "#") return null;
+    var path = href.split("#")[0].split("?")[0];
+    if (path.indexOf("./") === 0) path = path.slice(2);
+    return (/^[^\/\\]+\.html$/.test(path)) ? path : null;
+  }
+  // The pages of this report: those of the site map, and index.html.
+  function reportPages() {
+    var pages = { "index.html": true };
+    each("[data-magic-sitemap] a[data-magic-sitemap-page]", function (a) {
+      var f = pageFile(a.getAttribute("href"));
+      if (f) pages[f] = true;
+    });
+    return pages;
+  }
+  // Set name=value in the query of every link to a page of the report.
+  function carry(name, value) {
+    var pages = reportPages();
+    each("a[href]", function (a) {
+      var href = a.getAttribute("href");
+      var f = pageFile(href);
+      if (!f || !pages[f]) return;
+      var hash = "", query = "", i = href.indexOf("#");
+      if (i >= 0) { hash = href.slice(i); href = href.slice(0, i); }
+      i = href.indexOf("?");
+      if (i >= 0) { query = href.slice(i + 1); href = href.slice(0, i); }
+      var params = new URLSearchParams(query);
+      params.set(name, value);
+      a.setAttribute("href", href + "?" + params.toString() + hash);
+    });
+  }
+
+  // One entry for every navigation of the kind `name` on the page, carried in the links to the
+  // other pages; the entry named in the page's own address is selected on load.
+  function synchronise(name) {
+    var selector = '.magic-tabs[data-magic-nav="' + name + '"] > ul.magic-nav a[data-magic-key]';
+    var links = document.querySelectorAll(selector);
+    if (!links.length) return;
+    var syncing = false;
+    Array.prototype.forEach.call(links, function (a) {
+      a.addEventListener("shown.bs.tab", function () {
+        var key = a.getAttribute("data-magic-key");
+        carry(name, key);
+        if (syncing) return;
+        syncing = true;
+        each(selector, function (b) {
+          if (b !== a && b.getAttribute("data-magic-key") === key && !b.classList.contains("active")) showTab(b);
+        });
+        syncing = false;
+      });
+    });
+    var wanted = null;
+    try { wanted = new URLSearchParams(window.location.search).get(name); } catch (e) { wanted = null; }
+    if (!wanted) return;
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].getAttribute("data-magic-key") === wanted) {
+        if (links[i].classList.contains("active")) carry(name, wanted); else showTab(links[i]);
+        return;
+      }
+    }
+  }
+
+  // The open page in the navbar menus: the entry whose file is the page's own. index.html is a
+  // page of its own or a copy of the landing stage's page, which is never inside a menu.
+  function markMenus() {
+    var here = pageFile(decodeURIComponent(window.location.pathname.split("/").pop() || "index.html"));
+    if (!here) return;
+    each("nav.navbar .dropdown-menu a.dropdown-item[href]", function (a) {
+      if (pageFile(a.getAttribute("href")) !== here) return;
+      a.classList.add("active");
+      a.setAttribute("aria-current", "page");
+      var menu = a.closest(".dropdown");
+      var toggle = menu && menu.querySelector(".dropdown-toggle");
+      if (toggle) toggle.classList.add("active");
+    });
+  }
+
+  onReady(function () {
+    markMenus();
+    KEYS.forEach(synchronise);
+  });
+})();
+</script>

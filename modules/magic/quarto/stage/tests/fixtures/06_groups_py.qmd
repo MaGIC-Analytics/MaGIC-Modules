@@ -1,0 +1,69 @@
+---
+title: Python stage with bundle groups
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .qmd
+      format_name: quarto
+  kernelspec:
+    display_name: MaGIC Python GPU (magic-py-gpu-base)
+    language: python
+    name: magic-py-gpu-base
+---
+
+This stage reads its parameters file, the AnnData checkpoint of its ordinary bundle and every bundle of its bundle groups through their manifests, and draws the significant genes of each cell type from the `deseq2` bundles of the group `pseudobulk`.
+
+```{python}
+#| label: load
+import json
+from pathlib import Path
+
+import anndata as ad
+import matplotlib.pyplot as plt
+import pandas as pd
+import yaml
+
+with open("06_groups_py.params.yml") as fh:
+    p = yaml.safe_load(fh)
+print("MAGIC-PARAM-TYPES", " ".join(f"{k}={type(v).__name__}" for k, v in p.items()))
+bundle = Path(p["bundles"]["mock_py_gpu"])
+manifest = json.loads((bundle / "manifest.json").read_text())
+checkpoint = next(a for a in manifest["artifacts"] if a["kind"] == "checkpoint")
+adata = ad.read_h5ad(bundle / checkpoint["path"])
+print("MAGIC-STAGE-CELLS", adata.n_obs)
+rows = []
+for g, keys in p["bundle_groups"].items():
+    for k, paths in keys.items():
+        print("MAGIC-GROUP", g, k, len(paths), type(paths).__name__)
+        for b in map(Path, paths):
+            m = json.loads((b / "manifest.json").read_text())
+            t = pd.read_csv(b / m["artifacts"][0]["path"], sep="\t")
+            print("MAGIC-GROUP-BUNDLE", g, k, b.name, m["module"], m["analysis_id"], t["n_significant"].iloc[0])
+            if g == "pseudobulk" and k == "deseq2":
+                rows.append(t)
+significant = pd.concat(rows, ignore_index=True)
+```
+
+```{python}
+#| label: fig-significant
+#| fig-cap: Significant genes per cell type
+fig, ax = plt.subplots(figsize=(4, 3), dpi=60)
+ax.bar(significant["label"], significant["n_significant"])
+plt.show()
+```
+
+The rows of the `deseq2` bundles, as an HTML table.
+
+```{python}
+#| label: significant-table
+significant
+```
+
+## Extend this analysis
+
+Edit the cell below or add cells after it; they run on the same kernel.
+
+```{python}
+#| label: extend-example
+significant.describe()
+```

@@ -1,0 +1,56 @@
+---
+title: R stage with bundle groups
+engine: knitr
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .qmd
+      format_name: quarto
+  kernelspec:
+    display_name: MaGIC R single-cell (magic-r-sc-base)
+    language: R
+    name: magic-r-sc-base
+---
+
+This stage reads its parameters file, the table of its ordinary bundle and every bundle of its bundle groups through their manifests, and draws the significant genes of each cell type from the `deseq2` bundles of the group `pseudobulk`.
+
+```{r}
+#| label: load
+p <- yaml::read_yaml("05_groups_r.params.yml")
+cat("MAGIC-PARAM-TYPES", paste(names(p), vapply(p, function(v) class(v)[1], ""), sep = "=", collapse = " "), "\n")
+means <- read.delim(file.path(p$bundles[["mock_r_anndata"]], "tables/PRJ042.cluster_means.tsv"))
+cat("MAGIC-ORDINARY-ROWS", nrow(means), "\n")
+rows <- list()
+for (g in names(p$bundle_groups)) {
+  for (k in names(p$bundle_groups[[g]])) {
+    paths <- p$bundle_groups[[g]][[k]]
+    cat("MAGIC-GROUP", g, k, length(paths), class(paths)[1], "\n")
+    for (b in paths) {
+      m <- jsonlite::fromJSON(file.path(b, "manifest.json"), simplifyVector = FALSE)
+      t <- read.delim(file.path(b, m$artifacts[[1]]$path))
+      cat("MAGIC-GROUP-BUNDLE", g, k, basename(b), m$module, m$analysis_id, t$n_significant, "\n")
+      if (g == "pseudobulk" && k == "deseq2") rows[[length(rows) + 1]] <- t
+    }
+  }
+}
+significant <- do.call(rbind, rows)
+```
+
+```{r}
+#| label: fig-significant
+#| fig-cap: Significant genes per cell type
+#| fig-height: 2.5
+#| fig-width: 4
+library(ggplot2)
+ggplot(significant, aes(label, n_significant)) +
+  geom_col()
+```
+
+## Extend this analysis
+
+Edit the cell below or add cells after it; they run on the same kernel.
+
+```{r}
+#| label: extend-example
+summary(significant)
+```
