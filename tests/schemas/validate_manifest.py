@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate MaGIC bundle directories against manifest.schema.json (versions 1.0 and 1.1).
+"""Validate MaGIC bundle directories against manifest.schema.json (versions 1.0, 1.1 and 1.2).
 
 Usage:
     python3 validate_manifest.py [--schema PATH] [--schema-only] [--published] [--json]
@@ -19,12 +19,15 @@ a bundle under its own folder name (for example `secondary/de/` for `<prefix>.de
 other rule is unchanged.
 
 Allow-lists (rule E_VOCAB). The schema fixes only the form of `module` and `artifacts[].section`
-(^[a-z][a-z0-9_]{0,63}$). The names accepted are allow-lists of this validator, by default the
-RNA-seq modules (DEFAULT_MODULES) and their sections (DEFAULT_SECTIONS), so a call without these
-options accepts exactly the names it always did:
---modules LIST   comma-separated module names that replace DEFAULT_MODULES
+(^[a-z][a-z0-9_]{0,63}$). The names accepted are allow-lists of this validator. The default
+lists depend on the manifest's schema_version: a 1.0 or 1.1 manifest is checked against the
+RNA-seq modules (DEFAULT_MODULES) and their sections (DEFAULT_SECTIONS), exactly the names it
+always was; a 1.2 manifest against those names followed by the single-cell modules
+(SINGLE_CELL_MODULES) and their sections (SINGLE_CELL_SECTIONS). The options replace the
+default lists for every schema version:
+--modules LIST   comma-separated module names that replace the default module list
 --any-module     any module name of the schema's form
---sections LIST  comma-separated section names that replace DEFAULT_SECTIONS
+--sections LIST  comma-separated section names that replace the default section list
 --any-section    any section name of the schema's form
 A name outside the active list is reported as E_VOCAB (a name that does not have the schema's form
 is an E_SCHEMA error and is not reported again). --schema-only does not apply E_VOCAB.
@@ -67,9 +70,16 @@ import os
 import re
 import sys
 
-SCHEMA_VERSIONS = ("1.0", "1.1")
+SCHEMA_VERSIONS = ("1.0", "1.1", "1.2")
 DEFAULT_MODULES = ("deseq2", "de_plots", "pathway", "gsva", "wgcna", "string_ppi")
 DEFAULT_SECTIONS = ("eda", "contrast", "multi_contrast", "pathway", "gsva", "wgcna", "string_ppi")
+# Accepted by default in a 1.2 manifest only, after the RNA-seq names.
+SINGLE_CELL_MODULES = ("qc_doublets", "integration", "annotation", "composition", "programs_tfs",
+                       "communication", "trajectory_velocity", "cnv", "vdj", "pseudobulk", "subsets")
+SINGLE_CELL_SECTIONS = ("qc", "doublets", "integration", "annotation", "markers", "composition",
+                        "programs", "communication", "trajectory", "cnv", "vdj", "subset")
+SINGLE_CELL_VERSIONS = ("1.2",)
+BY_VERSION = object()   # allow-list value: the default list of the manifest's schema_version
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")
 DEFAULT_SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "manifest.schema.json")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -568,8 +578,20 @@ def check_params(manifest, add):
             add("E_PARAM", ["params", key], "value %s looks like a file path or URL" % describe(value))
 
 
+def default_lists(manifest):
+    """Default (modules, sections) allow-lists for the manifest's schema_version."""
+    if _get(manifest, "schema_version") in SINGLE_CELL_VERSIONS:
+        return DEFAULT_MODULES + SINGLE_CELL_MODULES, DEFAULT_SECTIONS + SINGLE_CELL_SECTIONS
+    return DEFAULT_MODULES, DEFAULT_SECTIONS
+
+
 def check_vocab(manifest, modules, sections, add):
-    """E_VOCAB: module and sections in the allow-lists (None: any name of the schema's form)."""
+    """E_VOCAB: module and sections in the allow-lists (None: any name of the schema's form;
+    BY_VERSION: the default list of the manifest's schema_version)."""
+    if modules is BY_VERSION:
+        modules = default_lists(manifest)[0]
+    if sections is BY_VERSION:
+        sections = default_lists(manifest)[1]
     module = _get(manifest, "module")
     if modules is not None and isinstance(module, str) and NAME.match(module) and module not in modules:
         add("E_VOCAB", ["module"], "module %r is not in the accepted list (%s)" % (module, ", ".join(modules)))
@@ -583,12 +605,12 @@ def check_vocab(manifest, modules, sections, add):
 
 
 def validate_bundle(bundle, schema, schema_only=False, published=False,
-                    modules=DEFAULT_MODULES, sections=DEFAULT_SECTIONS):
+                    modules=BY_VERSION, sections=BY_VERSION):
     """Return a list of (rule code, pointer parts, message).
 
     published=True accepts any bundle directory name (no E_DIRNAME rule); every other rule applies.
     modules and sections are the allow-lists of rule E_VOCAB; None accepts any name of the
-    schema's form.
+    schema's form, BY_VERSION (the default) the default list of the manifest's schema_version.
     """
     problems = []
 
@@ -643,12 +665,14 @@ def main(argv=None):
                         help="accept any bundle directory name (published bundles); every other rule applies")
     parser.add_argument("--json", action="store_true", help="print a JSON report")
     module_group = parser.add_mutually_exclusive_group()
-    module_group.add_argument("--modules", type=name_list, default=DEFAULT_MODULES, metavar="LIST",
-                              help="comma-separated accepted module names (default: %s)" % ",".join(DEFAULT_MODULES))
+    module_group.add_argument("--modules", type=name_list, default=BY_VERSION, metavar="LIST",
+                              help="comma-separated accepted module names (default: %s; for schema 1.2 also %s)"
+                              % (",".join(DEFAULT_MODULES), ",".join(SINGLE_CELL_MODULES)))
     module_group.add_argument("--any-module", action="store_true", help="accept any module name of the schema's form")
     section_group = parser.add_mutually_exclusive_group()
-    section_group.add_argument("--sections", type=name_list, default=DEFAULT_SECTIONS, metavar="LIST",
-                               help="comma-separated accepted section names (default: %s)" % ",".join(DEFAULT_SECTIONS))
+    section_group.add_argument("--sections", type=name_list, default=BY_VERSION, metavar="LIST",
+                               help="comma-separated accepted section names (default: %s; for schema 1.2 also %s)"
+                               % (",".join(DEFAULT_SECTIONS), ",".join(SINGLE_CELL_SECTIONS)))
     section_group.add_argument("--any-section", action="store_true", help="accept any section name of the schema's form")
     parser.add_argument("bundles", nargs="+", metavar="BUNDLE_DIR")
     try:

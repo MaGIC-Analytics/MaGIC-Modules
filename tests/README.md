@@ -7,7 +7,7 @@ module `SUMMARY_JSON`), `tests/scaffold/` and `.github/workflows/`. A change to 
 files affects every test of the repository.
 
 Contents: 1 running tests and lint, 2 test data, 3 manifest helper, 4 validator, 5 manifest
-schema 1.0 and 1.1, 6 fixture map, 7 module-local fixtures and network-free tests, 8 snapshots,
+schema 1.0, 1.1 and 1.2, 6 fixture map, 7 module-local fixtures and network-free tests, 8 snapshots,
 9 pipelines that install these modules.
 
 ## 1. Running tests and lint
@@ -140,17 +140,23 @@ default output: one line per problem, "<bundle dir>: <rule code>: <JSON pointer>
                 under a pipeline's own folder names; every other rule unchanged
 --schema      : defaults to manifest.schema.json beside the script
 --modules     : comma-separated module names accepted by E_VOCAB, replacing the default list
-                deseq2,de_plots,pathway,gsva,wgcna,string_ppi
+                (deseq2,de_plots,pathway,gsva,wgcna,string_ppi; in a 1.2 manifest also
+                qc_doublets,integration,annotation,composition,programs_tfs,communication,
+                trajectory_velocity,cnv,vdj,pseudobulk,subsets)
 --any-module  : any module name of the schema's form
 --sections    : comma-separated section names accepted by E_VOCAB, replacing the default list
-                eda,contrast,multi_contrast,pathway,gsva,wgcna,string_ppi
+                (eda,contrast,multi_contrast,pathway,gsva,wgcna,string_ppi; in a 1.2 manifest
+                also qc,doublets,integration,annotation,markers,composition,programs,
+                communication,trajectory,cnv,vdj,subset)
 --any-section : any section name of the schema's form
 ```
 
 The schema fixes only the form of `module` and `artifacts[].section`; which names are accepted
-is an allow-list of the validator. Without these options it accepts exactly the six RNA-seq
-modules and their sections, as it always did. A name list that is empty or holds a name not of
-the schema's form is a usage error (exit 2).
+is an allow-list of the validator. Without these options a 1.0 or 1.1 manifest is checked
+against exactly the six RNA-seq modules and their sections, as it always was; a 1.2 manifest
+against those names followed by the single-cell modules and their sections (the lists above).
+The options replace the default list whatever the schema version. A name list that is empty or
+holds a name not of the schema's form is a usage error (exit 2).
 
 The JSON pointer is RFC 6901; the empty pointer is the manifest root. Standard library only,
 Python 3.10 to 3.14. The schema file is the single source of truth for `E_SCHEMA`: the validator
@@ -181,7 +187,7 @@ Cross-check against the reference implementation (inside the image only):
 One known, deliberate difference: Python's `jsonschema` lets `$` match before a final newline,
 so it accepts a warning such as `"vst_log2_fallback\n"`, which this validator rejects.
 
-## 5. Manifest schema 1.0 and 1.1 (`tests/schemas/manifest.schema.json`)
+## 5. Manifest schema 1.0, 1.1 and 1.2 (`tests/schemas/manifest.schema.json`)
 
 The fields of the schema (the schema file itself is authoritative). `ID` means
 `^[A-Za-z0-9_.-]{1,64}$`.
@@ -189,11 +195,11 @@ The fields of the schema (the schema file itself is authoritative). `ID` means
 | Field | Constraint |
 |---|---|
 | top level | object; exactly these nine keys, all required: `schema_version`, `module`, `analysis_id`, `status`, `status_reason`, `params`, `artifacts`, `metrics`, `warnings` |
-| `schema_version` | `"1.0"` or `"1.1"` |
-| `module` | `^[a-z][a-z0-9_]{0,63}$`; the validator's default allow-list is `deseq2`, `de_plots`, `pathway`, `gsva`, `wgcna`, `string_ppi` (`E_VOCAB`) |
+| `schema_version` | `"1.0"`, `"1.1"` or `"1.2"` |
+| `module` | `^[a-z][a-z0-9_]{0,63}$`; the validator's default allow-list is `deseq2`, `de_plots`, `pathway`, `gsva`, `wgcna`, `string_ppi`, and in a 1.2 manifest also `qc_doublets`, `integration`, `annotation`, `composition`, `programs_tfs`, `communication`, `trajectory_velocity`, `cnv`, `vdj`, `pseudobulk`, `subsets` (`E_VOCAB`) |
 | `analysis_id` | string, `ID` |
 | `status` | `ok`, `empty`, `skipped` |
-| `status_reason` | `null` or one of the closed vocabulary below; must be a string when `status` is `empty` or `skipped` |
+| `status_reason` | `null` or one of the closed vocabulary of the manifest's `schema_version` (5.1); must be a string when `status` is `empty` or `skipped` |
 | `params` | object; every value a string, number, boolean or `null` (no arrays, no objects) |
 | `params.geneset_source`, `params.string_source` | when present: `bundled`, `custom`, `none` |
 | `artifacts` | array (may be empty) of artifact objects |
@@ -202,7 +208,7 @@ The fields of the schema (the schema file itself is authoritative). `ID` means
 | `artifacts[].type` | `table`, `plot`, `data` |
 | `artifacts[].format` | `tsv`, `png`, `pdf`, `rds`, `json`, `h5ad`, `h5mu`, `html` |
 | `artifacts[].path` | `^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$` (relative, forward slashes, no spaces) |
-| `artifacts[].section` | `^[a-z][a-z0-9_]{0,63}$`; the validator's default allow-list is `eda`, `contrast`, `multi_contrast`, `pathway`, `gsva`, `wgcna`, `string_ppi` (`E_VOCAB`) |
+| `artifacts[].section` | `^[a-z][a-z0-9_]{0,63}$`; the validator's default allow-list is `eda`, `contrast`, `multi_contrast`, `pathway`, `gsva`, `wgcna`, `string_ppi`, and in a 1.2 manifest also `qc`, `doublets`, `integration`, `annotation`, `markers`, `composition`, `programs`, `communication`, `trajectory`, `cnv`, `vdj`, `subset` (`E_VOCAB`) |
 | `artifacts[].kind` | `^[a-z][a-z0-9_]{0,63}$` (open vocabulary; the report treats unknown kinds generically) |
 | `artifacts[].contrast_id` | `null` or `ID` |
 | `artifacts[].title` | string, 1 to 200 characters |
@@ -217,9 +223,31 @@ The fields of the schema (the schema file itself is authoritative). `ID` means
 
 ### 5.1 Closed `status_reason` vocabulary
 
-`no_reference_data`, `no_contrasts`, `no_contrasts_testable`, `too_few_samples`,
-`too_few_genes`, `no_genes_pass_filter`, `no_mapped_genes`, `no_sets_tested`,
-`no_enriched_sets`, `no_degs`, `no_edges`, `no_modules`, `no_plots`, `stub`.
+Every schema version: `no_reference_data`, `no_contrasts`, `no_contrasts_testable`,
+`too_few_samples`, `too_few_genes`, `no_genes_pass_filter`, `no_mapped_genes`,
+`no_sets_tested`, `no_enriched_sets`, `no_degs`, `no_edges`, `no_modules`, `no_plots`, `stub`.
+
+Schema 1.2 only (a 1.0 or 1.1 manifest with one of them fails `E_SCHEMA` as with any unknown
+value):
+
+| Value | Meaning |
+|---|---|
+| `too_few_cells` | fewer cells than the step's minimum |
+| `single_sample_cohort` | one sample left, so a cross-sample step has nothing to do |
+| `unsupported_chemistry` | the chemistry cannot give the input the step needs |
+| `default_skipped_chemistry` | the step is off by default for this chemistry and was not requested |
+| `no_raw_matrix` | the step needs the unfiltered matrix and the input has none |
+| `no_velocity_input` | velocity was requested and no splice counts exist |
+| `no_matching_cells` | the selection matched no cell |
+| `too_few_cell_types` | fewer than two cell types, clusters or groups to compare |
+| `modality_absent` | the modality the step reads is not in the run |
+| `species_not_supported` | the species has no bundled resource for the step and none was given |
+| `cell_limit_exceeded` | the step's only method is refused by a cell cap |
+| `skip_flag_set` | the step was turned off by its skip parameter |
+
+The new module names, section names and reasons are gated by version in both places: the schema
+picks the `status_reason` vocabulary with `if` `schema_version` is `"1.2"` (`allOf` at the
+root), and the validator picks its default allow-lists from `schema_version`.
 
 Stub manifests (every module's `stub:` block): `status: "skipped"`, `status_reason: "stub"`,
 `params: {}`, `artifacts: []`, `metrics: {}`, `warnings: []`.

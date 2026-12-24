@@ -258,7 +258,7 @@ class TestSchemaFailures(ValidatorTestCase):
 
     def test_wrong_schema_version(self):
         m = base_manifest()
-        m["schema_version"] = "1.2"
+        m["schema_version"] = "99.0"
         self.assert_schema_error(m, "/schema_version")
 
     def test_schema_version_as_number(self):
@@ -1188,6 +1188,263 @@ class TestSchemaVersion11AndAllowLists(ValidatorTestCase):
         codes = {p[0] for p in vm.validate_bundle(bundle, schema)}
         self.assertEqual(codes, {"E_VOCAB"})
         self.assertEqual(vm.validate_bundle(bundle, schema, modules=None, sections=None), [])
+
+
+# Names a 1.2 manifest accepts and a 1.0 or 1.1 manifest refuses.
+STATUS_REASONS_1_2 = [
+    "too_few_cells", "single_sample_cohort", "unsupported_chemistry", "default_skipped_chemistry",
+    "no_raw_matrix", "no_velocity_input", "no_matching_cells", "too_few_cell_types",
+    "modality_absent", "species_not_supported", "cell_limit_exceeded", "skip_flag_set",
+]
+MODULES_1_2 = [
+    "qc_doublets", "integration", "annotation", "composition", "programs_tfs", "communication",
+    "trajectory_velocity", "cnv", "vdj", "pseudobulk", "subsets",
+]
+SECTIONS_1_2 = [
+    "qc", "doublets", "integration", "annotation", "markers", "composition", "programs",
+    "communication", "trajectory", "cnv", "vdj", "subset",
+]
+
+
+def annotation_manifest():
+    """A schema 1.2 per-analysis bundle (annotation) with an .h5ad checkpoint, tables and a figure."""
+    return {
+        "schema_version": "1.2",
+        "module": "annotation",
+        "analysis_id": "PRJ042",
+        "status": "ok",
+        "status_reason": None,
+        "params": {"species": "human", "tissue_type": "general", "seed": 42},
+        "artifacts": [
+            artifact("annotation.checkpoint", "data", "h5ad", "data/PRJ042.checkpoint.h5ad", "annotation", "checkpoint"),
+            artifact("annotation.consensus", "table", "tsv", "tables/PRJ042.consensus.tsv", "annotation", "consensus"),
+            artifact("annotation.label_umap.celltypist.png", "plot", "png",
+                     "plots/PRJ042.label_umap.celltypist.png", "annotation", "label_umap"),
+            artifact("annotation.label_umap.celltypist.pdf", "plot", "pdf",
+                     "plots/PRJ042.label_umap.celltypist.pdf", "annotation", "label_umap"),
+            artifact("annotation.markers", "table", "tsv", "tables/PRJ042.markers.tsv", "markers", "markers"),
+        ],
+        "metrics": {"n_cells": 1200, "n_samples": 4},
+        "warnings": ["celltypist_no_pan_tissue_default:human:general"],
+    }
+
+
+def cell_type_manifest():
+    """A schema 1.2 per-cell-type bundle (pseudobulk deseq2 of one cell type) with an .h5ad checkpoint."""
+    return {
+        "schema_version": "1.2",
+        "module": "deseq2",
+        "analysis_id": "PRJ042__b_cell",
+        "status": "ok",
+        "status_reason": None,
+        "params": {"alpha": 0.05, "seed": 42},
+        "artifacts": [
+            artifact("deseq2.checkpoint", "data", "h5ad", "data/PRJ042__b_cell.checkpoint.h5ad", "eda", "checkpoint"),
+            artifact("deseq2.results.treated_vs_control", "table", "tsv",
+                     "tables/PRJ042__b_cell.treated_vs_control.results.tsv", "contrast", "results",
+                     "treated_vs_control"),
+        ],
+        "metrics": {"n_samples": 6, "n_genes": 30,
+                    "contrasts": [{"contrast_id": "treated_vs_control", "n_tested": 30, "n_up": 3, "n_down": 2}]},
+        "warnings": [],
+    }
+
+
+class TestSchemaVersion12(ValidatorTestCase):
+    """Schema 1.2: single-cell status reasons, modules and sections, accepted in a 1.2 manifest only."""
+
+    def run_lines(self, *args):
+        code, out, _ = self.run_cli(*args)
+        return code, [line for line in out.splitlines() if line]
+
+    def same_as_unknown(self, make, name, unknown, *options):
+        """Assert that a manifest carrying `name` gives the output of one carrying `unknown`."""
+        code, lines = self.run_lines(*(options + (make(name),)))
+        ref_code, ref_lines = self.run_lines(*(options + (make(unknown),)))
+        self.assertEqual(ref_code, 1)
+        self.assertTrue(ref_lines)
+        strip = lambda found, n: [line.split(": ", 1)[1].replace("'%s'" % n, "'NAME'").replace('"%s"' % n, '"NAME"')
+                                  for line in found]
+        self.assertEqual((code, strip(lines, name)), (ref_code, strip(ref_lines, unknown)))
+        return lines
+
+    def test_lists(self):
+        self.assertEqual(vm.SCHEMA_VERSIONS, ("1.0", "1.1", "1.2"))
+        self.assertEqual(vm.SINGLE_CELL_MODULES, tuple(MODULES_1_2))
+        self.assertEqual(vm.SINGLE_CELL_SECTIONS, tuple(SECTIONS_1_2))
+        self.assertEqual((len(STATUS_REASONS_1_2), len(MODULES_1_2), len(SECTIONS_1_2)), (12, 11, 12))
+        schema = vm.Schema(SCHEMA_PATH)
+        self.assertEqual(schema.root["$defs"]["status_reason_1_0"]["enum"], [None] + STATUS_REASONS)
+        self.assertEqual(schema.root["$defs"]["status_reason_1_2"]["enum"],
+                         [None] + STATUS_REASONS + STATUS_REASONS_1_2)
+
+    def test_per_analysis_bundle_with_checkpoint(self):
+        bundle = self.make_bundle(annotation_manifest())
+        self.assert_valid(bundle)
+        code, out, _ = self.run_cli("--json", "--published", bundle)
+        self.assertEqual(code, 0)
+        self.assertTrue(json.loads(out)["valid"])
+        self.assertEqual(vm.validate_bundle(bundle, vm.Schema(SCHEMA_PATH)), [])
+
+    def test_checkpoint_is_not_opened(self):
+        m = annotation_manifest()
+        bundle = self.make_bundle(m)
+        checkpoint = os.path.join(bundle, m["artifacts"][0]["path"])
+        os.chmod(checkpoint, 0)
+        self.addCleanup(os.chmod, checkpoint, 0o644)
+        self.assert_valid(bundle)
+
+    def test_per_cell_type_bundle_with_checkpoint(self):
+        m = cell_type_manifest()
+        self.assert_valid(self.make_bundle(m, name="PRJ042__b_cell.deseq2"))
+        published = self.make_bundle(m, name=os.path.join("secondary", "pseudobulk", "PRJ042__b_cell.deseq2"))
+        self.assert_valid(published)
+        code, out, _ = self.run_cli("--published", published)
+        self.assertEqual((code, out), (0, ""))
+
+    def test_per_subset_bundle(self):
+        m = annotation_manifest()
+        m["analysis_id"] = "PRJ042__lymphoid"
+        m["artifacts"].append(artifact("annotation.subset_definition", "table", "tsv",
+                                       "tables/PRJ042__lymphoid.subset_definition.tsv", "subset", "subset_definition"))
+        self.assert_valid(self.make_bundle(m, name="PRJ042__lymphoid.annotation"))
+
+    def test_every_new_status_reason_accepted(self):
+        for reason in STATUS_REASONS_1_2:
+            for status in ("empty", "skipped"):
+                with self.subTest(reason=reason, status=status):
+                    m = annotation_manifest()
+                    m["status"] = status
+                    m["status_reason"] = reason
+                    self.assert_valid(self.make_bundle(m, name="PRJ042_%s_%s.annotation" % (reason, status)))
+
+    def test_every_earlier_status_reason_accepted(self):
+        for reason in STATUS_REASONS:
+            with self.subTest(reason=reason):
+                m = cell_type_manifest()
+                m["status"] = "empty"
+                m["status_reason"] = reason
+                self.assert_valid(self.make_bundle(m, name="PRJ042_%s.deseq2" % reason))
+
+    def test_unknown_status_reason_refused(self):
+        m = annotation_manifest()
+        m["status"] = "empty"
+        m["status_reason"] = "no_gene_sets"
+        lines = self.assert_only(self.make_bundle(m), "E_SCHEMA")
+        allowed = ", ".join(json.dumps(r) for r in [None] + STATUS_REASONS + STATUS_REASONS_1_2)
+        self.assertEqual([line.split(": ", 1)[1] for line in lines],
+                         ['E_SCHEMA: /status_reason: must be one of [%s], got "no_gene_sets"' % allowed])
+
+    def test_reason_still_required_when_empty_or_skipped(self):
+        for status in ("empty", "skipped"):
+            with self.subTest(status=status):
+                m = annotation_manifest()
+                m["status"] = status
+                self.assert_schema_error(m, "/status_reason", name="PRJ042_%s.annotation" % status)
+
+    def test_new_status_reasons_refused_before_1_2_as_an_unknown_one(self):
+        allowed = ", ".join(json.dumps(r) for r in [None] + STATUS_REASONS)
+        for version in ("1.0", "1.1"):
+            def make(reason):
+                m = base_manifest()
+                m["schema_version"] = version
+                m["status"] = "skipped"
+                m["status_reason"] = reason
+                return self.make_bundle(m, name="PRJ042_%s_%s.pathway" % (version, reason))
+            for reason in STATUS_REASONS_1_2:
+                with self.subTest(version=version, reason=reason):
+                    lines = self.same_as_unknown(make, reason, "no_gene_sets")
+                    self.assertEqual([line.split(": ", 1)[1] for line in lines],
+                                     ['E_SCHEMA: /status_reason: must be one of [%s], got "%s"' % (allowed, reason)])
+
+    def test_new_modules_accepted(self):
+        for module in MODULES_1_2:
+            with self.subTest(module=module):
+                m = annotation_manifest()
+                m["module"] = module
+                m["artifacts"] = []
+                self.assert_valid(self.make_bundle(m, name="PRJ042." + module))
+
+    def test_new_modules_refused_before_1_2_as_an_unknown_one(self):
+        for version in ("1.0", "1.1"):
+            def make(module):
+                m = base_manifest()
+                m["schema_version"] = version
+                m["module"] = module
+                m["artifacts"] = []
+                return self.make_bundle(m, name=os.path.join(version, "PRJ042." + module))
+            for module in MODULES_1_2:
+                for options in ((), ("--published",)):
+                    with self.subTest(version=version, module=module, options=options):
+                        lines = self.same_as_unknown(make, module, "cellchat", *options)
+                        self.assertEqual(len(lines), 1)
+                        self.assertIn(": E_VOCAB: /module: ", lines[0])
+
+    def test_new_sections_accepted(self):
+        for section in SECTIONS_1_2:
+            with self.subTest(section=section):
+                m = base_manifest()
+                m["schema_version"] = "1.2"
+                for art in m["artifacts"]:
+                    art["section"] = section
+                self.assert_valid(self.make_bundle(m, name="PRJ042_%s.pathway" % section))
+
+    def test_new_sections_refused_before_1_2_as_an_unknown_one(self):
+        for version in ("1.0", "1.1"):
+            def make(section):
+                m = base_manifest()
+                m["schema_version"] = version
+                for art in m["artifacts"]:
+                    art["section"] = section
+                return self.make_bundle(m, name="PRJ042_%s_%s.pathway" % (version, section))
+            for section in SECTIONS_1_2:
+                with self.subTest(version=version, section=section):
+                    lines = self.same_as_unknown(make, section, "results")
+                    self.assertEqual(len(lines), 3)   # one per artifact
+                    self.assertTrue(all(": E_VOCAB: /artifacts/" in line for line in lines))
+
+    def test_unknown_module_and_section_refused(self):
+        m = annotation_manifest()
+        m["module"] = "cellchat"
+        m["artifacts"] = []
+        code, lines = self.run_lines(self.make_bundle(m, name="PRJ042.cellchat"))
+        self.assertEqual(code, 1)
+        self.assertEqual([line.split(": ", 1)[1] for line in lines],
+                         ["E_VOCAB: /module: module 'cellchat' is not in the accepted list (%s)"
+                          % ", ".join(vm.DEFAULT_MODULES + tuple(MODULES_1_2))])
+        m = annotation_manifest()
+        m["artifacts"][4]["section"] = "results"
+        code, lines = self.run_lines(self.make_bundle(m))
+        self.assertEqual(code, 1)
+        self.assertEqual([line.split(": ", 1)[1] for line in lines],
+                         ["E_VOCAB: /artifacts/4/section: section 'results' is not in the accepted list (%s)"
+                          % ", ".join(vm.DEFAULT_SECTIONS + tuple(SECTIONS_1_2))])
+
+    def test_options_replace_the_lists(self):
+        bundle = self.make_bundle(annotation_manifest())
+        code, lines = self.run_lines("--modules", "deseq2", bundle)
+        self.assertEqual(code, 1)
+        self.assertEqual([line.split(": ")[1:3] for line in lines], [["E_VOCAB", "/module"]])
+        code, lines = self.run_lines("--sections", "eda", bundle)
+        self.assertEqual(code, 1)
+        self.assertEqual({line.split(": ")[1] for line in lines}, {"E_VOCAB"})
+        self.assertEqual(len(lines), 5)   # one per artifact
+        for options in (("--modules", "annotation", "--sections", "annotation,markers"),
+                        ("--any-module", "--any-section"), ("--schema-only",)):
+            code, out, _ = self.run_cli(*(options + (bundle,)))
+            self.assertEqual((code, out), (0, ""), options)
+        schema = vm.Schema(SCHEMA_PATH)
+        codes = {p[0] for p in vm.validate_bundle(bundle, schema, modules=vm.DEFAULT_MODULES)}
+        self.assertEqual(codes, {"E_VOCAB"})
+
+    def test_unknown_version_lists_the_three_versions(self):
+        m = annotation_manifest()
+        m["schema_version"] = "99.0"
+        bundle = self.make_bundle(m)
+        code, lines = self.run_lines("--schema-only", bundle)
+        self.assertEqual(code, 1)
+        self.assertEqual([line.split(": ", 1)[1] for line in lines],
+                         ['E_SCHEMA: /schema_version: must be one of ["1.0", "1.1", "1.2"], got "99.0"'])
 
 
 class TestSchemaFile(unittest.TestCase):
