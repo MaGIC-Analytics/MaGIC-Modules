@@ -1,0 +1,16 @@
+# Gene-name rules of the var flags is_mito, is_ribo, is_hb and is_malat1, by species. Each
+# pattern is a Python regular expression searched in var["gene_symbol"] (the gene table's
+# gene_name, else the symbol the source writes). Species other has no rules: its flags are
+# null. Ribosomal: the cytosolic ribosomal protein genes and their paralogues, not the
+# pseudogenes (RPL32P29), the kinases (RPS6KA1) or the mitochondrial ribosomal genes (MRPL*).
+# Haemoglobin: the globin genes, not HBEGF, HBS1L or HBP1, nor the pseudogenes (Hba-ps3,
+# Hbb-ps).
+species	flag	pattern
+human	is_mito	^MT-
+human	is_ribo	^(RP[SL][0-9]+([AXY]|AL|L|L[0-9]|Y[0-9])?|RPLP[0-2]|RPSA)$
+human	is_hb	^HB(A1|A2|B|D|E1|G1|G2|M|Q1|Z)$
+human	is_malat1	^MALAT1$
+mouse	is_mito	^mt-
+mouse	is_ribo	^(Rp[sl][0-9]+([axy]|al|l|l[0-9]|y[0-9])?|Rplp[0-2]|Rpsa)$
+mouse	is_hb	^(Hba-(a[12]|x)|Hbb-(b[12]|bs|bt|bh[12]|y)|Hbq1[ab]?)$
+mouse	is_malat1	^Malat1$

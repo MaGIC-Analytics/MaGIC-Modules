@@ -1,0 +1,10 @@
+gene_id_versioned	gene_id	gene_symbol	gene_type	chromosome	start	end	strand	is_exogenous
+PHG0001.1	PHG0001	GENE1	protein_coding	chrP1	1	80	+	false
+PHG0002.1	PHG0002	GENE2A	protein_coding	chrP1	101	180	+	false
+PHG0003.1	PHG0003	GENE3	protein_coding	chrP1	201	280	+	false
+PHG0004.1	PHG0004	GENE4	protein_coding	chrP1	301	380	+	false
+PHG0005.1	PHG0005	GENE5	protein_coding	chrP1	401	480	+	false
+PHG0007.1	PHG0007	MT-GENE7	protein_coding	chrM	501	580	+	false
+PHG0008.1	PHG0008	MT-GENE8	protein_coding	chrM	601	680	+	false
+PHTG0001	PHTG0001	TRANSGENE1	protein_coding	placeholder_transgene	701	780	+	true
+PHG0099.1	PHG0099	GENE99	protein_coding	chrP1	801	880	+	false

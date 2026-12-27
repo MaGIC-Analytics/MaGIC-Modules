@@ -1,0 +1,240 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_ingest"
+description: |
+  One capture's counts, from Cell Ranger, STARsolo or a delivered matrix, become the
+  per-capture objects of a single-cell run: `<prefix>.filtered.h5ad` (the called cells),
+  `<prefix>.unfiltered.h5ad` (every barcode with at least one count, called cells always kept;
+  only when the source has all barcodes), `<prefix>.metrics.json` and
+  `<prefix>.ingest_summary.tsv`. Every source gives the same object.
+
+  Sources (`--source`): `cellranger` (the filtered and the raw feature-barcode `.h5`, and the
+  `metrics.json` of the Cell Ranger step), `starsolo` (a `Solo.out` folder), `10x_h5` (a 10x
+  `.h5` in the `/matrix` layout of Cell Ranger 3 and later or the one-genome layout of Cell
+  Ranger 2, with an optional raw `.h5`), `10x_mtx` (an MTX folder holding exactly one set of
+  `matrix.mtx`, `barcodes.tsv` and `features.tsv` or `genes.tsv` with any common file-name
+  prefix, each gzipped or not), `h5ad` (counts from `layers["raw_counts"]`, else
+  `layers["counts"]`, else `X`; when neither layer exists and `X` does not hold counts, from
+  `.raw.X` with the features of `.raw.var`, never those of `var`; counts are finite,
+  non-negative whole numbers, or the task stops) and `counts_tsv` (a feature-by-cell
+  table, `.tsv` or `.csv`, gzipped or not: a header with the feature column's name and the
+  barcodes; a first header `gene_id` (or `gene_ids`, `feature_id`, `ensembl_id`, `id`) followed
+  by `gene_symbol` (or `gene_symbols`, `gene_name`, `feature_name`, `symbol`, `name`) gives two
+  annotation columns, IDs and symbols; a first header among the symbol names gives symbols;
+  any other first header gives IDs when every entry is an Ensembl gene ID or an ID of the gene
+  table, else symbols). A delivered matrix may come with a `velocity_matrix`: a folder of
+  `spliced.mtx`, `unspliced.mtx` and optionally `ambiguous.mtx` beside `barcodes.tsv` and
+  `features.tsv`, or a loom file with those layers; it is matched to the called barcodes and to
+  the features by ID. `parse_dge` and `splitpipe` are refused as not supported yet.
+
+  STARsolo: the called cells are the barcodes of `GeneFull_Ex50pAS/filtered/` and no other
+  list. `layers["exonic_counts"]` (STARsolo's `Gene` feature) and the `Velocyto` layers
+  `spliced`, `unspliced` and `ambiguous` are read from their `raw/` folders (the layout of STAR
+  2.7.11b: one `.mtx` per layer) and subset to those barcodes by barcode ID; each feature of
+  `Solo.out` is cell-filtered on its own, so no other `filtered/` folder is read. The genes of
+  every feature must be those of `GeneFull_Ex50pAS` in the same order, or the task stops.
+  The figures of `GeneFull_Ex50pAS/Summary.csv` become the `alignment` and `cell_calling`
+  blocks of `metrics.json`.
+
+  The object: RNA features (`Gene Expression`) only, in the source's order; `X` and
+  `layers["raw_counts"]` hold the counts as int32 CSR; `obs` is indexed by `barcode` exactly as
+  the source writes it. `var_names` is the gene ID without its version (the rule of the gene
+  table: an Ensembl ID loses its `.N` version and a `_PAR_Y` suffix; any other ID stays) and is
+  unique; a source whose IDs repeat stops with a sentence naming them. `var` columns:
+  `feature_id` (the source's own ID), `gene_id` (equal to `var_names`), `gene_symbol`,
+  `feature_type`, then with a gene table `gene_id_versioned`, `gene_type`, `chromosome`,
+  `start`, `end`, `strand` (null for a feature the table lacks), then the nullable Booleans
+  `is_mito`, `is_ribo`, `is_hb` and `is_malat1` and the Boolean `is_exogenous`. The gene table
+  is left-joined onto the matrix's own features by gene ID: `var` keeps every RNA feature of the matrix in its
+  order, a gene of the table that the matrix lacks is not added, and a feature the table lacks
+  keeps the source's ID and symbol (counted as `features_not_in_gene_table`). A matrix with
+  symbols and no IDs takes, with a gene table, the table's ID of each symbol that names exactly
+  one gene of the table (others keep their symbol as ID); without a gene table its symbols are
+  the IDs. Repeated symbols are then made unique with anndata's `var_names_make_unique()` rule
+  (`GENE2`, `GENE2-1`), counted as `features_renamed` and marked in `uns["magic"]["var_names"]`
+  (`gene_symbol_made_unique`, `gene_table_by_symbol_made_unique`). The flags `is_mito`,
+  `is_ribo`, `is_hb` and `is_malat1` come from the name rules of `--species` applied to
+  `gene_symbol` (null for `other`, with the warning `name_rules_species_other`);
+  `is_exogenous` is a plain Boolean, never null: from the gene table, else from the list of
+  exogenous features, else false for every feature.
+  `uns["magic"]`: `capture_id`, `source`, `species`, `chemistry_declared`,
+  `chemistry_detected`, `counts_layer_for_de` (`raw_counts`), `var_names`, `gene_table`,
+  `object`. Other feature types (`Antibody Capture` and the rest) are left out of the RNA
+  object and counted by type in `metrics.json`. The `obs` columns of a delivered `.h5ad` are
+  left out of the object and named in `metrics.json` (`h5ad_obs_columns_left_out`, beside
+  `h5ad_counts_from`: `layers["raw_counts"]`, `layers["counts"]`, `X` or `raw.X`).
+
+  Barcodes of a delivered velocity matrix are matched to the called barcodes in up to three
+  steps, each of which must find every called barcode: as delivered (`exact`); without a prefix
+  up to the first colon and one trailing `x`, the form velocyto writes, `sample:ACGT...x`
+  (`normalised`); and, when every called barcode ends in `-1`, the same with `-1` appended
+  (`normalised_suffix_1`). `metrics.json` names the step as `velocity_barcodes_matched`. The
+  task stops when called barcodes stay unmatched, when the velocity barcodes have no GEM-group
+  suffix while the called ones carry several (`-1`, `-2`), and when a called barcode occurs more
+  than once after the prefix is removed (a file of several samples).
+
+  A capture without called cells gives a filtered object of no rows (and the unfiltered one),
+  with the warning `no_called_cells`. A count table needs at least one barcode column. Both
+  objects are written with gzip compression.
+
+  `metrics.json` carries every key of the source metrics as they are (for Cell Ranger:
+  `cellranger_version`, `chemistry_forced`, `min_valid_barcodes`, `alignment`,
+  `cell_calling`, ...) and adds `species`, the chemistry (`chemistry_declared` from
+  `--chemistry` or the source metrics, which must agree; `chemistry_detected` from the source
+  metrics, else from the `.h5` attribute `chemistry_description`, else for STARsolo the
+  generic form of the declared one: `10x_3p` for `10x_3p_v3`, itself for `10x_3p`, `10x_5p`,
+  `10x_flex` and `parse_*`, null for `auto` and `unknown`), `barcodes` (in the unfiltered object),
+  `barcodes_in_source`, `barcodes_without_counts_left_out`, `cells`, `total_counts`,
+  `median_counts_per_cell`, `median_genes_per_cell`, `features_by_type`, `features_rna`,
+  `features_left_out`, the annotation counts, `layers`, `gene_table` and `warnings`.
+  `ext.args`: `--source` and `--species` (both required), `--chemistry` (the declared
+  chemistry). Deterministic; no randomness.
+keywords:
+  - single-cell
+  - scrna-seq
+  - anndata
+  - h5ad
+  - starsolo
+  - cellranger
+tools:
+  - "anndata":
+      description: "Annotated data matrices in memory and on disk"
+      homepage: "https://anndata.readthedocs.io"
+      documentation: "https://anndata.readthedocs.io"
+      tool_dev_url: "https://github.com/scverse/anndata"
+      doi: "10.21105/joss.04371"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+  - "h5py":
+      description: "Pythonic interface to the HDF5 binary data format"
+      homepage: "https://www.h5py.org"
+      documentation: "https://docs.h5py.org"
+      tool_dev_url: "https://github.com/h5py/h5py"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+  - "scipy":
+      description: "Scientific computing in Python (sparse matrices, Matrix Market reader)"
+      homepage: "https://scipy.org"
+      documentation: "https://docs.scipy.org"
+      tool_dev_url: "https://github.com/scipy/scipy"
+      doi: "10.1038/s41592-019-0686-2"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only
+    - matrix:
+        type: file
+        description: |
+          The source's matrix of the called cells: the filtered `.h5` (`cellranger`, `10x_h5`),
+          the `Solo.out` folder (`starsolo`, or a folder holding it), an MTX folder, an `.h5ad`
+          file or a count table
+        pattern: "*"
+    - raw_matrix:
+        type: file
+        description: |
+          The matrix of every barcode in the same format (required for `cellranger`; optional,
+          `[]`, for the delivered formats; `[]` for `starsolo`, whose raw matrices are in
+          `Solo.out`). Its features must be those of `matrix` in the same order, and it must
+          hold every called barcode
+        pattern: "*"
+    - velocity_matrix:
+        type: file
+        description: |
+          Optional (`[]`), beside a delivered matrix only: a folder of `spliced.mtx`,
+          `unspliced.mtx` (and `ambiguous.mtx`) with `barcodes.tsv` and `features.tsv`, or a
+          loom file
+        pattern: "*"
+    - source_metrics:
+        type: file
+        description: |
+          Optional (`[]`): the `metrics.json` of the step that made the matrix (the Cell
+          Ranger step's `<id>.metrics.json`); its keys are carried into this module's
+          `metrics.json`. Its `capture_id` and `source`, when present, must match
+        pattern: "*.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+  - genes:
+      type: file
+      description: |
+        Optional (`[]`): the gene table of the reference step (`genes.tsv`, tab-separated:
+        `gene_id_versioned`, `gene_id`, `gene_symbol`, `gene_type`, `chromosome`, `start`,
+        `end`, `strand`, `is_exogenous`), left-joined onto the matrix's features by `gene_id`
+      pattern: "*.tsv"
+      ontologies:
+        - edam: http://edamontology.org/format_3475 # TSV
+  - exogenous_features:
+      type: file
+      description: |
+        Optional (`[]`): exogenous feature IDs (transgenes), one per line, for features the
+        gene table does not describe
+      pattern: "*.txt"
+  - name_rules:
+      type: file
+      description: |
+        The gene-name rules file `assets/feature_name_rules.tsv` of this module, passed by the
+        caller (`species`, `flag`, `pattern`; Python regular expressions searched in
+        `gene_symbol`)
+      pattern: "feature_name_rules.tsv"
+      ontologies:
+        - edam: http://edamontology.org/format_3475 # TSV
+output:
+  filtered:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.filtered.h5ad":
+          type: file
+          description: The called cells, RNA features only, with the layers the source gives
+          pattern: "*.filtered.h5ad"
+  unfiltered:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.unfiltered.h5ad":
+          type: file
+          description: |
+            Optional, when the source has all barcodes: every barcode with at least one RNA
+            count (and every called barcode), `X` and `layers["raw_counts"]` only
+          pattern: "*.unfiltered.h5ad"
+  metrics:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.metrics.json":
+          type: file
+          description: The source's own figures and chemistry with the barcode, cell, count and feature figures of the objects
+          pattern: "*.metrics.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.ingest_summary.tsv":
+          type: file
+          description: |
+            `object`, `key`, `value` per object: `n_obs`, `n_vars`, `layers`, `X_dtype`, the sum of
+            `X` and of each layer, and the sha256 of the sorted barcodes, of the matrix in
+            canonical CSR form and of `var`
+          pattern: "*.ingest_summary.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

@@ -1,0 +1,820 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_INGEST"
+    script "../main.nf"
+    process "SC_INGEST"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/ingest"
+
+    // ---------------------------------------------------------------------------------------
+    // Paths and readers. The objects are read by tests/inspect_h5ad.py in the module's own
+    // image and, for the reader check, by anndataR in magic-r-sc, both started with docker run
+    // (no network, read-only mounts, a tmpfs as working and cache folder).
+    // ---------------------------------------------------------------------------------------
+    def IMAGE     = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def R_IMAGE   = 'ghcr.io/magic-analytics/magic-r-sc:1.0.0'
+    def repo      = System.getProperty('user.dir')
+    def testdata  = System.getenv('MAGIC_TESTDATA_BASE')
+    def pbmc      = testdata + '/scrnaseq/pbmc_tiny'
+    def fixtures  = repo + '/modules/magic/sc/ingest/tests/fixtures'
+    def inspector = repo + '/modules/magic/sc/ingest/tests/inspect_h5ad.py'
+
+    def docker = { String image, List paths, List command ->
+        def uid = ['id', '-u'].execute().text.trim()
+        def gid = ['id', '-g'].execute().text.trim()
+        def dirs = ([repo, testdata] + paths.collect { p -> new File(p.toString()).parent }).unique()
+        def cmd = ['docker', 'run', '--rm', '--network', 'none', '-u', "${uid}:${gid}", '--tmpfs', '/work:mode=1777', '-w', '/work',
+                   '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba', '-e', 'MPLCONFIGDIR=/work/mpl', '-e', 'CUPY_CACHE_DIR=/work/cupy'] +
+                  dirs.collectMany { d -> ['-v', "${d}:${d}:ro"] } + [image] + command
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def out = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "docker run ${image} ${command} failed"
+        out
+    }
+    def describe = { Object h5ad -> new JsonSlurper().parseText(docker(IMAGE, [h5ad], ['python', '-I', inspector, 'describe', h5ad.toString()])) }
+    // LAYER of the object against FOLDER/FILE on the object's barcodes (with SUFFIX appended) and
+    // features, matched by ID
+    def compare = { Object h5ad, String layer, String folder, String file, String suffix = '' ->
+        new JsonSlurper().parseText(docker(IMAGE, [h5ad, "${folder}/${file}"], ['python', '-I', inspector, 'compare', h5ad.toString(), layer, folder, file, suffix]))
+    }
+    // anndataR reads the object and names the layer: rows, columns, sum and the DE layer of uns
+    def readInR = { Object h5ad ->
+        def code = 'a <- anndataR::read_h5ad(commandArgs(TRUE)[1], as = "InMemoryAnnData"); m <- a$layers[["raw_counts"]]; ' +
+                   'cat(nrow(m), ncol(m), sum(m), a$uns$magic$counts_layer_for_de, sep = " ")'
+        docker(R_IMAGE, [h5ad], ['Rscript', '-e', code, h5ad.toString()]).trim().split(' ') as List
+    }
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def lines = { Object p -> new File(p.toString()).readLines() }
+    def value = { Object summary, String object, String key -> lines(summary).find { l -> l.startsWith("${object}\t${key}\t") }?.split('\t')[2] }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def byId = { List items -> items.collectEntries { item -> [(item[0].id): item[1]] } }
+    // truth/barcodes.tsv rows of one sample: barcode, sample, role, class, umis, called, transgene_umis
+    def truth = { String sample ->
+        new File(pbmc + '/expected/truth/barcodes.tsv').readLines().drop(1).collect { l -> l.split('\t') as List }.findAll { r -> r[1] == sample }
+    }
+    def column = { Map facts, String name, String gene -> facts.var[name][facts.var_names.indexOf(gene)] }
+    def summaries = { proc -> byId(proc.out.summary).sort().collect { id, p -> [id, lines(p)] } }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("starsolo - pbmc_tiny PRJ043_S01 with the gene table of the filtered reference") {
+        when {
+            params {
+                module_args = '--source starsolo --species human --chemistry 10x_3p_v3'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'PRJ043_S01' ],
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out', checkIfExists: true),
+                    [], [], []
+                ]
+                input[1] = file("${moduleTestDir}/fixtures/pbmc_tiny_genes/genes.tsv", checkIfExists: true)
+                input[2] = file("${moduleTestDir}/fixtures/pbmc_tiny_genes/exogenous_features.txt", checkIfExists: true)
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def solo = pbmc + '/expected/PRJ043_S01/Solo.out'
+            def h5ad = process.out.filtered[0][1]
+            def f = describe(h5ad)
+            def u = describe(process.out.unfiltered[0][1])
+            def m = json(process.out.metrics[0][1])
+            def called = truth('PRJ043_S01').findAll { r -> r[5] == 'yes' }
+            def mito = (0..<f.n_vars).findAll { i -> f.var.gene_symbol[i].startsWith('MT-') }
+            def layers = ['X': ['GeneFull_Ex50pAS/raw', 'matrix.mtx'], 'exonic_counts': ['Gene/raw', 'matrix.mtx'],
+                          'spliced': ['Velocyto/raw', 'spliced.mtx'], 'unspliced': ['Velocyto/raw', 'unspliced.mtx'],
+                          'ambiguous': ['Velocyto/raw', 'ambiguous.mtx']]
+            def same = layers.collectEntries { layer, where -> [layer, compare(h5ad, layer, "${solo}/${where[0]}", where[1]).equal] }
+            assertAll(
+                // the cells are the barcodes of GeneFull_Ex50pAS/filtered, as STARsolo writes them
+                { assert f.obs_names == new File(solo + '/GeneFull_Ex50pAS/filtered/barcodes.tsv').readLines() },
+                { assert f.obs_index_name == 'barcode' },
+                { assert f.n_obs == 200 && called.size() == 200 },
+                { assert f.obs_names.toSet() == called.collect { r -> r[0] }.toSet() },
+                { assert called.every { r -> f.totals[r[0]] == (r[4] as int) } },
+                // every layer equals its feature's raw matrix on those barcodes
+                { assert same == layers.collectEntries { layer, where -> [layer, true] } },
+                { assert f.layers.keySet() == ['raw_counts', 'exonic_counts', 'spliced', 'unspliced', 'ambiguous'] as Set },
+                { assert ([f.X] + f.layers.values()).every { l -> l.dtype == 'int32' && l.format == 'csr' } },
+                { assert f.x_equals_raw_counts },
+                { assert f.compression == ['gzip'] && u.compression == ['gzip'] },
+                // var: the matrix's 112 features in its order, unique IDs, the table joined on
+                { assert f.n_vars == 112 && f.var_names.toSet().size() == 112 },
+                { assert f.var_names == f.var.gene_id },
+                { assert f.var.feature_id[0] == 'ENSG00000289407.2' && f.var_names[0] == 'ENSG00000289407' },
+                { assert column(f, 'is_exogenous', 'uvGFP') == true && f.var.is_exogenous.count(true) == 1 && f.var_dtypes.is_exogenous == 'bool' },
+                { assert column(f, 'gene_type', 'uvGFP') == 'protein_coding' },
+                { assert mito.size() == 37 && mito.every { i -> f.var.is_mito[i] == true } && f.var.is_mito.count(true) == 37 },
+                { assert f.var.is_ribo[f.var.gene_symbol.indexOf('RPS12')] == true },
+                { assert f.var.is_ribo[f.var.gene_symbol.indexOf('RPL32P29')] == false },
+                { assert f.var.gene_type[f.var.gene_symbol.indexOf('RPL32P29')] == null },
+                { assert f.var.is_malat1.count(true) == 1 && f.var.is_hb.count(true) == 3 },
+                { assert f.uns_magic.counts_layer_for_de == 'raw_counts' && f.uns_magic.chemistry_detected == '10x_3p' },
+                { assert f.uns_magic.var_names == 'gene_id' && f.uns_magic.source == 'starsolo' },
+                // unfiltered: the 2,000 barcodes with counts of the 4,000 of the whitelist
+                { assert u.n_obs == 2000 && u.layers.keySet() == ['raw_counts'] as Set },
+                { assert u.obs_names.toSet().containsAll(f.obs_names) },
+                { assert m.cells == 200 && m.barcodes == 2000 && m.barcodes_in_source == 4000 },
+                { assert m.features_not_in_gene_table == 48 && m.features_rna == 112 },
+                { assert m.alignment.number_of_reads == 128061 && m.cell_calling.estimated_number_of_cells == 200 },
+                { assert m.chemistry_declared == '10x_3p_v3' && m.chemistry_detected == '10x_3p' },
+                // the reader check: anndataR names the layer and gets the same counts
+                { assert readInR(h5ad) == ['200', '112', '84031', 'raw_counts'] },
+                { assert snapshot(summaries(process), process.out.metrics, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("starsolo - each feature cell-filtered on its own, placeholder gene table") {
+        when {
+            params {
+                module_args = '--source starsolo --species human --chemistry 10x_3p_v3'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'PRJ042_S33' ],
+                    file("${moduleTestDir}/fixtures/starsolo_own_filtering/Solo.out", checkIfExists: true),
+                    [], [], []
+                ]
+                input[1] = file("${moduleTestDir}/fixtures/placeholder_genes/genes.tsv", checkIfExists: true)
+                input[2] = file("${moduleTestDir}/fixtures/placeholder_genes/exogenous_features.txt", checkIfExists: true)
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def solo = fixtures + '/starsolo_own_filtering/Solo.out'
+            def h5ad = process.out.filtered[0][1]
+            def f = describe(h5ad)
+            def u = describe(process.out.unfiltered[0][1])
+            def m = json(process.out.metrics[0][1])
+            def geneOwn = new File(solo + '/Gene/filtered/barcodes.tsv').readLines()
+            assertAll(
+                { assert f.obs_names == new File(solo + '/GeneFull_Ex50pAS/filtered/barcodes.tsv').readLines() },
+                { assert !geneOwn.every { b -> b in f.obs_names } },
+                { assert compare(h5ad, 'exonic_counts', solo + '/Gene/raw', 'matrix.mtx').equal },
+                { assert ['spliced', 'unspliced', 'ambiguous'].every { l -> compare(h5ad, l, solo + '/Velocyto/raw', "${l}.mtx").equal } },
+                { assert compare(h5ad, 'X', solo + '/GeneFull_Ex50pAS/raw', 'matrix.mtx').equal },
+                // both directions of the join: PHG0006 is not in the table, PHG0099 not in the matrix
+                { assert f.var_names == ['PHG0001', 'PHG0002', 'PHG0003', 'PHG0004', 'PHG0005', 'PHG0006', 'PHG0007', 'PHG0008', 'PHTG0001'] },
+                { assert column(f, 'gene_symbol', 'PHG0006') == 'GENE6' && column(f, 'gene_type', 'PHG0006') == null && column(f, 'start', 'PHG0006') == null },
+                { assert column(f, 'gene_id_versioned', 'PHG0001') == 'PHG0001.1' && column(f, 'chromosome', 'PHG0007') == 'chrM' },
+                { assert column(f, 'gene_symbol', 'PHG0002') == 'GENE2A' && column(f, 'feature_id', 'PHG0002') == 'PHG0002' },
+                { assert column(f, 'is_exogenous', 'PHTG0001') == true && column(f, 'is_mito', 'PHG0007') == true },
+                { assert m.features_not_in_gene_table == 1 && m.exogenous_features_absent_from_matrix == 0 },
+                // unfiltered: 8 cells and 2 background barcodes; 6 whitelist barcodes without counts left out
+                { assert u.n_obs == 10 && m.barcodes_without_counts_left_out == 6 && m.barcodes_in_source == 16 },
+                { assert m.alignment.number_of_reads == 5000 && m.cell_calling.estimated_number_of_cells == 8 },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("starsolo - genes of Gene in another order stop the task") {
+        when {
+            params {
+                module_args = '--source starsolo --species human --chemistry 10x_3p_v3'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'PRJ042_S33' ],
+                    file("${moduleTestDir}/fixtures/starsolo_gene_order/Solo.out", checkIfExists: true),
+                    [], [], []
+                ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('Capture PRJ042_S33: Solo.out: the genes of Gene are in another order than those of GeneFull_Ex50pAS') }
+            )
+        }
+    }
+
+    test("cellranger - pbmc_tiny PRJ043_S01 with the Cell Ranger metrics") {
+        when {
+            params {
+                module_args = '--source cellranger --species human'
+            }
+            process {
+                """
+                def outs = params.magic_testdata_base + '/scrnaseq/pbmc_tiny/cellranger_outs/PRJ043_S01'
+                input[0] = [
+                    [ id:'PRJ043_S01' ],
+                    file(outs + '/filtered_feature_bc_matrix.h5', checkIfExists: true),
+                    file(outs + '/raw_feature_bc_matrix.h5', checkIfExists: true),
+                    [],
+                    file("${moduleTestDir}/fixtures/cellranger_metrics/PRJ043_S01.metrics.json", checkIfExists: true)
+                ]
+                input[1] = file("${moduleTestDir}/fixtures/pbmc_tiny_genes/genes.tsv", checkIfExists: true)
+                input[2] = file("${moduleTestDir}/fixtures/pbmc_tiny_genes/exogenous_features.txt", checkIfExists: true)
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = describe(process.out.filtered[0][1])
+            def unfiltered = process.out.unfiltered[0][1]
+            def u = describe(unfiltered)
+            def m = json(process.out.metrics[0][1])
+            def called = truth('PRJ043_S01').findAll { r -> r[5] == 'yes' }.collect { r -> r[0] + '-1' }
+            assertAll(
+                // barcodes keep Cell Ranger's -1
+                { assert f.obs_names.toSet() == called.toSet() && f.n_obs == 200 },
+                { assert u.n_obs == 2000 && u.obs_names.every { b -> b.endsWith('-1') } },
+                { assert f.var_names == f.var.gene_id && f.n_vars == 112 && f.var_names.toSet().size() == 112 },
+                { assert column(f, 'is_exogenous', 'uvGFP') == true },
+                { assert f.layers.keySet() == ['raw_counts'] as Set && f.x_equals_raw_counts },
+                // the Cell Ranger step's metrics are carried over, the ingestion figures added
+                { assert m.source == 'cellranger' && m.cellranger_version == '11.0.0' },
+                { assert m.chemistry_declared == 'auto' && m.chemistry_detected == '10x_3p' && m.chemistry_description == "Single Cell 3' v3 (polyA)" },
+                { assert m.alignment.number_of_reads == 128061 && m.cell_calling.cells == 200 },
+                { assert m.cells == 200 && m.barcodes == 2000 && m.features_by_type == ['Gene Expression': 112] },
+                { assert f.uns_magic.chemistry_detected == '10x_3p' },
+                { assert readInR(unfiltered) == ['2000', '112', value(process.out.summary[0][1], 'unfiltered', 'sum:raw_counts'), 'raw_counts'] },
+                { assert snapshot(summaries(process), process.out.metrics, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("same counts as .h5, MTX folder, table, Cell Ranger 2 .h5 and .h5ad give one X and var") {
+        when {
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures/same_counts"
+                def human = ' --species human'
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S31_h5', args:'--source 10x_h5' + human ], file(d + '/PRJ042_S31.filtered_feature_bc_matrix.h5', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S31_mtx', args:'--source 10x_mtx' + human ], file(d + '/PRJ042_S31_filtered_feature_bc_matrix', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S31_tsv', args:'--source counts_tsv' + human ], file(d + '/PRJ042_S31.counts.tsv.gz', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S31_legacy', args:'--source 10x_h5' + human ], file(d + '/PRJ042_S31.legacy.h5', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S31_h5ad', args:'--source h5ad' + human ], file(d + '/PRJ042_S31.h5ad', checkIfExists: true), [], [], [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def s = byId(process.out.summary)
+            def m = byId(process.out.metrics).collectEntries { id, p -> [id, json(p)] }
+            def keys = ['n_obs', 'n_vars', 'sum:X', 'barcodes_sha256', 'X_sha256', 'var_sha256']
+            def facts = s.collectEntries { id, p -> [id, keys.collect { k -> value(p, 'filtered', k) }] }
+            assertAll(
+                { assert s.size() == 5 },
+                { assert facts.values().toSet().size() == 1 },
+                { assert facts['PRJ042_S31_h5'][0..1] == ['10', '9'] },
+                // the two surface proteins of the .h5 and the MTX folder are counted and left out
+                { assert m['PRJ042_S31_h5'].features_by_type == ['Antibody Capture': 2, 'Gene Expression': 9] },
+                { assert m['PRJ042_S31_mtx'].features_by_type == ['Antibody Capture': 2, 'Gene Expression': 9] && m['PRJ042_S31_mtx'].features_left_out == 2 },
+                { assert m['PRJ042_S31_tsv'].features_by_type == ['Gene Expression': 9] },
+                { assert m['PRJ042_S31_h5'].chemistry_detected == '10x_3p' && m['PRJ042_S31_tsv'].chemistry_detected == null },
+                { assert m['PRJ042_S31_h5ad'].h5ad_counts_from == 'layers["counts"]' && m['PRJ042_S31_h5ad'].h5ad_obs_columns_left_out == ['cluster'] },
+                { assert process.out.unfiltered == [] },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("delivered formats of the pipeline fixtures") {
+        when {
+            process {
+                """
+                def d = params.magic_testdata_base + '/scrnaseq/pipeline/matrices'
+                def human = ' --species human'
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S01', args:'--source 10x_h5 --chemistry 10x_3p' + human ], file(d + '/PRJ042_S01.filtered_feature_bc_matrix.h5', checkIfExists: true), file(d + '/PRJ042_S01.raw_feature_bc_matrix.h5', checkIfExists: true), [], [] ],
+                    [ [ id:'PRJ042_S02', args:'--source 10x_mtx' + human ], file(d + '/PRJ042_S02_filtered_feature_bc_matrix', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S03', args:'--source 10x_mtx' + human ], file(d + '/PRJ042_S03_geo', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S07', args:'--source 10x_mtx' + human ], file(d + '/PRJ042_S07_mtx_uncompressed', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S08', args:'--source 10x_mtx' + human ], file(d + '/PRJ042_S08_prefixed', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S04', args:'--source h5ad' + human ], file(d + '/PRJ042_S04.h5ad', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S05', args:'--source counts_tsv' + human ], file(d + '/PRJ042_S05.counts.tsv.gz', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_P01', args:'--source 10x_h5' + human ], file(d + '/PRJ042_P01.filtered_feature_bc_matrix.h5', checkIfExists: true), [], [], [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = byId(process.out.filtered).collectEntries { id, p -> [id, describe(p)] }
+            def m = byId(process.out.metrics).collectEntries { id, p -> [id, json(p)] }
+            def ids = ['PHG0001', 'PHG0002', 'PHG0003', 'PHG0004', 'PHG0005', 'PHG0006', 'PHG0007', 'PHG0008', 'PHTG0001']
+            def symbols = ['GENE1', 'GENE2', 'GENE3', 'GENE4', 'GENE5', 'GENE6', 'MT-GENE7', 'MT-GENE8', 'TRANSGENE1']
+            assertAll(
+                { assert f.size() == 8 },
+                { assert ['PRJ042_S01', 'PRJ042_S02', 'PRJ042_S03', 'PRJ042_S07', 'PRJ042_S08', 'PRJ042_S04', 'PRJ042_P01'].every { id -> f[id].var_names == ids && f[id].var.gene_id == ids } },
+                { assert f.values().every { o -> o.var.gene_symbol == symbols && o.var.is_mito == [false] * 6 + [true, true, false] } },
+                { assert f.values().every { o -> o.var.is_exogenous == [false] * 9 && o.var_dtypes.is_exogenous == 'bool' && o.obs_index_name == 'barcode' } },
+                // the symbol-only table without a gene table: its symbols are the IDs
+                { assert f['PRJ042_S05'].var_names == symbols && f['PRJ042_S05'].uns_magic.var_names == 'gene_symbol' && m['PRJ042_S05'].features_renamed == 0 },
+                // the hashed pool: 5 Antibody Capture features counted and left out
+                { assert m['PRJ042_P01'].features_by_type == ['Antibody Capture': 5, 'Gene Expression': 9] && f['PRJ042_P01'].n_obs == 18 },
+                // the raw .h5: 12 cells and 6 background barcodes with a count; 6 without left out
+                { assert process.out.unfiltered.size() == 1 && m['PRJ042_S01'].barcodes == 18 && m['PRJ042_S01'].barcodes_without_counts_left_out == 6 },
+                { assert m['PRJ042_S01'].chemistry_declared == '10x_3p' && m['PRJ042_S02'].chemistry_declared == 'unknown' },
+                { assert m['PRJ042_S04'].h5ad_counts_from == 'X' },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("velocity matrix beside a delivered matrix - folder and loom") {
+        when {
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures"
+                def args = '--source 10x_mtx --species human'
+                def mtx = file(d + '/same_counts/PRJ042_S31_filtered_feature_bc_matrix', checkIfExists: true)
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S31_folder', args:args ], mtx, [], file(d + '/velocity/PRJ042_S31_velocity', checkIfExists: true), [] ],
+                    [ [ id:'PRJ042_S31_loom', args:args ], mtx, [], file(d + '/velocity/PRJ042_S31.loom', checkIfExists: true), [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def folder = fixtures + '/velocity/PRJ042_S31_velocity'
+            def objects = byId(process.out.filtered)
+            def s = byId(process.out.summary)
+            def layers = ['spliced', 'unspliced', 'ambiguous']
+            assertAll(
+                { assert objects.values().every { h -> describe(h).layers.keySet() == (['raw_counts'] + layers) as Set } },
+                { assert objects.values().every { h -> layers.every { l -> compare(h, l, folder, "${l}.mtx").equal } } },
+                { assert byId(process.out.metrics).values().every { p -> json(p).velocity_barcodes_matched == 'exact' } },
+                { assert layers.every { l -> value(s['PRJ042_S31_folder'], 'filtered', "sum:${l}") == value(s['PRJ042_S31_loom'], 'filtered', "sum:${l}") } },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("symbol-only table - a repeated symbol is renamed, counted and marked") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S32' ], file("${moduleTestDir}/fixtures/symbol_only_repeated.counts.tsv", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = describe(process.out.filtered[0][1])
+            def m = json(process.out.metrics[0][1])
+            assertAll(
+                { assert f.var_names == ['GENE1', 'GENE2', 'GENE2-1', 'GENE4', 'GENE5', 'GENE6', 'MT-GENE7', 'MT-GENE8', 'TRANSGENE1'] },
+                { assert f.var_names == f.var.gene_id && f.var.gene_symbol.count('GENE2') == 2 && f.var.feature_id.count('GENE2') == 2 },
+                { assert f.uns_magic.var_names == 'gene_symbol_made_unique' && m.var_names == 'gene_symbol_made_unique' },
+                { assert m.features_renamed == 1 && 'features_renamed:1' in m.warnings },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("symbol-only table with the gene table - IDs found by symbol") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S05' ], file(params.magic_testdata_base + '/scrnaseq/pipeline/matrices/PRJ042_S05.counts.tsv.gz', checkIfExists: true), [], [], [] ]
+                input[1] = file("${moduleTestDir}/fixtures/placeholder_genes/genes.tsv", checkIfExists: true)
+                input[2] = file("${moduleTestDir}/fixtures/placeholder_genes/exogenous_features.txt", checkIfExists: true)
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = describe(process.out.filtered[0][1])
+            def m = json(process.out.metrics[0][1])
+            assertAll(
+                // GENE2 is GENE2A in the table and GENE6 is not in it: both keep their symbol as ID
+                { assert f.var_names == ['PHG0001', 'GENE2', 'PHG0003', 'PHG0004', 'PHG0005', 'GENE6', 'PHG0007', 'PHG0008', 'PHTG0001'] },
+                { assert f.var_names == f.var.gene_id && f.var.feature_id[0] == 'GENE1' },
+                { assert m.var_names == 'gene_table_by_symbol' && m.symbols_mapped_to_gene_id == 7 && m.symbols_not_in_gene_table == 2 },
+                { assert column(f, 'is_exogenous', 'PHTG0001') == true && column(f, 'is_exogenous', 'GENE6') == false },
+                { assert column(f, 'chromosome', 'PHG0007') == 'chrM' && column(f, 'chromosome', 'GENE2') == null },
+                { assert m.features_not_in_gene_table == 2 }
+            )
+        }
+    }
+
+    test("species other - flags are null, with a warning") {
+        when {
+            params {
+                module_args = '--source 10x_h5 --species other'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_P01' ], file(params.magic_testdata_base + '/scrnaseq/pipeline/matrices/PRJ042_P01.filtered_feature_bc_matrix.h5', checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = describe(process.out.filtered[0][1])
+            def m = json(process.out.metrics[0][1])
+            assertAll(
+                { assert ['is_mito', 'is_ribo', 'is_hb', 'is_malat1'].every { flag -> f.var[flag] == [null] * 9 } },
+                { assert 'name_rules_species_other' in m.warnings && m.features_is_mito == null },
+                // exogenous features are declared by the user, so the flag is never null
+                { assert f.var.is_exogenous == [false] * 9 && f.var_dtypes.is_exogenous == 'bool' && m.features_is_exogenous == 0 }
+            )
+        }
+    }
+
+    test("MTX folder with two sets - stops with a clear message") {
+        when {
+            params {
+                module_args = '--source 10x_mtx --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S09' ], file(params.magic_testdata_base + '/scrnaseq/pipeline/matrices/geo_two_samples', checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('Capture PRJ042_S09: the filtered matrix (geo_two_samples) holds 2 MTX sets (file-name prefixes GSM0000000_PRJ042_S09_, GSM0000000_PRJ042_S10_)') }
+            )
+        }
+    }
+
+    test("table with repeated feature IDs - stops with a sentence naming them") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S32' ], file("${moduleTestDir}/fixtures/duplicate_ids.counts.tsv", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('Capture PRJ042_S32: the filtered matrix lists 1 feature ID more than once: ENSG00000000001 (ENSG00000000001.1, ENSG00000000001.2)') }
+            )
+        }
+    }
+
+    test("file of the wrong kind - an .h5ad given as a 10x .h5 stops with a clear message") {
+        when {
+            params {
+                module_args = '--source 10x_h5 --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S04' ], file(params.magic_testdata_base + '/scrnaseq/pipeline/matrices/PRJ042_S04.h5ad', checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('Capture PRJ042_S04: the filtered matrix (PRJ042_S04.h5ad) is an AnnData file, not a 10x matrix; it is read with --source h5ad') }
+            )
+        }
+    }
+
+    test("starsolo - the detected chemistry is the generic form of the declared one") {
+        when {
+            process {
+                """
+                def solo = file("${moduleTestDir}/fixtures/starsolo_own_filtering/Solo.out", checkIfExists: true)
+                input[0] = channel.of('10x_3p_v3', '10x_5p_v2', '10x_3p', '10x_5p', '10x_flex', 'parse_v3', 'unknown', 'auto')
+                    .map { c -> [ [ id:c, args:'--source starsolo --species human --chemistry ' + c ], solo, [], [], [] ] }
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def m = byId(process.out.metrics).collectEntries { id, p -> [id, json(p)] }
+            assertAll(
+                { assert m.collectEntries { id, x -> [id, x.chemistry_detected] } ==
+                    ['10x_3p_v3': '10x_3p', '10x_5p_v2': '10x_5p', '10x_3p': '10x_3p', '10x_5p': '10x_5p', '10x_flex': '10x_flex',
+                     'parse_v3': 'parse_v3', 'unknown': null, 'auto': null] },
+                { assert m.every { id, x -> x.chemistry_declared == id } },
+                { assert describe(byId(process.out.filtered)['10x_3p']).uns_magic.chemistry_detected == '10x_3p' },
+                { assert describe(byId(process.out.filtered)['unknown']).uns_magic.chemistry_detected == null }
+            )
+        }
+    }
+
+    test("h5ad - counts from raw when X is normalised and cut to fewer genes") {
+        when {
+            params {
+                module_args = '--source h5ad --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S31' ], file("${moduleTestDir}/fixtures/h5ad_raw/PRJ042_S31.raw_counts.h5ad", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def h5ad = process.out.filtered[0][1]
+            def f = describe(h5ad)
+            def m = json(process.out.metrics[0][1])
+            assertAll(
+                { assert m.h5ad_counts_from == 'raw.X' },
+                // the nine genes of raw under the symbols of raw.var, not the four of X
+                { assert f.var_names == ['PHG0001', 'PHG0002', 'PHG0003', 'PHG0004', 'PHG0005', 'PHG0006', 'PHG0007', 'PHG0008', 'PHTG0001'] },
+                { assert f.var.gene_symbol == ['GENE1', 'GENE2', 'GENE3', 'GENE4', 'GENE5', 'GENE6', 'MT-GENE7', 'MT-GENE8', 'TRANSGENE1'] },
+                { assert compare(h5ad, 'X', fixtures + '/same_counts/PRJ042_S31_filtered_feature_bc_matrix', 'matrix.mtx.gz').equal },
+                { assert f.X.dtype == 'int32' && f.x_equals_raw_counts },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("h5ad - no counts in X nor in raw stops naming every place tried") {
+        when {
+            params {
+                module_args = '--source h5ad --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S31' ], file("${moduleTestDir}/fixtures/h5ad_raw/PRJ042_S31.raw_normalised.h5ad", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('Capture PRJ042_S31: the filtered matrix (PRJ042_S31.raw_normalised.h5ad) holds no counts: it has no layer raw_counts and no layer counts, X holds values that are not whole numbers, and raw.X holds values that are not whole numbers') }
+            )
+        }
+    }
+
+    test("velocyto loom - barcodes matched without velocyto's prefix and x, and with -1") {
+        when {
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures"
+                def loom = file(d + '/velocyto_barcodes/PRJ042_S31.velocyto.loom', checkIfExists: true)
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S31_suffix', args:'--source 10x_mtx --species human' ], file(d + '/same_counts/PRJ042_S31_filtered_feature_bc_matrix', checkIfExists: true), [], loom, [] ],
+                    [ [ id:'PRJ042_S31_bare', args:'--source counts_tsv --species human' ], file(d + '/velocyto_barcodes/PRJ042_S31.bare.counts.tsv', checkIfExists: true), [], loom, [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def folder = fixtures + '/velocity/PRJ042_S31_velocity'
+            def objects = byId(process.out.filtered)
+            def m = byId(process.out.metrics).collectEntries { id, p -> [id, json(p)] }
+            def layers = ['spliced', 'unspliced', 'ambiguous']
+            assertAll(
+                { assert m['PRJ042_S31_suffix'].velocity_barcodes_matched == 'normalised_suffix_1' },
+                { assert m['PRJ042_S31_bare'].velocity_barcodes_matched == 'normalised' },
+                { assert layers.every { l -> compare(objects['PRJ042_S31_suffix'], l, folder, "${l}.mtx").equal } },
+                { assert layers.every { l -> compare(objects['PRJ042_S31_bare'], l, folder, "${l}.mtx", '-1').equal } },
+                // the object's own barcodes stay as the source writes them
+                { assert describe(objects['PRJ042_S31_suffix']).obs_names.every { b -> b ==~ /[ACGT]{16}-1/ } },
+                { assert describe(objects['PRJ042_S31_bare']).obs_names.every { b -> b ==~ /[ACGT]{16}/ } },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("velocyto loom - bare barcodes against two GEM groups stop the task") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S31' ], file("${moduleTestDir}/fixtures/velocyto_barcodes/PRJ042_S31.two_gem_groups.counts.tsv", checkIfExists: true), [], file("${moduleTestDir}/fixtures/velocyto_barcodes/PRJ042_S31.velocyto.loom", checkIfExists: true), [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('has barcodes without a GEM-group suffix, which are ambiguous because the called barcodes carry several (-1, -2)') }
+            )
+        }
+    }
+
+    test("velocyto loom - two samples with the same barcodes stop the task") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S31' ], file("${moduleTestDir}/fixtures/velocyto_barcodes/PRJ042_S31.bare.counts.tsv", checkIfExists: true), [], file("${moduleTestDir}/fixtures/velocyto_barcodes/two_samples.velocyto.loom", checkIfExists: true), [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('holds 10 called barcodes more than once when its barcodes are read without their prefix') }
+            )
+        }
+    }
+
+    test("velocity matrix without the called barcodes stops naming the forms tried") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S31' ], file("${moduleTestDir}/fixtures/velocyto_barcodes/PRJ042_S31.bare.counts.tsv", checkIfExists: true), [], file("${moduleTestDir}/fixtures/velocity/PRJ042_S31_velocity", checkIfExists: true), [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('(its barcodes were read as delivered; without a prefix up to the first colon and a trailing x)') }
+            )
+        }
+    }
+
+    test("no called cells - both objects are written, the filtered one empty") {
+        when {
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures/no_called_cells"
+                def human = ' --species human'
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S35_cellranger', args:'--source cellranger' + human ], file(d + '/filtered.h5', checkIfExists: true), file(d + '/raw.h5', checkIfExists: true), [], [] ],
+                    [ [ id:'PRJ042_S35_mtx', args:'--source 10x_mtx' + human ], file(d + '/filtered_mtx', checkIfExists: true), file(d + '/raw_mtx', checkIfExists: true), [], [] ],
+                    [ [ id:'PRJ042_S35_h5ad', args:'--source h5ad' + human ], file(d + '/filtered.h5ad', checkIfExists: true), file(d + '/raw.h5ad', checkIfExists: true), [], [] ],
+                    [ [ id:'PRJ042_S35_starsolo', args:'--source starsolo --chemistry 10x_3p_v3' + human ], file(d + '/Solo.out', checkIfExists: true), [], [], [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = byId(process.out.filtered).collectEntries { id, p -> [id, describe(p)] }
+            def u = byId(process.out.unfiltered).collectEntries { id, p -> [id, describe(p)] }
+            def m = byId(process.out.metrics).collectEntries { id, p -> [id, json(p)] }
+            assertAll(
+                { assert f.size() == 4 && u.size() == 4 },
+                { assert f.values().every { o -> o.n_obs == 0 && o.n_vars == 9 && o.X.dtype == 'int32' && 'raw_counts' in o.layers.keySet() } },
+                { assert f['PRJ042_S35_starsolo'].layers.keySet() == ['raw_counts', 'exonic_counts', 'spliced', 'unspliced', 'ambiguous'] as Set },
+                { assert u.values().every { o -> o.n_obs == 6 && o.n_vars == 9 } },
+                { assert m.values().every { x -> x.cells == 0 && x.total_counts == 0 && x.median_counts_per_cell == null && 'no_called_cells' in x.warnings } },
+                { assert readInR(byId(process.out.filtered)['PRJ042_S35_cellranger']) == ['0', '9', '0', 'raw_counts'] },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("Cell Ranger 2 .h5 of two genomes - stops with a clear message") {
+        when {
+            params {
+                module_args = '--source 10x_h5 --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S32' ], file("${moduleTestDir}/fixtures/two_genomes.legacy.h5", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('Capture PRJ042_S32: the filtered matrix (two_genomes.legacy.h5) holds the matrices of 2 genomes (placeholder_a, placeholder_b); one genome per file is read') }
+            )
+        }
+    }
+
+    test("mouse name rules - symbols that match and near misses that do not") {
+        when {
+            params {
+                module_args = '--source counts_tsv --species mouse'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S32' ], file("${moduleTestDir}/fixtures/mouse_symbols.counts.tsv", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = describe(process.out.filtered[0][1])
+            def flagged = { String flag -> f.var_names.findAll { g -> column(f, flag, g) } }
+            assertAll(
+                { assert flagged('is_mito') == ['mt-Nd1', 'mt-Co1'] },
+                { assert flagged('is_ribo') == ['Rpl13a', 'Rps4x', 'Rpl36al', 'Rpl7l1', 'Rps27a', 'Rplp0', 'Rpsa'] },
+                { assert flagged('is_hb') == ['Hba-a1', 'Hba-a2', 'Hba-x', 'Hbb-bs', 'Hbb-bt', 'Hbb-b1', 'Hbb-b2', 'Hbb-y', 'Hbb-bh1', 'Hbb-bh2', 'Hbq1a', 'Hbq1b'] },
+                { assert flagged('is_malat1') == ['Malat1'] },
+                // the near misses are in the table, so their absence above means no match
+                { assert f.var_names.containsAll(['Mtor', 'Mt1', 'Rpl10-ps3', 'Rps6ka1', 'Mrpl1', 'Rpsa-ps10', 'Hba-ps3', 'Hba-ps4', 'Hbb-ps', 'Hbegf', 'Hbs1l', 'Neat1']) }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            params {
+                module_args = '--source starsolo --species human'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ043_S01' ], file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out', checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.success },
+                { assert file(process.out.filtered[0][1]).name == 'PRJ043_S01.filtered.h5ad' },
+                { assert file(process.out.unfiltered[0][1]).name == 'PRJ043_S01.unfiltered.h5ad' },
+                { assert snapshot(process.out.metrics, process.out.summary, process.out.versions).match() }
+            )
+        }
+    }
+}
