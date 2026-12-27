@@ -55,6 +55,13 @@ $NFX nextflow lint modules/magic/<tool>/main.nf
 - Self-test of the scaffold: `$NFX nf-test test tests/scaffold/main.nf.test --profile docker`
   (two tests: a real run and a stub run of `SCAFFOLD_SELFTEST`, a small process in the
   community Python image that copies a bundle and summarises the upstream matrix).
+- Modules whose container is a local vendor image (`cellranger/*`) keep their stub tests in
+  `tests/main.nf.test`, which run in public CI with the container set to a small public image
+  (`tests/stub.config`), and the tests of the real tool in `tests/workstation.nf.test`. The
+  root `nf-test.config` ignores every `workstation.nf.test` unless `MAGIC_VENDOR_TESTS` is set
+  (also when the file is named on the command line), so a run without it, as in CI, never
+  starts the vendor image. On a machine that holds the image:
+  `MAGIC_VENDOR_TESTS=1 $NFX nf-test test --profile docker --tag cellranger_vendor`.
 
 ## 2. Test data
 

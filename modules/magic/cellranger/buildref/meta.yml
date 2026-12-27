@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "cellranger_buildref"
+description: |
+  Build a Cell Ranger gene-expression reference with `cellranger buildref gex` from one FASTA
+  and one GTF that are already final (biotype-filtered, transgene records appended). The
+  reference folder is named after the prefix (`--genome`). A gzipped FASTA is unpacked into
+  the task first (`buildref` refuses one); a gzipped GTF is passed as it is. Threads and
+  memory come from the task (`--nthreads`, `--localcores`, `--memgb`, `--localmem`).
+  `ext.args` is passed to `cellranger buildref gex` and **must** hold `--ref-version <version>`:
+  Flex probe sets are checked against the reference version, so the task stops (exit status
+  64) without it. `--disable-ui` is always passed: Cell Ranger serves a web interface on a TCP
+  port by default, and a task must never open a port on a compute node. A `--disable-ui` in
+  `ext.args` is dropped, so the flag reaches Cell Ranger once; `--uiport` is refused (exit
+  status 64). The module exports `TENX_DISABLE_TELEMETRY=1`.
+  The container is the local vendor image `ghcr.io/magic-analytics/cellranger:11.0.0-1`
+  (built from the release archive, never pulled from a registry); conda is not supported,
+  so the module has no `environment.yml`. The stub writes the folder layout and runs in any
+  image (its versions file states the module's Cell Ranger version).
+keywords:
+  - single-cell
+  - 10x genomics
+  - cellranger
+  - reference
+  - genome index
+tools:
+  - "cellranger":
+      description: "10x Genomics Cell Ranger: alignment, barcode processing and counting of 10x single-cell data"
+      homepage: "https://www.10xgenomics.com/support/software/cell-ranger"
+      documentation: "https://www.10xgenomics.com/support/software/cell-ranger/latest"
+      licence: ["10x Genomics End User Software License Agreement"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with reference information, e.g. `[ id:'GRCh38_uvGFP' ]`
+    - fasta:
+        type: file
+        description: Genome FASTA, final (transgenes appended); plain or gzipped
+        pattern: "*.{fa,fasta,fna}{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_1929 # FASTA
+    - gtf:
+        type: file
+        description: Gene annotation GTF, final (filtered, transgene records appended); plain or gzipped
+        pattern: "*.gtf{,.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_2306 # GTF
+output:
+  reference:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map with reference information, e.g. `[ id:'GRCh38_uvGFP' ]`
+      - "${prefix}":
+          type: directory
+          description: |
+            The Cell Ranger reference: `fasta/`, `genes/genes.gtf.gz`, `star/` and
+            `reference.json` (with `version` from `--ref-version`)
+          pattern: "*"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

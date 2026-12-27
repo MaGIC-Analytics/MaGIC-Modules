@@ -1,0 +1,26 @@
+{
+    "stub: reference folder, run in the public image": {
+        "content": [
+            [
+                "fasta",
+                "fasta/genome.fa",
+                "fasta/genome.fa.fai",
+                "genes",
+                "genes/genes.gtf.gz",
+                "reference.json",
+                "star",
+                "star/Genome",
+                "star/SA",
+                "star/SAindex"
+            ],
+            [
+                "versions.yml:md5,f9480b9648d1b7ba0b8d418cb7cec693"
+            ]
+        ],
+        "timestamp": "2026-12-26T15:20:37.389912861",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

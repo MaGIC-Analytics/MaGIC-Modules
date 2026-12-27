@@ -1,0 +1,108 @@
+nextflow_process {
+
+    name "Test Process CELLRANGER_BUILDREF"
+    script "../main.nf"
+    process "CELLRANGER_BUILDREF"
+    config "./stub.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "cellranger"
+    tag "cellranger/buildref"
+
+    // Stub tests only: they run in public CI, where the local vendor image does not exist.
+    // stub.config gives the stub task a small public image; the tests of the real tool are in
+    // workstation.nf.test.
+    def PUBLIC_IMAGE = 'community.wave.seqera.io/library/python:3.14.5--de7566bbce1bfa41'
+    def VENDOR_IMAGE = 'ghcr.io/magic-analytics/cellranger:11.0.0-1'
+    def taskFile = { Object output, String name -> new File(new File(output.toString()).parentFile, name).text }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+
+    test("stub: reference folder, run in the public image") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'pbmc_tiny' ],
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference/genome.fa.gz', checkIfExists: true),
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference/genes.gtf.gz', checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def ref = process.out.reference[0][1]
+            def run = taskFile(ref, '.command.run')
+            assertAll(
+                { assert process.success },
+                { assert new File(ref.toString()).name == 'pbmc_tiny' },
+                { assert run.contains(PUBLIC_IMAGE) },
+                { assert !run.contains(VENDOR_IMAGE) },
+                { assert snapshot(
+                    getAllFilesFromPath(ref.toString(), relative: true, includeDir: true).collect { it.toString() }.sort(),
+                    process.out.versions
+                ).match() }
+            )
+        }
+    }
+
+    test("stub: a web interface port is refused") {
+
+        options "-stub"
+
+        when {
+            params {
+                module_args = '--ref-version pbmc_tiny_1 --uiport 3600'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'pbmc_tiny' ],
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference/genome.fa.gz', checkIfExists: true),
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference/genes.gtf.gz', checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('terminated with an error exit status (64)') },
+                { assert failureText(process).contains('Reference pbmc_tiny: --uiport is refused; the module always runs Cell Ranger with --disable-ui.') }
+            )
+        }
+    }
+
+    test("stub: without --ref-version the task stops") {
+
+        options "-stub"
+
+        when {
+            params {
+                module_args = '--disable-ui'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'pbmc_tiny' ],
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference/genome.fa.gz', checkIfExists: true),
+                    file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference/genes.gtf.gz', checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('terminated with an error exit status (64)') },
+                { assert failureText(process).contains('Reference pbmc_tiny: --ref-version is required in ext.args') }
+            )
+        }
+    }
+}

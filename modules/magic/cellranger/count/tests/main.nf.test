@@ -1,0 +1,196 @@
+nextflow_process {
+
+    name "Test Process CELLRANGER_COUNT"
+    script "../main.nf"
+    process "CELLRANGER_COUNT"
+    config "./stub.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "cellranger"
+    tag "cellranger/count"
+
+    // Stub tests only: they run in public CI, where the local vendor image does not exist.
+    // stub.config gives the stub task a small public image; the tests of the real tool are in
+    // workstation.nf.test. The stub makes the same decisions as the script before Cell Ranger
+    // would start, so the refusals are tested here.
+    def PUBLIC_IMAGE = 'community.wave.seqera.io/library/python:3.14.5--de7566bbce1bfa41'
+    def VENDOR_IMAGE = 'ghcr.io/magic-analytics/cellranger:11.0.0-1'
+    def taskFile = { Object output, String name -> new File(new File(output.toString()).parentFile, name).text }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def listing = { proc ->
+        def dir = new File(proc.out.metrics[0][1].toString()).parentFile
+        dir.list().findAll { !it.startsWith('.') && it != 'input' }.sort()
+    }
+
+    // input[0] for one capture of PRJ043_S01: two lanes of one library each
+    def capture = { String modalities, String featureRef, String samples ->
+        """
+        input[0] = [
+            [ id:'PRJ043_S01' ],
+            ${modalities},
+            [
+                file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/fastq/PRJ043_S01_S1_L001_R1_001.fastq.gz', checkIfExists: true),
+                file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/fastq/PRJ043_S01_S1_L002_R1_001.fastq.gz', checkIfExists: true)
+            ],
+            [
+                file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/fastq/PRJ043_S01_S1_L001_R2_001.fastq.gz', checkIfExists: true),
+                file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/fastq/PRJ043_S01_S1_L002_R2_001.fastq.gz', checkIfExists: true)
+            ],
+            ${featureRef},
+            ${samples}
+        ]
+        input[1] = file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/reference', checkIfExists: true)
+        """
+    }
+    def GEX = "['gex', 'gex']"
+    def CSV = "file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/input/metadata.csv', checkIfExists: true)"
+
+    test("stub: one gene-expression capture, run in the public image") {
+
+        options "-stub"
+
+        when {
+            process {
+                capture(GEX, '[]', '[]') + """
+                input[2] = []
+                input[3] = []
+                input[4] = false
+                """
+            }
+        }
+
+        then {
+            def metrics = new groovy.json.JsonSlurper().parse(new File(process.out.metrics[0][1].toString()))
+            def run = taskFile(process.out.metrics[0][1], '.command.run')
+            assertAll(
+                { assert process.success },
+                { assert run.contains(PUBLIC_IMAGE) },
+                { assert !run.contains(VENDOR_IMAGE) },
+                { assert process.out.bam == [] },
+                { assert metrics.capture_id == 'PRJ043_S01' },
+                { assert metrics.chemistry_declared == 'auto' },
+                { assert metrics.chemistry_forced == null },
+                { assert metrics.min_valid_barcodes == null },
+                { assert snapshot(listing(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("stub: forced chemistry and a BAM") {
+
+        options "-stub"
+
+        when {
+            params {
+                module_args = '--chemistry 10x_3p_v3 --expect-cells 200 --disable-ui'
+            }
+            process {
+                capture(GEX, '[]', '[]') + """
+                input[2] = []
+                input[3] = []
+                input[4] = true
+                """
+            }
+        }
+
+        then {
+            def metrics = new groovy.json.JsonSlurper().parse(new File(process.out.metrics[0][1].toString()))
+            assertAll(
+                { assert process.success },
+                { assert process.out.bam.size() == 1 },
+                { assert new File(process.out.bam[0][1].toString()).name == 'PRJ043_S01.bam' },
+                { assert new File(process.out.bam[0][2].toString()).name == 'PRJ043_S01.bam.bai' },
+                { assert metrics.chemistry_declared == '10x_3p_v3' },
+                { assert metrics.chemistry_forced == 'SC3Pv3-polyA' },
+                { assert metrics.chemistry_detected == '10x_3p' },
+                // the default floor under a forced chemistry
+                { assert metrics.min_valid_barcodes == 0.5 },
+                { assert snapshot(listing(process)).match() }
+            )
+        }
+    }
+
+    test("stub: the valid-barcode floor at 0") {
+
+        options "-stub"
+
+        when {
+            params {
+                module_args = '--chemistry 10x_3p_v2 --min-valid-barcodes 0'
+            }
+            process {
+                capture(GEX, '[]', '[]') + """
+                input[2] = []
+                input[3] = []
+                input[4] = false
+                """
+            }
+        }
+
+        then {
+            def metrics = new groovy.json.JsonSlurper().parse(new File(process.out.metrics[0][1].toString()))
+            assertAll(
+                { assert process.success },
+                { assert metrics.chemistry_forced == 'SC3Pv2' },
+                { assert metrics.min_valid_barcodes == 0 }
+            )
+        }
+    }
+
+    // Each refusal: the task stops with exit status 64 and one sentence on stderr.
+    [
+        [name: 'an antibody library',            mods: "['gex', 'csp']", fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: null,
+         text: 'Capture PRJ043_S01: csp libraries are not supported yet'],
+        [name: 'a feature reference',            mods: GEX, fref: CSV, smp: '[]', probe: '[]', vdj: '[]', args: null,
+         text: 'Capture PRJ043_S01: a feature reference is not supported yet'],
+        [name: 'a sample definition for a pool', mods: GEX, fref: '[]', smp: CSV, probe: '[]', vdj: '[]', args: null,
+         text: 'Capture PRJ043_S01: a sample definition for a pool is not supported yet'],
+        [name: 'a probe set',                    mods: GEX, fref: '[]', smp: '[]', probe: CSV, vdj: '[]', args: null,
+         text: 'Capture PRJ043_S01: a probe set is not supported yet'],
+        [name: 'a V(D)J reference',              mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: CSV, args: null,
+         text: 'Capture PRJ043_S01: a V(D)J reference is not supported yet'],
+        [name: 'Flex chemistry',                 mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: '--chemistry 10x_flex',
+         text: 'Capture PRJ043_S01: chemistry 10x_flex is not supported yet'],
+        [name: 'a Parse chemistry',              mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: '--chemistry parse_v3',
+         text: 'Capture PRJ043_S01: chemistry parse_v3 is a Parse chemistry, which Cell Ranger does not process.'],
+        [name: 'create-bam in ext.args',         mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: '--create-bam true',
+         text: 'Capture PRJ043_S01: --create-bam is set by the module and cannot be given in ext.args.'],
+        [name: 'a valid-barcode floor above 1',  mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: '--chemistry 10x_3p_v3 --min-valid-barcodes 1.5',
+         text: "Capture PRJ043_S01: --min-valid-barcodes must be a number from 0 to 1, not '1.5'."],
+        [name: 'a valid-barcode floor that is not a number', mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: '--min-valid-barcodes half',
+         text: "Capture PRJ043_S01: --min-valid-barcodes must be a number from 0 to 1, not 'half'."],
+        [name: 'a web interface port',           mods: GEX, fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: '--uiport 3600',
+         text: 'Capture PRJ043_S01: --uiport is set by the module and cannot be given in ext.args.'],
+        [name: 'a lane without its modality',    mods: "['gex']", fref: '[]', smp: '[]', probe: '[]', vdj: '[]', args: null,
+         text: 'Capture PRJ043_S01: 1 modalities for 2 read-1 and 2 read-2 files'],
+    ].each { c ->
+        test("stub: ${c.name} is refused") {
+
+            options "-stub"
+
+            when {
+                if (c.args != null) {
+                    params {
+                        module_args = c.args
+                    }
+                }
+                process {
+                    capture(c.mods, c.fref, c.smp) + """
+                    input[2] = ${c.probe}
+                    input[3] = ${c.vdj}
+                    input[4] = false
+                    """
+                }
+            }
+
+            then {
+                assertAll(
+                    { assert process.failed },
+                    { assert failureText(process).contains('terminated with an error exit status (64)') },
+                    { assert failureText(process).contains(c.text) }
+                )
+            }
+        }
+    }
+}

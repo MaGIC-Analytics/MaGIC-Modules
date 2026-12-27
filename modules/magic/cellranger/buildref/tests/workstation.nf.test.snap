@@ -1,0 +1,53 @@
+{
+    "pbmc_tiny mini genome with the uvGFP transgene": {
+        "content": [
+            [
+                "fasta",
+                "fasta/genome.fa",
+                "fasta/genome.fa.fai",
+                "genes",
+                "genes/genes.gtf.gz",
+                "reference.json",
+                "star",
+                "star/Genome",
+                "star/SA",
+                "star/SAindex",
+                "star/chrLength.txt",
+                "star/chrName.txt",
+                "star/chrNameLength.txt",
+                "star/chrStart.txt",
+                "star/exonGeTrInfo.tab",
+                "star/exonInfo.tab",
+                "star/geneInfo.tab",
+                "star/genomeParameters.txt",
+                "star/sjdbInfo.txt",
+                "star/sjdbList.fromGTF.out.tab",
+                "star/sjdbList.out.tab",
+                "star/transcriptInfo.tab"
+            ],
+            {
+                "genomes": [
+                    "pbmc_tiny_uvGFP"
+                ],
+                "version": "pbmc_tiny_1",
+                "mkref_version": "cellranger-11.0.0",
+                "input_fasta_files": [
+                    "genome_uvGFP.fa"
+                ],
+                "input_gtf_files": [
+                    "genes_uvGFP.gtf"
+                ],
+                "fasta_hash": "8255387cce170e7a8db6b35d9fc1e106b4eabe6f",
+                "gtf_hash.gz": "8a213d0be56918a8fae199eb0639a8524d340825"
+            },
+            [
+                "versions.yml:md5,f9480b9648d1b7ba0b8d418cb7cec693"
+            ]
+        ],
+        "timestamp": "2026-12-26T15:21:01.999993156",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

@@ -1,0 +1,214 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "cellranger_count"
+description: |
+  Run Cell Ranger's unified `cellranger count --config` on one capture. FASTQ files are
+  linked, never copied, under the names Cell Ranger expects
+  (`<capture>_<modality>_S1_L<lane>_R<read>_001.fastq.gz`, lanes numbered in input order),
+  whatever their delivered names. The config CSV is written inside the task from the declared
+  inputs: `[gene-expression]` always holds `reference`, `create-bam` (the `create_bam` input)
+  and `skip-cell-annotation,true` (the cell-annotation stage calls the 10x cloud), and
+  `[libraries]` one row per library. Characters of the capture ID outside `[A-Za-z0-9_-]`
+  become `_` in Cell Ranger's run and FASTQ names; output files carry the prefix.
+
+  `ext.args`, as `--key value` pairs:
+  - `--chemistry`: the pipeline's value. `10x_3p_v2`, `10x_3p_v3`, `10x_3p_v4`, `10x_5p_v2`
+    and `10x_5p_v3` are forced in the config under Cell Ranger's own names (`SC3Pv2`,
+    `SC3Pv3-polyA`, `SC3Pv4-polyA`, `SC5P-R2`, `SC5P-R2-v3`, the gene-expression definitions
+    of the image's `chemistry_defs.json`, 5' as R2-only; the task checks that the image
+    defines the name). `auto` (the default), `10x_3p` and `10x_5p` are left to Cell Ranger's
+    detection. When the detection contradicts a declared `10x_3p` or `10x_5p`, the task stops
+    with exit status 65 (not one the standard base configuration retries) and one sentence
+    that names the capture, the declared and the detected chemistry. The detector's result
+    is read as soon as its stage has finished, Cell Ranger is stopped there, before the long
+    stages; the matrix attribute is compared again at the end.
+  - `--min-valid-barcodes` (the module's own option, never passed to Cell Ranger; default
+    0.5, a number from 0 to 1, otherwise exit status 64): Cell Ranger does not check a forced
+    chemistry, and a wrong one runs to the end with few valid barcodes. Under a forced
+    versioned chemistry, a valid-barcode fraction (`Valid barcodes` of the gene-expression
+    library) below this floor ends the task with exit status 65 and one sentence naming the
+    capture, the declared chemistry, the forced name, the fraction and the floor. 0 turns the
+    check off. It does not apply to `auto`, `10x_3p` and `10x_5p`, which the detection check
+    covers. The check runs at the end of the run.
+  - `--nopreflight`, `--noexit` (flags) and `--jobmode`, `--localvmem`, `--mempercore`,
+    `--maxjobs`, `--jobinterval`, `--overrides` (with a value) are passed to the
+    `cellranger count` command line. `--disable-ui` is always passed by the module: Cell
+    Ranger serves a web interface on a TCP port by default, and a task must never open a port
+    on a compute node. A `--disable-ui` in `ext.args` is dropped, so the flag reaches Cell
+    Ranger once; `--uiport` is refused.
+  - Every other `--key value` becomes the `[gene-expression]` entry `key,value`, for example
+    `--expect-cells 3000` or `--include-introns false`; Cell Ranger itself refuses an
+    unknown key. `create-bam`, `skip-cell-annotation`, `reference`, `probe-set`,
+    `localcores`, `localmem` and `uiport` are set by the module and refused here.
+  Cores and memory come from the task (`--localcores`, `--localmem`). The module exports
+  `TENX_DISABLE_TELEMETRY=1`.
+
+  Only the single-sample gene-expression path is implemented: an input with another library
+  modality, a feature reference, a probe set, a V(D)J reference or a sample definition, or the
+  chemistry `10x_flex`, stops the task with exit status 64 and a sentence saying that it is
+  not supported yet (Parse chemistries: that Cell Ranger does not process them). The stub
+  makes the same checks.
+
+  On failure of Cell Ranger, the name of the error file is read from `<run>/_log` (never
+  globbed: a failure leaves several `_errors` files) and its last 40 lines go to standard
+  error before the task exits with Cell Ranger's status.
+
+  `metrics.json` is written by a small helper run with the Python that ships inside Cell
+  Ranger (it has h5py): `capture_id`, `source`, `cellranger_version`, `chemistry_declared`,
+  `chemistry_forced` (Cell Ranger's name, or null), `chemistry_detected` (`10x_3p`, `10x_5p`,
+  `10x_flex` or `unknown`, from the matrix attribute `chemistry_description`),
+  `chemistry_description` (that attribute as text), `min_valid_barcodes` (the floor used
+  under a forced chemistry, null otherwise), `alignment` (the gene-expression
+  library metrics of `metrics_summary.csv` with snake-case names, e.g. `number_of_reads`,
+  `valid_barcodes`, `confidently_mapped_to_transcriptome`, `sequencing_saturation`) and
+  `cell_calling` (the cell metrics, e.g. `cells`, `median_umi_counts_per_cell`,
+  `median_genes_per_cell`).
+
+  The container is the local vendor image `ghcr.io/magic-analytics/cellranger:11.0.0-1`
+  (built from the release archive, never pulled from a registry); conda is not supported,
+  so the module has no `environment.yml`. A stub run under Docker still starts the process's
+  container, so a configuration that runs stubs where the image is absent sets the container
+  of this process to a small public image.
+keywords:
+  - single-cell
+  - 10x genomics
+  - cellranger
+  - alignment
+  - count
+tools:
+  - "cellranger":
+      description: "10x Genomics Cell Ranger: alignment, barcode processing and counting of 10x single-cell data"
+      homepage: "https://www.10xgenomics.com/support/software/cell-ranger"
+      documentation: "https://www.10xgenomics.com/support/software/cell-ranger/latest"
+      licence: ["10x Genomics End User Software License Agreement"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ042_S01' ]` (the capture ID)
+    - modalities:
+        type: list
+        description: |
+          One library modality per lane, in the order of `fastq_1` and `fastq_2`: `gex`,
+          `csp`, `hto` (both `Antibody Capture`), `vdj_t`, `vdj_b`. Lanes with the same
+          modality form one library. Only `gex` is supported now.
+    - fastq_1:
+        type: file
+        description: Read 1 (barcode and UMI) of each lane, in lane order
+        pattern: "*.{fastq,fq}{,.gz,.zst}"
+        ontologies:
+          - edam: http://edamontology.org/format_1930 # FASTQ
+    - fastq_2:
+        type: file
+        description: Read 2 (cDNA) of each lane, in the order of `fastq_1`
+        pattern: "*.{fastq,fq}{,.gz,.zst}"
+        ontologies:
+          - edam: http://edamontology.org/format_1930 # FASTQ
+    - feature_ref:
+        type: file
+        description: Optional (`[]`) feature reference CSV of the capture's antibody libraries; not supported yet
+        pattern: "*.csv"
+        ontologies:
+          - edam: http://edamontology.org/format_3752 # CSV
+    - samples:
+        type: file
+        description: Optional (`[]`) sample definition of a pool (rows of the `[samples]` section); not supported yet
+        pattern: "*.csv"
+        ontologies:
+          - edam: http://edamontology.org/format_3752 # CSV
+  - reference:
+      type: directory
+      description: Cell Ranger gene-expression reference (from `cellranger buildref gex`)
+  - probe_set:
+      type: file
+      description: Optional (`[]`) Flex probe set CSV; not supported yet
+      pattern: "*.csv"
+      ontologies:
+        - edam: http://edamontology.org/format_3752 # CSV
+  - vdj_reference:
+      type: directory
+      description: Optional (`[]`) Cell Ranger V(D)J reference; not supported yet
+  - create_bam:
+      type: boolean
+      description: The value of `create-bam` in the config (`true` or `false`, or that text)
+output:
+  raw_h5:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.raw_feature_bc_matrix.h5":
+          type: file
+          description: Capture-level matrix of all barcodes (`outs/raw_feature_bc_matrix.h5`)
+          pattern: "*.raw_feature_bc_matrix.h5"
+          ontologies:
+            - edam: http://edamontology.org/format_3590 # HDF5
+  filtered_h5:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.filtered_feature_bc_matrix.h5":
+          type: file
+          description: Capture-level matrix of the called cells (`outs/filtered_feature_bc_matrix.h5`)
+          pattern: "*.filtered_feature_bc_matrix.h5"
+          ontologies:
+            - edam: http://edamontology.org/format_3590 # HDF5
+  metrics_summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}*.metrics_summary.csv":
+          type: file
+          description: Cell Ranger's metrics summary (long format); for a single-sample capture `<prefix>.metrics_summary.csv`
+          pattern: "*.metrics_summary.csv"
+          ontologies:
+            - edam: http://edamontology.org/format_3752 # CSV
+  web_summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}*.html":
+          type: file
+          description: Cell Ranger's web summary; for a single-sample capture `<prefix>.web_summary.html`
+          pattern: "*.html"
+          ontologies:
+            - edam: http://edamontology.org/format_2331 # HTML
+  bam:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}*.bam":
+          type: file
+          description: Optional, with `create_bam` true; for a single-sample capture `<prefix>.bam` (`sample_alignments.bam`)
+          pattern: "*.bam"
+          ontologies:
+            - edam: http://edamontology.org/format_2572 # BAM
+      - "${prefix}*.bam.{bai,csi}":
+          type: file
+          description: Index of the BAM (`.bai`, or `.csi` for long contigs)
+          pattern: "*.bam.{bai,csi}"
+  metrics:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.metrics.json":
+          type: file
+          description: Alignment and cell-calling figures, the declared, forced and detected chemistry, and the valid-barcode floor used
+          pattern: "*.metrics.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

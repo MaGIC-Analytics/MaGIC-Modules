@@ -1,0 +1,42 @@
+{
+    "PRJ043_S01 with auto": {
+        "content": [
+            [
+                "PRJ043_S01.filtered_feature_bc_matrix.h5",
+                "PRJ043_S01.metrics.json",
+                "PRJ043_S01.metrics_summary.csv",
+                "PRJ043_S01.raw_feature_bc_matrix.h5",
+                "PRJ043_S01.web_summary.html"
+            ],
+            [
+                "versions.yml:md5,fec744fb5abd4841321862d297170779"
+            ]
+        ],
+        "timestamp": "2026-12-26T15:27:07.707540501",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "PRJ043_S01 with 10x_3p_v3 forced and a BAM": {
+        "content": [
+            [
+                "PRJ043_S01.bam",
+                "PRJ043_S01.bam.bai",
+                "PRJ043_S01.filtered_feature_bc_matrix.h5",
+                "PRJ043_S01.metrics.json",
+                "PRJ043_S01.metrics_summary.csv",
+                "PRJ043_S01.raw_feature_bc_matrix.h5",
+                "PRJ043_S01.web_summary.html"
+            ],
+            [
+                "versions.yml:md5,fec744fb5abd4841321862d297170779"
+            ]
+        ],
+        "timestamp": "2026-12-26T15:25:48.976079294",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

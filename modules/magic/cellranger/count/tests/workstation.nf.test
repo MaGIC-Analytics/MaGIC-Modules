@@ -1,0 +1,347 @@
+nextflow_process {
+
+    name "Test Process CELLRANGER_COUNT (vendor image)"
+    script "../main.nf"
+    process "CELLRANGER_COUNT"
+    config "./nextflow.config"
+
+    // Runs the real Cell Ranger in the local vendor image, which only a machine holding the
+    // release archive has. Public CI leaves these tests out (root nf-test.config); run them
+    // with MAGIC_VENDOR_TESTS=1, by path or with --tag cellranger_vendor.
+    tag "cellranger_vendor"
+    tag "cellranger/count"
+
+    // The pbmc_tiny mini genome with the uvGFP transgene appended, built by the real
+    // CELLRANGER_BUILDREF in each test's setup.
+    def appendFiles = { File target, boolean gzipOut, List<String> sources ->
+        target.parentFile.mkdirs()
+        def raw = new FileOutputStream(target)
+        def out = gzipOut ? new java.util.zip.GZIPOutputStream(raw) : raw
+        out.withStream { o ->
+            sources.each { src ->
+                def ins = src.endsWith('.gz') ? new java.util.zip.GZIPInputStream(new FileInputStream(src)) : new FileInputStream(src)
+                ins.withStream { i -> o << i }
+            }
+        }
+        target.toString()
+    }
+    def referenceInputs = { Object launch ->
+        def ref = System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/pbmc_tiny/reference'
+        [
+            appendFiles(new File("${launch}/reference_input/genome_uvGFP.fa.gz"), true, ["${ref}/genome.fa.gz", "${ref}/uvGFP.fa"]),
+            appendFiles(new File("${launch}/reference_input/genes_uvGFP.gtf"), false, ["${ref}/genes.gtf.gz", "${ref}/uvGFP.gtf"])
+        ]
+    }
+    // the read pairs of one sample, both lanes; a lane pair may be replaced
+    def fastq = { String sample, int n, String read -> "file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/fastq/${sample}_S${n}_L00%s_${read}_001.fastq.gz', checkIfExists: true)" }
+    def capture = { String sample, int n ->
+        """
+        input[0] = [
+            [ id:'${sample}' ],
+            ['gex', 'gex'],
+            [ ${String.format(fastq(sample, n, 'R1'), '1')}, ${String.format(fastq(sample, n, 'R1'), '2')} ],
+            [ ${String.format(fastq(sample, n, 'R2'), '1')}, ${String.format(fastq(sample, n, 'R2'), '2')} ],
+            [],
+            []
+        ]
+        input[1] = CELLRANGER_BUILDREF.out.reference.map { meta, ref -> ref }
+        input[2] = []
+        input[3] = []
+        """
+    }
+
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def taskDir = { Object output -> new File(output.toString()).parentFile }
+    def readJson = { Object path -> new groovy.json.JsonSlurper().parse(new File(path.toString())) }
+    def listing = { proc -> taskDir(proc.out.metrics[0][1]).list().findAll { it.startsWith('PRJ043_') && it.contains('.') }.sort() }
+
+    test("PRJ043_S01 with 10x_3p_v3 forced and a BAM") {
+        setup {
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--chemistry 10x_3p_v3 --expect-cells 200 --disable-ui'
+            }
+            process {
+                capture('PRJ043_S01', 1) + "input[4] = true\n"
+            }
+        }
+        then {
+            def m = readJson(process.out.metrics[0][1])
+            def dir = taskDir(process.out.metrics[0][1])
+            def config = new File(dir, 'config.csv').readLines()
+            def run = new File(dir, '.command.run').text
+            def sh = new File(dir, '.command.sh').text
+            assertAll(
+                { assert process.success },
+                // --disable-ui is fixed in the module; the one in ext.args is dropped
+                { assert sh.readLines().findAll { l -> !l.trim().startsWith('#') && !l.contains('echo') }.join('\n').findAll(/--disable-ui/).size() == 1 },
+                { assert sh.readLines().find { l -> l.startsWith('setsid cellranger count') }.contains('--localmem 6 --disable-ui ') },
+                { assert m.min_valid_barcodes == 0.5 },
+                { assert run.contains('ghcr.io/magic-analytics/cellranger:11.0.0-1') },
+                { assert run.contains('--network none') },
+                { assert config.contains('chemistry,SC3Pv3-polyA') },
+                { assert config.contains('create-bam,true') },
+                { assert config.contains('skip-cell-annotation,true') },
+                { assert config.contains('expect-cells,200') },
+                { assert config.contains('PRJ043_S01_gex,' + dir + '/fastq/gex,Gene Expression') },
+                // links, not copies, under the Illumina names
+                { assert new File(dir, 'fastq/gex').list().sort() == ['PRJ043_S01_gex_S1_L001_R1_001.fastq.gz', 'PRJ043_S01_gex_S1_L001_R2_001.fastq.gz',
+                                                                     'PRJ043_S01_gex_S1_L002_R1_001.fastq.gz', 'PRJ043_S01_gex_S1_L002_R2_001.fastq.gz'] },
+                { assert java.nio.file.Files.isSymbolicLink(new File(dir, 'fastq/gex/PRJ043_S01_gex_S1_L001_R1_001.fastq.gz').toPath()) },
+                { assert m.chemistry_declared == '10x_3p_v3' },
+                { assert m.chemistry_forced == 'SC3Pv3-polyA' },
+                { assert m.chemistry_detected == '10x_3p' },
+                { assert m.chemistry_description == "Single Cell 3' v3 (polyA)" },
+                { assert m.cellranger_version == '11.0.0' },
+                { assert m.cell_calling.cells >= 190 && m.cell_calling.cells <= 210 },
+                { assert m.alignment.number_of_reads == 128061 },
+                { assert m.alignment.valid_barcodes > 0.99 },
+                { assert m.alignment.confidently_mapped_to_transcriptome > 0.6 },
+                { assert process.out.bam.size() == 1 },
+                { assert new File(process.out.bam[0][1].toString()).size() > 0 },
+                { assert new File(process.out.bam[0][2].toString()).name == 'PRJ043_S01.bam.bai' },
+                { assert snapshot(listing(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("PRJ043_S01 with auto") {
+        setup {
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            process {
+                capture('PRJ043_S01', 1) + "input[4] = false\n"
+            }
+        }
+        then {
+            def m = readJson(process.out.metrics[0][1])
+            def dir = taskDir(process.out.metrics[0][1])
+            def config = new File(dir, 'config.csv').readLines()
+            def summary = new File(process.out.metrics_summary[0][1].toString()).readLines()
+            assertAll(
+                { assert process.success },
+                { assert !config.any { it.startsWith('chemistry,') } },
+                { assert config.contains('create-bam,false') },
+                { assert m.chemistry_declared == 'auto' },
+                { assert m.chemistry_forced == null },
+                { assert m.min_valid_barcodes == null },
+                { assert m.chemistry_detected == '10x_3p' },
+                { assert m.chemistry_description == "Single Cell 3' v3 (polyA)" },
+                { assert m.cell_calling.cells >= 190 && m.cell_calling.cells <= 210 },
+                { assert summary[0] == 'Category,Library Type,Grouped By,Group Name,Metric Name,Metric Value' },
+                { assert process.out.bam == [] },
+                // telemetry off: the variable is in the pipestance log
+                { assert new File(dir, 'PRJ043_S01/_log').text.contains('TENX_DISABLE_TELEMETRY=1') },
+                { assert snapshot(listing(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("PRJ043_S02 with a declared 10x_3p, which detection confirms") {
+        setup {
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--chemistry 10x_3p --expect-cells 200'
+            }
+            process {
+                capture('PRJ043_S02', 2) + "input[4] = false\n"
+            }
+        }
+        then {
+            def m = readJson(process.out.metrics[0][1])
+            def out = new File(taskDir(process.out.metrics[0][1]), '.command.out').text
+            assertAll(
+                { assert process.success },
+                { assert out.contains("Chemistry detection: Single Cell 3' v3 (polyA) (declared 10x_3p)") },
+                { assert m.chemistry_declared == '10x_3p' },
+                { assert m.chemistry_detected == '10x_3p' },
+                { assert m.cell_calling.cells >= 190 && m.cell_calling.cells <= 210 }
+            )
+        }
+    }
+
+    test("PRJ043_S01 with a declared 10x_5p, which detection contradicts") {
+        setup {
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--chemistry 10x_5p --expect-cells 200'
+            }
+            process {
+                capture('PRJ043_S01', 1) + "input[4] = false\n"
+            }
+        }
+        then {
+            def text = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert text.contains('terminated with an error exit status (65)') },
+                { assert text.contains("Capture PRJ043_S01: the input table declares chemistry 10x_5p, but Cell Ranger detected Single Cell 3' v3 (polyA) (10x_3p).") },
+                // stopped early, before the long stages
+                { assert text.contains('Capture PRJ043_S01: Cell Ranger was stopped after its chemistry detection.') }
+            )
+        }
+    }
+
+    // A wrong forced chemistry is not refused by Cell Ranger: forced 3' v2 on these 3' v3 reads
+    // runs to the end with about 2% valid barcodes.
+    test("PRJ043_S01 with a wrong forced 10x_3p_v2: below the valid-barcode floor") {
+        setup {
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--chemistry 10x_3p_v2 --expect-cells 200'
+            }
+            process {
+                capture('PRJ043_S01', 1) + "input[4] = false\n"
+            }
+        }
+        then {
+            def text = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert text.contains('terminated with an error exit status (65)') },
+                { assert text.contains('Capture PRJ043_S01: under the declared chemistry 10x_3p_v2, forced as SC3Pv2, Cell Ranger found a valid-barcode fraction of 0.02') },
+                { assert text.contains(', below the floor of 0.5 (--min-valid-barcodes).') }
+            )
+        }
+    }
+
+    test("PRJ043_S01 with a wrong forced 10x_3p_v2 and the floor at 0: completes") {
+        setup {
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = '--chemistry 10x_3p_v2 --expect-cells 200 --min-valid-barcodes 0'
+            }
+            process {
+                capture('PRJ043_S01', 1) + "input[4] = false\n"
+            }
+        }
+        then {
+            def m = readJson(process.out.metrics[0][1])
+            def config = new File(taskDir(process.out.metrics[0][1]), 'config.csv').readLines()
+            assertAll(
+                { assert process.success },
+                { assert config.contains('chemistry,SC3Pv2') },
+                // the module's own option never reaches the config
+                { assert !config.any { it.startsWith('min-valid-barcodes') } },
+                { assert m.chemistry_forced == 'SC3Pv2' },
+                { assert m.min_valid_barcodes == 0 },
+                { assert m.alignment.valid_barcodes < 0.1 },
+                { assert m.cell_calling.cells < 50 }
+            )
+        }
+    }
+
+    test("a broken FASTQ: the vendor's error on stderr") {
+        def broken
+        setup {
+            // the first 1,000 read pairs of lane 1, with read 2 of the 501st pair cut short
+            def base = System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/pbmc_tiny/fastq/PRJ043_S01_S1_L001_'
+            def dir = new File("${launchDir}/broken_fastq")
+            dir.mkdirs()
+            ['R1', 'R2'].each { read ->
+                def lines = new java.util.zip.GZIPInputStream(new FileInputStream("${base}${read}_001.fastq.gz")).withReader { r -> (1..4000).collect { r.readLine() } }
+                if (read == 'R2') {
+                    lines[2001] = lines[2001].substring(0, 50)
+                }
+                new java.util.zip.GZIPOutputStream(new FileOutputStream(new File(dir, "reads_${read}.fq.gz"))).withWriter { w -> lines.each { l -> w << l << '\n' } }
+            }
+            broken = dir.toString()
+            def (fasta, gtf) = referenceInputs(launchDir)
+            run("CELLRANGER_BUILDREF") {
+                script "../../buildref/main.nf"
+                process {
+                    """
+                    input[0] = [ [ id:'pbmc_tiny_uvGFP' ], file('${fasta}', checkIfExists: true), file('${gtf}', checkIfExists: true) ]
+                    """
+                }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = [
+                    [ id:'PRJ043_S01' ],
+                    ['gex'],
+                    [ file('${broken}/reads_R1.fq.gz', checkIfExists: true) ],
+                    [ file('${broken}/reads_R2.fq.gz', checkIfExists: true) ],
+                    [],
+                    []
+                ]
+                input[1] = CELLRANGER_BUILDREF.out.reference.map { meta, ref -> ref }
+                input[2] = []
+                input[3] = []
+                input[4] = false
+                """
+            }
+        }
+        then {
+            def text = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert text.contains('terminated with an error exit status (1)') },
+                { assert text.contains('Capture PRJ043_S01: cellranger count failed with exit status 1.') },
+                { assert text.contains('The end of its error log (PRJ043_S01/SC_MULTI_CS/') },
+                { assert text.contains('TXRNGR10012: Sequence and quality length mismatch') }
+            )
+        }
+    }
+}

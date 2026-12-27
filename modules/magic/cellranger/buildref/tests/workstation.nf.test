@@ -1,0 +1,82 @@
+nextflow_process {
+
+    name "Test Process CELLRANGER_BUILDREF (vendor image)"
+    script "../main.nf"
+    process "CELLRANGER_BUILDREF"
+    config "./nextflow.config"
+
+    // Runs the real Cell Ranger in the local vendor image, which only a machine holding the
+    // release archive has. Public CI leaves these tests out (root nf-test.config); run them by
+    // path or with --tag cellranger_vendor.
+    tag "cellranger_vendor"
+    tag "cellranger/buildref"
+
+    // The pbmc_tiny mini genome with its transgene appended, as the reference step delivers
+    // it: FASTA gzipped (the module unpacks it; buildref refuses a gzipped FASTA), GTF plain.
+    def appendFiles = { File target, boolean gzipOut, List<String> sources ->
+        target.parentFile.mkdirs()
+        def raw = new FileOutputStream(target)
+        def out = gzipOut ? new java.util.zip.GZIPOutputStream(raw) : raw
+        out.withStream { o ->
+            sources.each { src ->
+                def ins = src.endsWith('.gz') ? new java.util.zip.GZIPInputStream(new FileInputStream(src)) : new FileInputStream(src)
+                ins.withStream { i -> o << i }
+            }
+        }
+        target.toString()
+    }
+    def gzLines = { String path -> new java.util.zip.GZIPInputStream(new FileInputStream(path)).withReader { it.readLines() } }
+
+    test("pbmc_tiny mini genome with the uvGFP transgene") {
+        def fasta
+        def gtf
+        setup {
+            def ref = System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/pbmc_tiny/reference'
+            fasta = appendFiles(new File("${launchDir}/reference_input/genome_uvGFP.fa.gz"), true, ["${ref}/genome.fa.gz", "${ref}/uvGFP.fa"])
+            gtf   = appendFiles(new File("${launchDir}/reference_input/genes_uvGFP.gtf"), false, ["${ref}/genes.gtf.gz", "${ref}/uvGFP.gtf"])
+        }
+
+        when {
+            params {
+                // given in ext.args although the module fixes it: it must reach Cell Ranger once
+                module_args = '--ref-version pbmc_tiny_1 --disable-ui'
+            }
+            process {
+                """
+                input[0] = [
+                    [ id:'pbmc_tiny_uvGFP' ],
+                    file('${fasta}', checkIfExists: true),
+                    file('${gtf}', checkIfExists: true)
+                ]
+                """
+            }
+        }
+
+        then {
+            def ref = process.out.reference[0][1].toString()
+            def json = new groovy.json.JsonSlurper().parse(new File("${ref}/reference.json"))
+            def genes = gzLines("${ref}/genes/genes.gtf.gz").findAll { !it.startsWith('#') && it.split('\t')[2] == 'gene' }
+            def contigs = new File("${ref}/fasta/genome.fa").readLines().findAll { it.startsWith('>') }
+            def run = new File(new File(ref).parentFile, '.command.run').text
+            def sh = new File(new File(ref).parentFile, '.command.sh').text
+            assertAll(
+                { assert process.success },
+                // once on the command, leaving out comments and messages
+                { assert sh.readLines().findAll { l -> !l.trim().startsWith('#') && !l.contains('echo') }.join('\n').findAll(/--disable-ui/).size() == 1 },
+                { assert run.contains('ghcr.io/magic-analytics/cellranger:11.0.0-1') },
+                { assert run.contains('--network none') },
+                { assert json.version == 'pbmc_tiny_1' },
+                { assert json.genomes == ['pbmc_tiny_uvGFP'] },
+                { assert genes.size() == 112 },
+                { assert genes.count { it.startsWith('uvGFP\t') } == 1 },
+                { assert contigs.size() == 17 && contigs.contains('>uvGFP') },
+                { assert new File("${ref}/star/SA").size() > 0 },
+                { assert snapshot(
+                    getAllFilesFromPath(ref, relative: true, includeDir: true).collect { it.toString() }.sort(),
+                    json.subMap(['genomes', 'version', 'mkref_version', 'input_fasta_files', 'input_gtf_files', 'fasta_hash', 'gtf_hash.gz']),
+                    process.out.versions
+                ).match() }
+            )
+        }
+    }
+}
