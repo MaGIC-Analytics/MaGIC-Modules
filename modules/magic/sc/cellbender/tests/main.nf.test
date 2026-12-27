@@ -1,0 +1,363 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_CELLBENDER"
+    script "../main.nf"
+    process "SC_CELLBENDER"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/cellbender"
+    tag "sc/ingest"
+
+    // ---------------------------------------------------------------------------------------
+    // The carrier is read by tests/inspect_carrier.py in the image of SC_INGEST (anndata) and,
+    // for the reader check, by anndataR in magic-r-sc, both with docker run and no network.
+    // ---------------------------------------------------------------------------------------
+    def IMAGE     = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def R_IMAGE   = 'ghcr.io/magic-analytics/magic-r-sc:1.0.0'
+    def repo      = System.getProperty('user.dir')
+    def inspector = repo + '/modules/magic/sc/cellbender/tests/inspect_carrier.py'
+
+    def docker = { String image, List paths, List command ->
+        def uid = ['id', '-u'].execute().text.trim()
+        def gid = ['id', '-g'].execute().text.trim()
+        def dirs = ([repo] + paths.collect { p -> new File(p.toString()).parent }).unique()
+        def cmd = ['docker', 'run', '--rm', '--network', 'none', '-u', "${uid}:${gid}", '--tmpfs', '/work:mode=1777', '-w', '/work',
+                   '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba', '-e', 'MPLCONFIGDIR=/work/mpl', '-e', 'CUPY_CACHE_DIR=/work/cupy'] +
+                  dirs.collectMany { d -> ['-v', "${d}:${d}:ro"] } + [image] + command
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def out = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "docker run ${image} ${command} failed"
+        out
+    }
+    // the objects the task was given, where SC_INGEST wrote them
+    def inputs = { Object carrier, String id ->
+        ['filtered', 'unfiltered'].collect { kind -> new File(new File(carrier.toString()).parentFile, "${id}.${kind}.h5ad").toPath().toRealPath() }
+    }
+    def inspect = { Object carrier, String id ->
+        def objects = inputs(carrier, id)
+        new JsonSlurper().parseText(docker(IMAGE, [carrier] + objects, ['python', '-I', inspector, carrier.toString()] + objects))
+    }
+    // anndataR reads the carrier's X: rows, columns, sum
+    def readInR = { Object h5ad ->
+        def code = 'a <- anndataR::read_h5ad(commandArgs(TRUE)[1], as = "InMemoryAnnData"); m <- a$X; cat(nrow(m), ncol(m), sum(m), sep = " ")'
+        docker(R_IMAGE, [h5ad], ['Rscript', '-e', code, h5ad.toString()]).trim().split(' ') as List
+    }
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def byId = { List items -> items.collectEntries { item -> [(item[0].id): item[1]] } }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // the parts of a summary that do not depend on the arithmetic of the machine
+    def fixedPart = { Map s -> s.subMap(['capture_id', 'method', 'skipped', 'skip_reason', 'seed', 'settings', 'cells', 'genes', 'counts_before', 'is_integer', 'warnings']) }
+
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    def bothObjects = "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true, failOnDuplicate: true)"
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny on the CPU - droplet numbers given and derived") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process {
+                    ingest([
+                        ["[ id:'PRJ043_S01', args:'--epochs 20 --expected-cells 200 --total-droplets-included 300 --low-count-threshold 1' ]", pbmc('PRJ043_S01')],
+                        ["[ id:'PRJ043_S02', args:'--epochs 20 --low-count-threshold 1 --seed 7' ]", pbmc('PRJ043_S02')]
+                    ])
+                }
+            }
+        }
+        when {
+            process { bothObjects }
+        }
+        then {
+            assert process.success
+            def carriers = byId(process.out.denoised)
+            def s = byId(process.out.summary).collectEntries { id, p -> [id, json(p)] }
+            def c = carriers.collectEntries { id, p -> [id, inspect(p, id)] }
+            def logs = byId(process.out.log).collectEntries { id, p -> [id, new File(p.toString()).text] }
+            assertAll(
+                { assert carriers.keySet() == ['PRJ043_S01', 'PRJ043_S02'] as Set },
+                // the called cells and genes of the filtered object, and nothing beside the counts
+                { assert c.values().every { x -> x.n_obs == 200 && x.n_vars == 112 && x.same_barcodes && x.same_genes } },
+                { assert c.values().every { x -> x.other_content == [] && x.format == 'csr' && x.dtype == 'int32' && x.compression == 'gzip' } },
+                { assert c.values().every { x -> x.inputs_unchanged == [filtered: true, unfiltered: true] } },
+                // counts fall over the capture (0.5% to 5%) and in no cell by more than 30%
+                { assert c.values().every { x -> x.fraction_removed > 0.005 && x.fraction_removed < 0.05 } },
+                { assert c.values().every { x -> x.cell_removed[0] >= 0 && x.cell_removed[1] < 0.3 && x.lowest_value > 0 } },
+                // the summary says what the carrier holds
+                { assert c.every { id, x -> s[id].is_integer == x.is_integer && x.is_integer } },
+                { assert c.every { id, x -> s[id].counts_before == x.raw_sum && s[id].counts_after == x.sum } },
+                { assert c.every { id, x -> s[id].entries_above_raw == x.entries_above_raw && s[id].largest_excess == x.largest_excess } },
+                { assert c.every { id, x -> Math.abs(s[id].fraction_removed - x.fraction_removed) < 1e-5 } },
+                { assert s.values().every { x -> x.top_removed_genes.size() > 0 && x.top_removed_genes[0].gene_symbol == 'MALAT1' } },
+                { assert s.values().every { x -> x.estimate.cells_found_by_cellbender >= 190 && x.estimate.called_cells_emptied == 0 } },
+                // CellBender got the numbers, the threads and no GPU
+                { assert logs['PRJ043_S01'].contains('--expected-cells 200 --total-droplets-included 300 --low-count-threshold 1 --cpu-threads 2') },
+                { assert logs['PRJ043_S01'].contains('plus an additional 100 barcodes, and 111 empty droplets') },
+                { assert !logs.values().any { x -> x.contains('--cuda') } },
+                { assert byId(process.out.report).values().every { p -> new File(p.toString()).text.contains('</html>') } },
+                { assert byId(process.out.report).size() == 2 },
+                { assert readInR(carriers['PRJ043_S01']) == ['200', '112', String.valueOf(s['PRJ043_S01'].counts_after as long)] },
+                { assert snapshot(s.sort().values().collect { x -> fixedPart(x) }, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("pbmc_tiny on the CPU - one seed gives one carrier, another seed another") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                // the text, as a value given on the command line can arrive
+                use_gpu = 'false'
+            }
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u -> [42, 42, 43].withIndex().collect { seed, i -> [ meta + [ run:i, args:"--epochs 5 --low-count-threshold 1 --seed \${seed}" ], f, u ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def sha = process.out.denoised.collectEntries { meta, p -> [(meta.run): inspect(p, 'PRJ043_S01').matrix_sha256] }
+            def seeds = process.out.summary.collectEntries { meta, p -> [(meta.run): json(p).seed] }
+            assertAll(
+                { assert seeds == [0: 42, 1: 42, 2: 43] },
+                { assert sha[0] == sha[1] },
+                { assert sha[0] != sha[2] },
+                { assert process.out.summary.every { meta, p -> json(p).settings.device == 'cpu' } }
+            )
+        }
+    }
+
+    test("called cells that CellBender takes for empty - kept without counts, or left out") {
+        setup {
+            // the Solo.out of PRJ043_S01 with five background barcodes among the called cells
+            def source = new File(System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out')
+            def solo = new File("${launchDir}/with_background/Solo.out")
+            def background = new File(source.parentFile.parentFile, 'truth/barcodes.tsv').readLines()
+                .collect { l -> l.split('\t') as List }.findAll { r -> r[1] == 'PRJ043_S01' && r[2] == 'background' }.take(5).collect { r -> r[0] }
+            source.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                def copy = new File(solo, source.toPath().relativize(f.toPath()).toString())
+                copy.parentFile.mkdirs()
+                copy.bytes = f.bytes
+            }
+            def counts = new File(solo, 'GeneFull_Ex50pAS')
+            def rawBarcodes = new File(counts, 'raw/barcodes.tsv').readLines()
+            def column = background.withIndex().collectEntries { b, i -> [(String.valueOf(rawBarcodes.indexOf(b) + 1)): 201 + i] }
+            def added = new File(counts, 'raw/matrix.mtx').readLines().drop(3).collect { l -> l.split(' ') as List }
+                .findAll { e -> column.containsKey(e[1]) }.collect { e -> "${e[0]} ${column[e[1]]} ${e[2]}" }
+            def filtered = new File(counts, 'filtered/matrix.mtx').readLines()
+            def size = filtered[2].split(' ') as List
+            filtered[2] = "${size[0]} 205 ${(size[2] as int) + added.size()}"
+            new File(counts, 'filtered/matrix.mtx').text = (filtered + added).join('\n') + '\n'
+            new File(counts, 'filtered/barcodes.tsv').append(background.join('\n') + '\n')
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", "'${solo}'"]]) }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u -> ['true', 'false'].collect { called -> [ meta + [ called:called, args:"--epochs 20 --low-count-threshold 1 --cellbender_use_called_cells \${called}" ], f, u ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def c = process.out.denoised.collectEntries { meta, p -> [(meta.called): inspect(p, 'PRJ043_S01')] }
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.called): json(p)] }
+            assertAll(
+                { assert c['true'].n_obs == 205 && c['true'].same_barcodes && c['true'].cells_emptied == 5 },
+                { assert s['true'].cells == 205 && s['true'].estimate.called_cells_emptied == 5 && s['true'].warnings == ['called_cells_emptied'] },
+                { assert s['true'].settings.expected_cells == 205 && s['true'].settings.total_droplets_included == 308 },
+                { assert c['false'].n_obs == 200 && !c['false'].same_barcodes && c['false'].same_genes && c['false'].cells_emptied == 0 },
+                { assert s['false'].cells == 200 && s['false'].estimate.cells_found_by_cellbender == 200 && s['false'].warnings == [] },
+                { assert !s['false'].settings.use_called_cells }
+            )
+        }
+    }
+
+    test("no called cells - an empty carrier, with and without an unfiltered object") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u -> [ [ meta + [ raw:'yes' ], f, u ], [ meta + [ raw:'no' ], f, [] ] ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def c = process.out.denoised.find { meta, p -> meta.raw == 'yes' }[1]
+            def x = inspect(c, 'PRJ042_S35')
+            def s = process.out.summary.collect { meta, p -> json(p) }
+            assertAll(
+                { assert x.n_obs == 0 && x.n_vars == 9 && x.same_genes && x.other_content == [] && x.compression == 'gzip' },
+                { assert x.inputs_unchanged == [filtered: true, unfiltered: true] },
+                { assert process.out.denoised.size() == 2 && s.size() == 2 && s[0] == s[1] },
+                { assert s[0].cells == 0 && s[0].skipped == true && s[0].skip_reason == 'no_called_cells' && s[0].warnings == ['no_called_cells'] },
+                { assert process.out.log == [] && process.out.report == [] },
+                { assert readInR(c) == ['0', '9', '0'] },
+                { assert snapshot(s[0], process.out.versions).match() }
+            )
+        }
+    }
+
+    test("no unfiltered object - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender needs the unfiltered object') },
+                { assert !failureText(process).contains('Traceback') }
+            )
+        }
+    }
+
+    test("low-count threshold at CellBender's default - no empty droplet is left, stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--epochs 5'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: the unfiltered object has 200 barcodes with more than 5 counts for 200 expected cells') },
+                { assert !failureText(process).contains('Traceback') }
+            )
+        }
+    }
+
+    test("total droplets beyond the empty droplets - CellBender's failure is explained") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--epochs 5 --expected-cells 200 --total-droplets-included 1000 --low-count-threshold 1'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender ended with exit status 1: ZeroDivisionError') },
+                { assert failureText(process).contains('--total-droplets-included (1000) lies beyond the 411 barcodes above the low-count threshold') }
+            )
+        }
+    }
+
+    test("an option the module sets itself is refused") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--low-count-threshold 1 --cuda'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: --cuda cannot be given in ext.args') }
+            )
+        }
+    }
+
+    test("use_gpu true without a visible GPU - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                use_gpu = true
+            }
+            process { bothObjects }
+        }
+        then {
+            def text = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert text.contains('SC_CELLBENDER: capture PRJ043_S01: no GPU is visible to this task (CUDA_VISIBLE_DEVICES is not set)') },
+                { assert text.contains('--use_gpu false') },
+                { assert !text.contains('Traceback') }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                def solo = params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out/GeneFull_Ex50pAS'
+                input[0] = [ [ id:'PRJ043_S01' ], file(solo + '/filtered/matrix.mtx', checkIfExists: true), [] ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

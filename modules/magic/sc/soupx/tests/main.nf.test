@@ -1,0 +1,176 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_SOUPX"
+    script "../main.nf"
+    process "SC_SOUPX"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/soupx"
+    tag "sc/ingest"
+
+    // ---------------------------------------------------------------------------------------
+    // The carrier, written by anndataR, is read with anndata by the inspect_carrier.py of the
+    // SC_CELLBENDER tests in the image of SC_INGEST, with docker run and no network.
+    // ---------------------------------------------------------------------------------------
+    def IMAGE     = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def repo      = System.getProperty('user.dir')
+    def inspector = repo + '/modules/magic/sc/cellbender/tests/inspect_carrier.py'
+
+    def docker = { String image, List paths, List command ->
+        def uid = ['id', '-u'].execute().text.trim()
+        def gid = ['id', '-g'].execute().text.trim()
+        def dirs = ([repo] + paths.collect { p -> new File(p.toString()).parent }).unique()
+        def cmd = ['docker', 'run', '--rm', '--network', 'none', '-u', "${uid}:${gid}", '--tmpfs', '/work:mode=1777', '-w', '/work',
+                   '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba', '-e', 'MPLCONFIGDIR=/work/mpl', '-e', 'CUPY_CACHE_DIR=/work/cupy'] +
+                  dirs.collectMany { d -> ['-v', "${d}:${d}:ro"] } + [image] + command
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def out = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "docker run ${image} ${command} failed"
+        out
+    }
+    // the objects the task was given, where SC_INGEST wrote them
+    def inputs = { Object carrier, String id ->
+        ['filtered', 'unfiltered'].collect { kind -> new File(new File(carrier.toString()).parentFile, "${id}.${kind}.h5ad").toPath().toRealPath() }
+    }
+    def inspect = { Object carrier, String id ->
+        def objects = inputs(carrier, id)
+        new JsonSlurper().parseText(docker(IMAGE, [carrier] + objects, ['python', '-I', inspector, carrier.toString()] + objects))
+    }
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def byId = { List items -> items.collectEntries { item -> [(item[0].id): item[1]] } }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    def bothObjects = "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true, failOnDuplicate: true)"
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny - no contamination estimate: no carrier, a warning, status 0") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')]]) }
+            }
+        }
+        when {
+            process { bothObjects }
+        }
+        then {
+            assert process.success
+            def s = byId(process.out.summary).collectEntries { id, p -> [id, json(p)] }
+            assertAll(
+                { assert s.keySet() == ['PRJ043_S01', 'PRJ043_S02'] as Set },
+                // about 110 genes are too few markers for SoupX
+                { assert s.values().every { x -> x.estimate.message.startsWith('No plausible marker genes found.') } },
+                { assert s.values().every { x -> x.skipped && x.skip_reason == 'soupx_estimate_failed' && x.warnings == ['soupx_estimate_failed'] } },
+                { assert s.values().every { x -> x.cells == 200 && x.is_integer == null && x.counts_after == null } },
+                { assert process.out.denoised == [] },
+                { assert snapshot(s.sort().values().toList(), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("no called cells - an empty carrier, with and without an unfiltered object") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u -> [ [ meta + [ raw:'yes' ], f, u ], [ meta + [ raw:'no' ], f, [] ] ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def x = inspect(process.out.denoised.find { meta, p -> meta.raw == 'yes' }[1], 'PRJ042_S35')
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.raw): json(p)] }
+            assertAll(
+                { assert x.n_obs == 0 && x.n_vars == 9 && x.same_genes && x.other_content == [] && x.compression == 'gzip' },
+                { assert x.inputs_unchanged == [filtered: true, unfiltered: true] },
+                { assert process.out.denoised.size() == 2 && s.size() == 2 },
+                { assert s.values().every { v -> v.cells == 0 && v.skipped == true && v.skip_reason == 'no_called_cells' && v.warnings == ['no_called_cells'] } },
+                { assert snapshot(s.yes, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("an unknown option is refused") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--rounding true'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("SC_SOUPX: capture PRJ043_S01: unknown option '--rounding'") }
+            )
+        }
+    }
+
+    test("no unfiltered object - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_SOUPX: capture PRJ043_S01: SoupX needs the unfiltered object') }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                def solo = params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out/GeneFull_Ex50pAS'
+                input[0] = [ [ id:'PRJ043_S01' ], file(solo + '/filtered/matrix.mtx', checkIfExists: true), [] ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -1,0 +1,201 @@
+{
+    "no called cells - an empty carrier, with and without an unfiltered object": {
+        "content": [
+            {
+                "capture_id": "PRJ042_S35",
+                "method": "cellbender",
+                "skipped": true,
+                "skip_reason": "no_called_cells",
+                "seed": 42,
+                "settings": {
+                    "fpr": 0.01,
+                    "epochs": 150,
+                    "expected_cells": null,
+                    "total_droplets_included": null,
+                    "low_count_threshold": null,
+                    "use_called_cells": true,
+                    "device": "cpu",
+                    "cpu_threads": 2,
+                    "other_options": [
+                        
+                    ]
+                },
+                "estimate": null,
+                "cells": 0,
+                "genes": 9,
+                "counts_before": 0.0,
+                "counts_after": 0.0,
+                "fraction_removed": null,
+                "fraction_removed_per_cell": null,
+                "entries_above_raw": 0,
+                "largest_excess": 0.0,
+                "is_integer": true,
+                "top_removed_genes": [
+                    
+                ],
+                "warnings": [
+                    "no_called_cells"
+                ]
+            },
+            [
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a",
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
+            ]
+        ],
+        "timestamp": "2026-12-27T19:30:49.330222755",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.denoised.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.ambient_summary.json:md5,9e83459b6d7b38a5c279b2e603a127b3"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.cellbender_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.cellbender.log:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "4": [
+                    "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
+                ],
+                "denoised": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.denoised.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "log": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.cellbender.log:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "report": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.cellbender_report.html:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.ambient_summary.json:md5,9e83459b6d7b38a5c279b2e603a127b3"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T19:31:15.875727579",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "pbmc_tiny on the CPU - droplet numbers given and derived": {
+        "content": [
+            [
+                {
+                    "capture_id": "PRJ043_S01",
+                    "method": "cellbender",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "fpr": 0.01,
+                        "epochs": 20,
+                        "expected_cells": 200,
+                        "total_droplets_included": 300,
+                        "low_count_threshold": 1,
+                        "use_called_cells": true,
+                        "device": "cpu",
+                        "cpu_threads": 2,
+                        "other_options": [
+                            
+                        ]
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 84031.0,
+                    "is_integer": true,
+                    "warnings": [
+                        
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "method": "cellbender",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 7,
+                    "settings": {
+                        "fpr": 0.01,
+                        "epochs": 20,
+                        "expected_cells": 200,
+                        "total_droplets_included": 303,
+                        "low_count_threshold": 1,
+                        "use_called_cells": true,
+                        "device": "cpu",
+                        "cpu_threads": 2,
+                        "other_options": [
+                            
+                        ]
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 85401.0,
+                    "is_integer": true,
+                    "warnings": [
+                        
+                    ]
+                }
+            ],
+            [
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a",
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
+            ]
+        ],
+        "timestamp": "2026-12-27T19:29:10.954376054",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

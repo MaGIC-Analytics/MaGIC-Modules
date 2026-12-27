@@ -1,0 +1,167 @@
+{
+    "no called cells - an empty carrier, with and without an unfiltered object": {
+        "content": [
+            {
+                "capture_id": "PRJ042_S35",
+                "method": "soupx",
+                "skipped": true,
+                "skip_reason": "no_called_cells",
+                "seed": 42,
+                "settings": {
+                    "round_to_int": false
+                },
+                "estimate": null,
+                "cells": 0,
+                "genes": 9,
+                "counts_before": 0,
+                "counts_after": 0,
+                "fraction_removed": null,
+                "fraction_removed_per_cell": null,
+                "entries_above_raw": 0,
+                "largest_excess": 0,
+                "is_integer": true,
+                "top_removed_genes": [
+                    
+                ],
+                "warnings": [
+                    "no_called_cells"
+                ]
+            },
+            [
+                "versions.yml:md5,1b8645d98f0bd6a9f17122ecfeccd7f4",
+                "versions.yml:md5,1b8645d98f0bd6a9f17122ecfeccd7f4"
+            ]
+        ],
+        "timestamp": "2026-12-27T19:37:07.640969359",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.denoised.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.ambient_summary.json:md5,75f3445163882337bece95bd6f31053f"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,1b8645d98f0bd6a9f17122ecfeccd7f4"
+                ],
+                "denoised": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.denoised.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.ambient_summary.json:md5,75f3445163882337bece95bd6f31053f"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,1b8645d98f0bd6a9f17122ecfeccd7f4"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T19:37:27.618416649",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "pbmc_tiny - no contamination estimate: no carrier, a warning, status 0": {
+        "content": [
+            [
+                {
+                    "capture_id": "PRJ043_S01",
+                    "method": "soupx",
+                    "skipped": true,
+                    "skip_reason": "soupx_estimate_failed",
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": false
+                    },
+                    "estimate": {
+                        "message": "No plausible marker genes found.  Is the channel low complexity (see help)?  If not, reduce tfidfMin or soupQuantile",
+                        "notes": [
+                            
+                        ]
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 84031,
+                    "counts_after": null,
+                    "fraction_removed": null,
+                    "fraction_removed_per_cell": null,
+                    "entries_above_raw": null,
+                    "largest_excess": null,
+                    "is_integer": null,
+                    "top_removed_genes": [
+                        
+                    ],
+                    "warnings": [
+                        "soupx_estimate_failed"
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "method": "soupx",
+                    "skipped": true,
+                    "skip_reason": "soupx_estimate_failed",
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": false
+                    },
+                    "estimate": {
+                        "message": "No plausible marker genes found.  Is the channel low complexity (see help)?  If not, reduce tfidfMin or soupQuantile",
+                        "notes": [
+                            
+                        ]
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 85401,
+                    "counts_after": null,
+                    "fraction_removed": null,
+                    "fraction_removed_per_cell": null,
+                    "entries_above_raw": null,
+                    "largest_excess": null,
+                    "is_integer": null,
+                    "top_removed_genes": [
+                        
+                    ],
+                    "warnings": [
+                        "soupx_estimate_failed"
+                    ]
+                }
+            ],
+            [
+                "versions.yml:md5,1b8645d98f0bd6a9f17122ecfeccd7f4",
+                "versions.yml:md5,1b8645d98f0bd6a9f17122ecfeccd7f4"
+            ]
+        ],
+        "timestamp": "2026-12-27T19:36:55.824889873",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

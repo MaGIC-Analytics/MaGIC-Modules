@@ -1,0 +1,108 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_CELLBENDER (GPU)"
+    script "../main.nf"
+    process "SC_CELLBENDER"
+    config "./nextflow.config"
+
+    // Needs an NVIDIA GPU and Docker's GPU support. The root nf-test.config leaves every
+    // workstation.nf.test out unless MAGIC_VENDOR_TESTS is set, so public CI does not run it.
+    // On a machine with a GPU: MAGIC_VENDOR_TESTS=1 nf-test test --profile docker --tag gpu
+    tag "gpu"
+
+    def repo = System.getProperty('user.dir')
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def ingest = {
+        """
+        input[0] = [ [ id:'PRJ043_S01' ], file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out', checkIfExists: true), [], [], [] ]
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def bothObjects = "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true, failOnDuplicate: true)"
+
+    test("pbmc_tiny on the GPU - full training") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest() }
+            }
+        }
+        when {
+            params {
+                module_args       = '--expected-cells 200 --total-droplets-included 300 --low-count-threshold 1'
+                use_gpu           = true
+                container_options = '--network none --gpus all'
+            }
+            process { bothObjects }
+        }
+        then {
+            assert process.success
+            def s = json(process.out.summary[0][1])
+            def log = new File(process.out.log[0][1].toString()).text
+            assertAll(
+                { assert s.settings.device == 'gpu' && s.settings.cpu_threads == null && s.settings.epochs == 150 },
+                { assert log.contains('--cuda') && !log.contains('--cpu-threads') },
+                { assert s.cells == 200 && s.is_integer && s.warnings == [] },
+                { assert s.fraction_removed > 0.005 && s.fraction_removed < 0.05 },
+                { assert s.fraction_removed_per_cell.min >= 0 && s.fraction_removed_per_cell.max < 0.3 },
+                { assert process.out.report.size() == 1 }
+            )
+        }
+    }
+
+    test("use_gpu false with a GPU in the machine - the GPU stays hidden") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest() }
+            }
+        }
+        when {
+            params {
+                module_args       = '--epochs 5 --low-count-threshold 1'
+                use_gpu           = 'false'
+                container_options = '--network none --gpus all'
+            }
+            process { bothObjects }
+        }
+        then {
+            assert process.success
+            def output = new File(new File(process.out.summary[0][1].toString()).parentFile, '.command.out').text
+            assertAll(
+                { assert json(process.out.summary[0][1]).settings.device == 'cpu' },
+                { assert output.contains('Completed remove-background.') },
+                // CellBender's words when it sees a GPU it was not told to use
+                { assert !output.contains('CUDA is available') }
+            )
+        }
+    }
+
+    test("GPU memory runs out - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest() }
+            }
+        }
+        when {
+            params {
+                module_args       = '--epochs 5 --low-count-threshold 1'
+                use_gpu           = true
+                // PyTorch may take a thousandth of the GPU's memory
+                container_options = '--network none --gpus all -e PYTORCH_ALLOC_CONF=per_process_memory_fraction:0.001'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender ran out of GPU memory') }
+            )
+        }
+    }
+}

@@ -1,0 +1,225 @@
+{
+    "no called cells - an empty carrier, with and without an unfiltered object": {
+        "content": [
+            {
+                "capture_id": "PRJ042_S35",
+                "method": "decontx",
+                "skipped": true,
+                "skip_reason": "no_called_cells",
+                "seed": 42,
+                "settings": {
+                    "round_to_int": false,
+                    "max_iter": 500,
+                    "background": "unfiltered"
+                },
+                "estimate": null,
+                "cells": 0,
+                "genes": 9,
+                "counts_before": 0,
+                "counts_after": 0,
+                "fraction_removed": null,
+                "fraction_removed_per_cell": null,
+                "entries_above_raw": 0,
+                "largest_excess": 0,
+                "is_integer": true,
+                "top_removed_genes": [
+                    
+                ],
+                "warnings": [
+                    "no_called_cells"
+                ]
+            },
+            [
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c",
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c"
+            ]
+        ],
+        "timestamp": "2026-12-27T19:36:34.595687433",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.denoised.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.ambient_summary.json:md5,34427c233ef7e659949ff03b51200744"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c"
+                ],
+                "denoised": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.denoised.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.ambient_summary.json:md5,34427c233ef7e659949ff03b51200744"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-27T19:36:43.885890227",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "pbmc_tiny - with and without the background, rounded or not": {
+        "content": [
+            [
+                {
+                    "capture_id": "PRJ043_S01",
+                    "method": "decontx",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": false,
+                        "max_iter": 500,
+                        "background": "unfiltered"
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 84031,
+                    "is_integer": false,
+                    "warnings": [
+                        
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S01",
+                    "method": "decontx",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": false,
+                        "max_iter": 500,
+                        "background": "none"
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 84031,
+                    "is_integer": false,
+                    "warnings": [
+                        
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S01",
+                    "method": "decontx",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": true,
+                        "max_iter": 500,
+                        "background": "unfiltered"
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 84031,
+                    "is_integer": true,
+                    "warnings": [
+                        
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "method": "decontx",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": false,
+                        "max_iter": 500,
+                        "background": "unfiltered"
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 85401,
+                    "is_integer": false,
+                    "warnings": [
+                        
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "method": "decontx",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": false,
+                        "max_iter": 500,
+                        "background": "none"
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 85401,
+                    "is_integer": false,
+                    "warnings": [
+                        
+                    ]
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "method": "decontx",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "settings": {
+                        "round_to_int": true,
+                        "max_iter": 500,
+                        "background": "unfiltered"
+                    },
+                    "cells": 200,
+                    "genes": 112,
+                    "counts_before": 85401,
+                    "is_integer": true,
+                    "warnings": [
+                        
+                    ]
+                }
+            ],
+            [
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c",
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c",
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c",
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c",
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c",
+                "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c"
+            ]
+        ],
+        "timestamp": "2026-12-27T19:35:55.746593953",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

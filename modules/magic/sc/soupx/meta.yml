@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_soupx"
+description: |
+  Ambient RNA of one capture estimated and removed with SoupX. The ambient profile comes from the
+  unfiltered object of `sc/ingest`, the contamination fraction from SoupX's `autoEstCont` at its
+  defaults, on a quick clustering of the called cells made by the module (log-normalised counts,
+  30 principal components of the 2,000 most variable genes, Louvain communities of the shared
+  nearest-neighbour graph with 20 neighbours). The module writes a carrier,
+  `<prefix>.denoised.h5ad`: the denoised counts (CSR, in `X`) of the called cells with the barcodes
+  and genes of the filtered object in its order, and nothing else. The input objects are only read.
+
+  `<prefix>.ambient_summary.json` has the same keys for `sc/cellbender`, `sc/soupx` and
+  `sc/decontx`: `capture_id`, `method`, `skipped`, `skip_reason`, `seed`, `settings` (every option
+  as used), `estimate` (figures of the method), `cells`, `genes`, `counts_before`, `counts_after`,
+  `fraction_removed`, `fraction_removed_per_cell` (`min`, `median`, `max` over the cells with
+  counts), `entries_above_raw` and `largest_excess` (entries of the carrier above their raw count),
+  `is_integer` (measured on the matrix of the carrier; true for an empty one, null without a
+  carrier), `top_removed_genes` (the 20 genes that lost most counts) and `warnings`.
+
+  A capture without called cells runs no model: the carrier has no rows and the genes of the
+  filtered object, and the summary says `"skipped": true`, `"skip_reason": "no_called_cells"` with
+  the warning `no_called_cells`; the task ends with status 0.
+
+  When SoupX cannot estimate the contamination fraction (for example "No plausible marker genes
+  found", or a fraction it holds for implausibly high), no carrier is written and the task ends with status 0: the
+  summary has `"skipped": true`, `"skip_reason": "soupx_estimate_failed"`, the warning of that name
+  and SoupX's words in `estimate.message`. SoupX's own warnings are in `estimate.notes`.
+
+  Options (`ext.args`): `--seed` (42; clustering and rounding) and `--round_to_int` (`false`: the
+  counts are fractional; `true`: SoupX's random rounding to whole numbers). The task stops with a
+  sentence when there is no unfiltered object.
+keywords:
+  - single-cell
+  - scrna-seq
+  - ambient rna
+  - soupx
+  - h5ad
+tools:
+  - "SoupX":
+      description: "Estimation and removal of cell-free mRNA contamination in droplet-based single-cell data"
+      homepage: "https://github.com/constantAmateur/SoupX"
+      documentation: "https://rawcdn.githack.com/constantAmateur/SoupX/204b602418df12e9fdb4b68775a8b486c6504fe4/inst/doc/pbmcTutorial.html"
+      tool_dev_url: "https://github.com/constantAmateur/SoupX"
+      doi: "10.1093/gigascience/giaa151"
+      licence: ["GPL-2.0-only"]
+      identifier: ""
+  - "anndataR":
+      description: "AnnData objects in R, read from and written to .h5ad"
+      homepage: "https://anndataR.scverse.org"
+      documentation: "https://anndataR.scverse.org"
+      tool_dev_url: "https://github.com/scverse/anndataR"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only
+    - filtered:
+        type: file
+        description: |
+          The filtered object of `sc/ingest`: the called cells with their counts in
+          `layers["raw_counts"]`
+        pattern: "*.filtered.h5ad"
+    - unfiltered:
+        type: file
+        description: |
+          The unfiltered object of `sc/ingest`: every barcode with counts, the called cells included.
+          Required (`[]` only for a capture without called cells)
+        pattern: "*.unfiltered.h5ad"
+output:
+  denoised:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.denoised.h5ad":
+          type: file
+          description: |
+            The carrier: the denoised counts of the called cells in `X`, gzip-compressed (absent
+            when the estimate failed)
+          pattern: "*.denoised.h5ad"
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.ambient_summary.json":
+          type: file
+          description: Method, seed, settings, cells, removed counts and warnings of the capture
+          pattern: "*.ambient_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

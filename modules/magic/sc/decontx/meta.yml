@@ -1,0 +1,107 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_decontx"
+description: |
+  Ambient RNA of one capture estimated and removed with `decontX` of celda. The ambient profile
+  comes from the barcodes of the unfiltered object of `sc/ingest` that are not called cells; without
+  an unfiltered object decontX derives it from the cells themselves. The module writes a carrier,
+  `<prefix>.denoised.h5ad`: the denoised counts (CSR, in `X`) of the called cells with the barcodes
+  and genes of the filtered object in its order, and nothing else. The input objects are only read.
+
+  `<prefix>.ambient_summary.json` has the same keys for `sc/cellbender`, `sc/soupx` and
+  `sc/decontx`: `capture_id`, `method`, `skipped`, `skip_reason`, `seed`, `settings` (every option
+  as used), `estimate` (figures of the method), `cells`, `genes`, `counts_before`, `counts_after`,
+  `fraction_removed`, `fraction_removed_per_cell` (`min`, `median`, `max` over the cells with
+  counts), `entries_above_raw` and `largest_excess` (entries of the carrier above their raw count),
+  `is_integer` (measured on the matrix of the carrier; true for an empty one, null without a
+  carrier), `top_removed_genes` (the 20 genes that lost most counts) and `warnings`.
+
+  A capture without called cells runs no model: the carrier has no rows and the genes of the
+  filtered object, and the summary says `"skipped": true`, `"skip_reason": "no_called_cells"` with
+  the warning `no_called_cells`; the task ends with status 0.
+
+  When decontX fails on a capture (it needs at least 15 called cells with counts), no carrier is
+  written and the task ends with status 0: the summary has `"skipped": true`, `"skip_reason":
+  "decontx_estimate_failed"`, the warning of that name and decontX's words in `estimate.message`.
+  The warning `no_background_barcodes` says that the unfiltered object holds the called cells only,
+  so that it gave no background.
+
+  Options (`ext.args`): `--seed` (42; embedding, start values and rounding), `--round_to_int`
+  (`false`: the counts are fractional; `true`: each is rounded up with the probability of its
+  fraction, otherwise down) and `--max_iter` (500).
+keywords:
+  - single-cell
+  - scrna-seq
+  - ambient rna
+  - decontx
+  - h5ad
+tools:
+  - "celda":
+      description: "Bayesian models for single-cell data, with decontX for ambient RNA"
+      homepage: "https://bioconductor.org/packages/celda"
+      documentation: "https://bioconductor.org/packages/release/bioc/vignettes/celda/inst/doc/decontX.html"
+      tool_dev_url: "https://github.com/campbio/celda"
+      doi: "10.1186/s13059-020-1950-6"
+      licence: ["MIT"]
+      identifier: ""
+  - "anndataR":
+      description: "AnnData objects in R, read from and written to .h5ad"
+      homepage: "https://anndataR.scverse.org"
+      documentation: "https://anndataR.scverse.org"
+      tool_dev_url: "https://github.com/scverse/anndataR"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only
+    - filtered:
+        type: file
+        description: |
+          The filtered object of `sc/ingest`: the called cells with their counts in
+          `layers["raw_counts"]`
+        pattern: "*.filtered.h5ad"
+    - unfiltered:
+        type: file
+        description: |
+          Optional (`[]`): the unfiltered object of `sc/ingest`: every barcode with counts, the called
+          cells included
+        pattern: "*.unfiltered.h5ad"
+output:
+  denoised:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.denoised.h5ad":
+          type: file
+          description: |
+            The carrier: the denoised counts of the called cells in `X`, gzip-compressed (absent
+            when decontX failed)
+          pattern: "*.denoised.h5ad"
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.ambient_summary.json":
+          type: file
+          description: Method, seed, settings, cells, removed counts and warnings of the capture
+          pattern: "*.ambient_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"
