@@ -13,7 +13,9 @@
 # are written with gzip compression.
 #
 # Options (ext.args): --source (cellranger, starsolo, 10x_h5, 10x_mtx, h5ad, counts_tsv),
-# --species (human, mouse, other), --chemistry (the declared chemistry; default unknown).
+# --species (human, mouse, other), --chemistry (the declared chemistry; default unknown),
+# --min-valid-barcodes (starsolo only: the lowest fraction of reads with a barcode of the
+# whitelist, 0 to 1; default 0.5, 0 turns the check off; the task ends with status 65 below it).
 #
 # Template rule: this file holds no dollar sign and no backslash (chr() gives tab and newline).
 
@@ -32,6 +34,7 @@ import gzip
 import hashlib
 import importlib.metadata
 import json
+import math
 import platform
 import re
 import shlex
@@ -84,11 +87,13 @@ VELOCYTO_LAYERS = ("spliced", "unspliced", "ambiguous")
 
 
 class InputError(Exception):
-    pass
+    def __init__(self, text, status=1):
+        super().__init__(text)
+        self.status = status
 
 
-def fail(text):
-    raise InputError(text)
+def fail(text, status=1):
+    raise InputError(text, status)
 
 
 def listed(items, limit=5):
@@ -354,8 +359,8 @@ def keys_are_ids(keys, table_ids):
 # --------------------------------------------------------------------------------- .h5ad
 def read_h5ad_counts(path, label, table_ids):
     """The counts of an AnnData file: layers["raw_counts"], else layers["counts"], else X; when
-    neither layer exists and X does not hold counts, raw.X with the features of raw.var (the
-    object is often cut to its variable genes while raw holds every gene)."""
+    neither layer exists and X is absent or does not hold counts, raw.X with the features of
+    raw.var (the object is often cut to its variable genes while raw holds every gene)."""
     if os.path.isdir(path):
         fail(f"{label} ({name_of(path)}) is a folder, not an .h5ad file")
     if not h5py.is_hdf5(path):
@@ -373,19 +378,20 @@ def read_h5ad_counts(path, label, table_ids):
         where, matrix = 'layers["raw_counts"]', adata.layers["raw_counts"]
     elif "counts" in adata.layers:
         where, matrix = 'layers["counts"]', adata.layers["counts"]
-    elif adata.X is not None:
+    else:
         where, matrix = "X", adata.X
-        problem = count_problem(sp.csr_matrix(matrix).data)
+        problem = "X is absent"
+        if matrix is not None:
+            problem = count_problem(sp.csr_matrix(matrix).data)
+            problem = problem and f"X holds {problem}"
         if problem:
             raw_problem = count_problem(sp.csr_matrix(adata.raw.X).data) if adata.raw is not None else None
             if adata.raw is None or raw_problem:
                 fail(
                     f"{label} ({name_of(path)}) holds no counts: it has no layer raw_counts and no layer counts, "
-                    f"X holds {problem}, and " + (f"raw.X holds {raw_problem}" if raw_problem else "it has no raw.X")
+                    f"{problem}, and " + (f"raw.X holds {raw_problem}" if raw_problem else "it has no raw.X")
                 )
             where, matrix, var = "raw.X", adata.raw.X, adata.raw.var
-    else:
-        fail(f"{label} ({name_of(path)}) has no X and no layer raw_counts or counts")
     counts = as_counts(matrix, f"{label} ({name_of(path)}, {where})")
     columns = {str(c).lower(): c for c in var.columns}
     index = [str(v) for v in var.index]
@@ -568,10 +574,14 @@ def snake(name):
     return s.strip("_")
 
 
+def finite(text):
+    """The number of a text, or None when it is not finite (STAR writes nan, -nan and -inf)."""
+    n = float(text)
+    return n if math.isfinite(n) else None
+
+
 def number(value):
     t = value.strip().replace(",", "")
-    if t.lower() in ("nan", "inf", "-inf", "+inf"):
-        return None
     scale = 1.0
     if t.endswith("%"):
         t, scale = t[:-1], 0.01
@@ -581,30 +591,64 @@ def number(value):
     except ValueError:
         pass
     try:
-        return float(t) * scale
+        n = finite(t)
+        return None if n is None else n * scale
     except ValueError:
         return value
 
 
-def read_starsolo(path, table_ids):
+def check_valid_barcodes(alignment, floor, chemistry):
+    """Stop with status 65 when too few reads have a barcode of the whitelist: the declared
+    chemistry or the whitelist is wrong. A library without reads has no such figure."""
+    valid = alignment.get("reads_with_valid_barcodes")
+    if alignment.get("number_of_reads") == 0 or not isinstance(valid, (int, float)):
+        return
+    if valid < floor:
+        fail(
+            f"only {100 * valid:.6g}% of the reads have a barcode of the whitelist for the declared chemistry {chemistry} "
+            f"(at least {100 * floor:.6g}% expected); check the chemistry column and the whitelist.",
+            status=65,
+        )
+
+
+def read_starsolo(path, table_ids, floor, chemistry):
     """The called cells of GeneFull_Ex50pAS/filtered and nothing else; GeneFull_Ex50pAS/raw for
     every barcode; Gene and Velocyto from their raw/ folders, subset to the called barcodes by
     barcode ID. Each feature of Solo.out is cell-filtered on its own, so no other filtered
-    folder is read."""
+    folder is read. STARsolo writes no filtered folder when it calls no cell."""
     solo = solo_folder(path)
     counts_dir = os.path.join(solo, STARSOLO_COUNTS)
-    for part in ("filtered", "raw"):
-        if not os.path.isdir(os.path.join(counts_dir, part)):
-            fail(f"the STARsolo output has no {STARSOLO_COUNTS}/{part} folder")
-    called = read_mtx_folder(os.path.join(counts_dir, "filtered"), f"Solo.out/{STARSOLO_COUNTS}/filtered", table_ids)
+    if not os.path.isdir(os.path.join(counts_dir, "raw")):
+        fail(f"the STARsolo output has no {STARSOLO_COUNTS}/raw folder")
+    warnings = []
+    summary = gz_or_plain(counts_dir, "Summary.csv", f"Solo.out/{STARSOLO_COUNTS}")
+    alignment, cells = summary_csv(summary) if summary else ({}, {})
+    if summary:
+        # before anything is said about cells: a wrong whitelist gives an empty capture as well
+        check_valid_barcodes(alignment, floor, chemistry)
+    else:
+        warnings.append("starsolo_summary_absent")
     raw = read_mtx_folder(os.path.join(counts_dir, "raw"), f"Solo.out/{STARSOLO_COUNTS}/raw", table_ids)
+    filtered_dir = os.path.join(counts_dir, "filtered")
+    if os.path.isdir(filtered_dir):
+        called = read_mtx_folder(filtered_dir, f"Solo.out/{STARSOLO_COUNTS}/filtered", table_ids)
+    else:
+        # no cell called; the summary then counts 0 cells, and has no such line when STARsolo
+        # ran without a cell filter
+        if summary and cells.get("estimated_number_of_cells") != 0:
+            found = cells.get("estimated_number_of_cells")
+            fail(
+                f"the STARsolo output has no {STARSOLO_COUNTS}/filtered folder, but its Summary.csv "
+                + (f"counts {found} cells" if found is not None else "has no number of cells, as when STARsolo runs without a cell filter")
+            )
+        none = sp.csr_matrix((0, len(raw.keys())), dtype=np.int32)
+        called = Counts(none, [], raw.ids, raw.names, raw.types, f"Solo.out/{STARSOLO_COUNTS}/raw")
     if called.keys() != raw.keys():
         fail(f"Solo.out/{STARSOLO_COUNTS}: the features of filtered/ and raw/ differ")
     rows = rows_of(raw, called.barcodes, f"Solo.out/{STARSOLO_COUNTS}/raw")
     if (raw.matrix[rows] != called.matrix).nnz:
         fail(f"Solo.out/{STARSOLO_COUNTS}: the filtered matrix is not the raw matrix on its barcodes")
     layers = collections.OrderedDict()
-    warnings = []
     gene_dir = os.path.join(solo, "Gene", "raw")
     if os.path.isdir(gene_dir):
         gene = read_mtx_folder(gene_dir, "Solo.out/Gene/raw", table_ids)
@@ -624,8 +668,6 @@ def read_starsolo(path, table_ids):
             layers[layer] = counts.matrix[rows_of(counts, called.barcodes, f"Solo.out/Velocyto/raw {layer}")]
     else:
         warnings.append("starsolo_feature_absent:Velocyto")
-    summary = os.path.join(counts_dir, "Summary.csv")
-    alignment, cells = summary_csv(summary) if os.path.exists(summary) else ({}, {})
     return called, raw, layers, alignment, cells, warnings
 
 
@@ -926,10 +968,11 @@ def parse_args():
     parser.add_argument("--source", required=True)
     parser.add_argument("--species", required=True)
     parser.add_argument("--chemistry", default=None)
+    parser.add_argument("--min-valid-barcodes", default="0.5")
     try:
         args, unknown = parser.parse_known_args(shlex.split(ARGS_TEXT))
     except SystemExit:
-        fail("ext.args must give --source and --species (and may give --chemistry)")
+        fail("ext.args must give --source and --species (and may give --chemistry and --min-valid-barcodes)")
     if unknown:
         fail(f"ext.args holds an unknown option or value: {' '.join(unknown)}")
     if args.source in LATER_SOURCES:
@@ -940,6 +983,13 @@ def parse_args():
         fail(f"--species must be one of {', '.join(SPECIES)}, not '{args.species}'")
     if args.chemistry is not None and args.chemistry not in CHEMISTRIES:
         fail(f"--chemistry must be one of {', '.join(CHEMISTRIES)}, not '{args.chemistry}'")
+    try:
+        floor = float(args.min_valid_barcodes)
+    except ValueError:
+        floor = None
+    if floor is None or not 0 <= floor <= 1:
+        fail(f"--min-valid-barcodes must be a number from 0 to 1, not '{args.min_valid_barcodes}'")
+    args.min_valid_barcodes = floor
     return args
 
 
@@ -966,7 +1016,9 @@ def main():
     if metrics_path:
         try:
             with open(metrics_path, encoding="utf-8") as handle:
-                given = json.load(handle, object_pairs_hook=collections.OrderedDict)
+                given = json.load(
+                    handle, object_pairs_hook=collections.OrderedDict, parse_float=finite, parse_constant=lambda _name: None
+                )
         except (OSError, ValueError) as error:
             fail(f"the source metrics ({name_of(metrics_path)}) are not a JSON file: {error}")
         if not isinstance(given, dict):
@@ -975,6 +1027,10 @@ def main():
             fail(f"the source metrics belong to capture {given.get('capture_id')}, not {CAPTURE}")
         if given.get("source") not in (None, source):
             fail(f"the source metrics were written by source {given.get('source')}, not {source}")
+    declared_given = given.get("chemistry_declared")
+    if args.chemistry and declared_given and args.chemistry != declared_given:
+        fail(f"--chemistry {args.chemistry} differs from the chemistry {declared_given} that the source metrics declare")
+    declared = args.chemistry or declared_given or "unknown"
 
     warnings = []
     layers = collections.OrderedDict()
@@ -986,7 +1042,9 @@ def main():
     if source == "starsolo":
         if raw_path:
             fail("the raw matrix of a STARsolo capture is read from its Solo.out folder; no raw matrix input is given")
-        called, raw, layers, solo_alignment, solo_cells, solo_warnings = read_starsolo(matrix_path, table_ids)
+        called, raw, layers, solo_alignment, solo_cells, solo_warnings = read_starsolo(
+            matrix_path, table_ids, args.min_valid_barcodes, declared
+        )
         alignment = alignment or solo_alignment
         cell_calling = cell_calling or solo_cells
         warnings.extend(solo_warnings)
@@ -1061,10 +1119,6 @@ def main():
             layers[layer] = counts.matrix[rows][:, columns]
 
     detected = given.get("chemistry_detected")
-    declared_given = given.get("chemistry_declared")
-    if args.chemistry and declared_given and args.chemistry != declared_given:
-        fail(f"--chemistry {args.chemistry} differs from the chemistry {declared_given} that the source metrics declare")
-    declared = args.chemistry or declared_given or "unknown"
     description = given.get("chemistry_description", description)
     if detected is None and description:
         detected = detected_from_description(description)
@@ -1118,6 +1172,9 @@ def main():
     for key, value in given.items():
         if key not in metrics and key not in ("alignment", "cell_calling"):
             metrics[key] = value
+    if source == "starsolo":
+        metrics["min_valid_barcodes"] = args.min_valid_barcodes
+    metrics.setdefault("min_valid_barcodes", None)
     metrics["alignment"] = alignment
     metrics["cell_calling"] = cell_calling
     metrics["barcodes"] = unfiltered.n_obs if unfiltered is not None else None
@@ -1136,7 +1193,7 @@ def main():
     metrics.update(notes)
     metrics["warnings"] = warnings
     with open(f"{PREFIX}.metrics.json", "w", encoding="utf-8") as out:
-        json.dump(metrics, out, indent=2)
+        json.dump(metrics, out, indent=2, allow_nan=False)
         out.write(NL)
 
     for warning in warnings:
@@ -1164,4 +1221,4 @@ if __name__ == "__main__":
         main()
     except InputError as error:
         print(f"ERROR: Capture {CAPTURE}: {error}", file=sys.stderr)
-        sys.exit(1)
+        sys.exit(error.status)

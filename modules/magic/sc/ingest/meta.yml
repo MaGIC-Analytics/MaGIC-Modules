@@ -13,8 +13,8 @@ description: |
   Ranger 2, with an optional raw `.h5`), `10x_mtx` (an MTX folder holding exactly one set of
   `matrix.mtx`, `barcodes.tsv` and `features.tsv` or `genes.tsv` with any common file-name
   prefix, each gzipped or not), `h5ad` (counts from `layers["raw_counts"]`, else
-  `layers["counts"]`, else `X`; when neither layer exists and `X` does not hold counts, from
-  `.raw.X` with the features of `.raw.var`, never those of `var`; counts are finite,
+  `layers["counts"]`, else `X`; when neither layer exists and `X` is absent or does not hold
+  counts, from `.raw.X` with the features of `.raw.var`, never those of `var`; counts are finite,
   non-negative whole numbers, or the task stops) and `counts_tsv` (a feature-by-cell
   table, `.tsv` or `.csv`, gzipped or not: a header with the feature column's name and the
   barcodes; a first header `gene_id` (or `gene_ids`, `feature_id`, `ensembl_id`, `id`) followed
@@ -72,6 +72,20 @@ description: |
   suffix while the called ones carry several (`-1`, `-2`), and when a called barcode occurs more
   than once after the prefix is removed (a file of several samples).
 
+  Valid barcodes of a STARsolo capture: with `--min-valid-barcodes` (0 to 1, default 0.5; 0
+  turns the check off) the task ends with exit status 65 when `Reads With Valid Barcodes` of
+  `GeneFull_Ex50pAS/Summary.csv` is below the floor, which a wrong chemistry or whitelist
+  gives. The check comes before anything is said about cells, and is left out for a library
+  without reads or without a finite figure, and, with the warning `starsolo_summary_absent`,
+  for a `Solo.out` without `Summary.csv`. Every source accepts the option; only `starsolo` uses
+  it. `metrics.json` holds the floor as `min_valid_barcodes` (null for the delivered formats;
+  for `cellranger` the value of the source metrics, if any).
+
+  STARsolo writes no `GeneFull_Ex50pAS/filtered/` when it calls no cell: a missing folder
+  beside `raw/` is a capture without called cells when `Summary.csv` counts 0 cells (or is
+  absent). When it counts cells, or has no number of cells because STARsolo ran without a cell
+  filter, the task stops, as it does without `raw/`.
+
   A capture without called cells gives a filtered object of no rows (and the unfiltered one),
   with the warning `no_called_cells`. A count table needs at least one barcode column. Both
   objects are written with gzip compression.
@@ -86,8 +100,9 @@ description: |
   `barcodes_in_source`, `barcodes_without_counts_left_out`, `cells`, `total_counts`,
   `median_counts_per_cell`, `median_genes_per_cell`, `features_by_type`, `features_rna`,
   `features_left_out`, the annotation counts, `layers`, `gene_table` and `warnings`.
+  Figures that are not finite (`nan`, `-nan`) are null.
   `ext.args`: `--source` and `--species` (both required), `--chemistry` (the declared
-  chemistry). Deterministic; no randomness.
+  chemistry), `--min-valid-barcodes`. Deterministic; no randomness.
 keywords:
   - single-cell
   - scrna-seq

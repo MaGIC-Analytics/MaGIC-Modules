@@ -247,6 +247,7 @@ nextflow_process {
                 { assert m.source == 'cellranger' && m.cellranger_version == '11.0.0' },
                 { assert m.chemistry_declared == 'auto' && m.chemistry_detected == '10x_3p' && m.chemistry_description == "Single Cell 3' v3 (polyA)" },
                 { assert m.alignment.number_of_reads == 128061 && m.cell_calling.cells == 200 },
+                { assert m.containsKey('min_valid_barcodes') && m.min_valid_barcodes == null },
                 { assert m.cells == 200 && m.barcodes == 2000 && m.features_by_type == ['Gene Expression': 112] },
                 { assert f.uns_magic.chemistry_detected == '10x_3p' },
                 { assert readInR(unfiltered) == ['2000', '112', value(process.out.summary[0][1], 'unfiltered', 'sum:raw_counts'), 'raw_counts'] },
@@ -553,14 +554,15 @@ nextflow_process {
         }
     }
 
-    test("h5ad - counts from raw when X is normalised and cut to fewer genes") {
+    test("starsolo - a gzipped Solo.out gives the objects of the plain one") {
         when {
-            params {
-                module_args = '--source h5ad --species human'
-            }
             process {
                 """
-                input[0] = [ [ id:'PRJ042_S31' ], file("${moduleTestDir}/fixtures/h5ad_raw/PRJ042_S31.raw_counts.h5ad", checkIfExists: true), [], [], [] ]
+                def args = '--source starsolo --species human --chemistry 10x_3p_v3'
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S33_plain', args:args ], file("${moduleTestDir}/fixtures/starsolo_own_filtering/Solo.out", checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S33_gzipped', args:args ], file("${moduleTestDir}/fixtures/starsolo_cases/gzipped/Solo.out", checkIfExists: true), [], [], [] ]
+                )
                 input[1] = []
                 input[2] = []
                 input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
@@ -569,11 +571,180 @@ nextflow_process {
         }
         then {
             assert process.success
-            def h5ad = process.out.filtered[0][1]
-            def f = describe(h5ad)
-            def m = json(process.out.metrics[0][1])
+            def s = byId(process.out.summary)
+            def m = byId(process.out.metrics).collectEntries { id, x -> [id, json(x)] }
+            def files = []
+            new File(fixtures + '/starsolo_cases/gzipped/Solo.out').eachFileRecurse { f -> if (f.isFile()) files << f.name }
             assertAll(
-                { assert m.h5ad_counts_from == 'raw.X' },
+                { assert files.every { f -> f == 'Summary.csv' || f.endsWith('.gz') } },
+                { assert lines(s['PRJ042_S33_gzipped']) == lines(s['PRJ042_S33_plain']) },
+                { assert value(s['PRJ042_S33_gzipped'], 'filtered', 'layers') == 'ambiguous,exonic_counts,raw_counts,spliced,unspliced' },
+                { assert m.values().every { x -> x.min_valid_barcodes == 0.5 && x.warnings == [] } }
+            )
+        }
+    }
+
+    test("starsolo - no filtered folder: no called cells, and a library without reads") {
+        when {
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures/starsolo_cases"
+                def args = '--source starsolo --species human --chemistry 10x_3p_v3'
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S35_no_cells', args:args ], file(d + '/no_called_cells/Solo.out', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S35_no_reads', args:args ], file(d + '/no_reads/Solo.out', checkIfExists: true), [], [], [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def f = byId(process.out.filtered).collectEntries { id, x -> [id, describe(x)] }
+            def u = byId(process.out.unfiltered).collectEntries { id, x -> [id, describe(x)] }
+            def m = byId(process.out.metrics).collectEntries { id, x -> [id, json(x)] }
+            def ids = ['PHG0001', 'PHG0002', 'PHG0003', 'PHG0004', 'PHG0005', 'PHG0006', 'PHG0007', 'PHG0008', 'PHTG0001']
+            assertAll(
+                { assert !new File(fixtures + '/starsolo_cases/no_called_cells/Solo.out/GeneFull_Ex50pAS/filtered').exists() },
+                { assert f.size() == 2 && f.values().every { o -> o.n_obs == 0 && o.var_names == ids } },
+                { assert f.values().every { o -> o.layers.keySet() == ['raw_counts', 'exonic_counts', 'spliced', 'unspliced', 'ambiguous'] as Set } },
+                { assert u['PRJ042_S35_no_cells'].n_obs == 6 && u['PRJ042_S35_no_reads'].n_obs == 0 },
+                { assert m.values().every { x -> x.cells == 0 && x.warnings == ['no_called_cells'] && x.min_valid_barcodes == 0.5 } },
+                // STAR writes nan and -nan for a library without reads: null in the JSON
+                { assert m['PRJ042_S35_no_reads'].alignment.number_of_reads == 0 },
+                { assert m['PRJ042_S35_no_reads'].alignment.containsKey('reads_with_valid_barcodes') && m['PRJ042_S35_no_reads'].alignment.reads_with_valid_barcodes == null },
+                { assert m['PRJ042_S35_no_reads'].alignment.containsKey('sequencing_saturation') && m['PRJ042_S35_no_reads'].alignment.sequencing_saturation == null },
+                { assert process.out.metrics.every { x -> !(new File(x[1].toString()).text =~ /NaN|Infinity/) } },
+                { assert snapshot(summaries(process), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("starsolo - valid barcodes below the floor end with status 65") {
+        when {
+            params {
+                module_args = '--source starsolo --species human --chemistry 10x_3p_v3'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S33' ], file("${moduleTestDir}/fixtures/starsolo_cases/low_valid_barcodes/Solo.out", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('terminated with an error exit status (65)') },
+                { assert failureText(process).contains('Capture PRJ042_S33: only 8.47% of the reads have a barcode of the whitelist for the declared chemistry 10x_3p_v3 (at least 50% expected); check the chemistry column and the whitelist.') }
+            )
+        }
+    }
+
+    test("starsolo - a wrong whitelist ends with status 65, not as an empty capture") {
+        when {
+            params {
+                module_args = '--source starsolo --species human --chemistry 10x_3p_v3'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S33' ], file("${moduleTestDir}/fixtures/starsolo_cases/wrong_whitelist/Solo.out", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('terminated with an error exit status (65)') },
+                { assert failureText(process).contains('Capture PRJ042_S33: only 0% of the reads have a barcode of the whitelist for the declared chemistry 10x_3p_v3 (at least 50% expected)') }
+            )
+        }
+    }
+
+    test("starsolo - no filtered folder of a run without a cell filter stops the task") {
+        when {
+            params {
+                module_args = '--source starsolo --species human --chemistry 10x_3p_v3'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S33' ], file("${moduleTestDir}/fixtures/starsolo_cases/no_cell_filter/Solo.out", checkIfExists: true), [], [], [] ]
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('Capture PRJ042_S33: the STARsolo output has no GeneFull_Ex50pAS/filtered folder, but its Summary.csv has no number of cells') }
+            )
+        }
+    }
+
+    test("starsolo - floor turned off, and a Solo.out without Summary.csv") {
+        when {
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures"
+                def args = '--source starsolo --species human --chemistry 10x_3p_v3'
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S33_no_floor', args:args + ' --min-valid-barcodes 0' ], file(d + '/starsolo_cases/low_valid_barcodes/Solo.out', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S35_no_summary', args:args ], file(d + '/no_called_cells/Solo.out', checkIfExists: true), [], [], [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def m = byId(process.out.metrics).collectEntries { id, x -> [id, json(x)] }
+            assertAll(
+                { assert m['PRJ042_S33_no_floor'].min_valid_barcodes == 0 && m['PRJ042_S33_no_floor'].cells == 8 },
+                { assert m['PRJ042_S33_no_floor'].alignment.reads_with_valid_barcodes == 0.0847 && m['PRJ042_S33_no_floor'].warnings == [] },
+                { assert m['PRJ042_S35_no_summary'].warnings == ['starsolo_summary_absent', 'no_called_cells'] }
+            )
+        }
+    }
+
+    test("h5ad - counts from raw when X is normalised or absent") {
+        when {
+            params {
+                module_args = '--source h5ad --species human'
+            }
+            process {
+                """
+                def d = "${moduleTestDir}/fixtures/h5ad_raw"
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S31' ], file(d + '/PRJ042_S31.raw_counts.h5ad', checkIfExists: true), [], [], [] ],
+                    [ [ id:'PRJ042_S31_no_x' ], file(d + '/PRJ042_S31.raw_counts_no_x.h5ad', checkIfExists: true), [], [], [] ]
+                )
+                input[1] = []
+                input[2] = []
+                input[3] = file("${moduleDir}/assets/feature_name_rules.tsv", checkIfExists: true)
+                """
+            }
+        }
+        then {
+            assert process.success
+            def objects = byId(process.out.filtered)
+            def h5ad = objects['PRJ042_S31']
+            def f = describe(h5ad)
+            def s = byId(process.out.summary)
+            assertAll(
+                { assert objects.size() == 2 && process.out.metrics.every { x -> json(x[1]).h5ad_counts_from == 'raw.X' } },
+                { assert lines(s['PRJ042_S31_no_x']) == lines(s['PRJ042_S31']) },
                 // the nine genes of raw under the symbols of raw.var, not the four of X
                 { assert f.var_names == ['PHG0001', 'PHG0002', 'PHG0003', 'PHG0004', 'PHG0005', 'PHG0006', 'PHG0007', 'PHG0008', 'PHTG0001'] },
                 { assert f.var.gene_symbol == ['GENE1', 'GENE2', 'GENE3', 'GENE4', 'GENE5', 'GENE6', 'MT-GENE7', 'MT-GENE8', 'TRANSGENE1'] },

@@ -26,6 +26,7 @@ OWNED = [
     "same_counts", "velocity", "symbol_only_repeated.counts.tsv", "duplicate_ids.counts.tsv",
     "starsolo_own_filtering", "starsolo_gene_order", "placeholder_genes", "h5ad_raw",
     "velocyto_barcodes", "no_called_cells", "two_genomes.legacy.h5", "mouse_symbols.counts.tsv",
+    "starsolo_cases",
 ]
 
 # the nine features of the placeholder matrices of magic-testdata (scrnaseq/pipeline): the
@@ -171,7 +172,8 @@ def same_counts():
 def h5ad_raw(cells, genes):
     """The capture of same_counts() as an .h5ad without a counts layer, its log-normalised X cut
     to four genes in another order under other symbols, the nine genes in raw: once with the
-    counts in raw.X, once with the normalised values there as well."""
+    counts in raw.X, once with the normalised values there as well, and once with the counts in
+    raw.X and no X at all."""
     out = HERE / "h5ad_raw"
     out.mkdir()
     normalised = np.log1p(genes / genes.sum(axis=1, keepdims=True) * 1e4).astype(np.float32)
@@ -185,6 +187,9 @@ def h5ad_raw(cells, genes):
         )
         adata.raw = anndata.AnnData(X=sp.csr_matrix(values), obs=adata.obs.copy(), var=var.copy())
         adata.write_h5ad(out / f"PRJ042_S31.raw_{name}.h5ad")
+        if name == "counts":
+            adata.X = None
+            adata.write_h5ad(out / "PRJ042_S31.raw_counts_no_x.h5ad")
 
 
 def velocity(cells, genes_matrix):
@@ -298,11 +303,14 @@ def tables():
         write_legacy_h5(HERE / "two_genomes.legacy.h5", cells, GENES, matrix, genome=genome, mode=mode)
 
 
-def solo_out(root, order_gene=False):
+def solo_out(root, order_gene=False, gz=False, valid="0.98"):
     """A Solo.out folder whose features are cell-filtered each on its own: Gene/filtered holds
     other barcodes than GeneFull_Ex50pAS/filtered, Velocyto has no filtered folder, and the raw
-    barcodes of Gene and Velocyto are in another order than those of GeneFull_Ex50pAS."""
+    barcodes of Gene and Velocyto are in another order than those of GeneFull_Ex50pAS. gz gives
+    the files a pipeline step that compresses STARsolo's output leaves; valid is the summary's
+    fraction of reads with a valid barcode."""
     solo = root / "Solo.out"
+    ext = ".gz" if gz else ""
     raw_cells = barcodes("PRJ042_S33", 16, suffix="")
     full = counts("PRJ042_S33:full", 16, RATES)
     full[10:] = 0                                      # six whitelist barcodes without counts
@@ -313,8 +321,8 @@ def solo_out(root, order_gene=False):
     features = [(i, n, "Gene Expression") for i, n in GENES]
     gene = np.minimum(full, counts("PRJ042_S33:gene", 16, RATES))
     gene[10:] = 0
-    write_mtx_folder(solo / "GeneFull_Ex50pAS" / "raw", raw_cells, features, full, gz=False)
-    write_mtx_folder(solo / "GeneFull_Ex50pAS" / "filtered", [raw_cells[i] for i in called], features, full[called], gz=False)
+    write_mtx_folder(solo / "GeneFull_Ex50pAS" / "raw", raw_cells, features, full, gz=gz)
+    write_mtx_folder(solo / "GeneFull_Ex50pAS" / "filtered", [raw_cells[i] for i in called], features, full[called], gz=gz)
     order = list(reversed(range(16)))
     gene_features = features
     gene_matrix = gene[order]
@@ -322,20 +330,20 @@ def solo_out(root, order_gene=False):
         swap = [1, 0] + list(range(2, len(features)))
         gene_features = [features[i] for i in swap]
         gene_matrix = gene_matrix[:, swap]
-    write_mtx_folder(solo / "Gene" / "raw", [raw_cells[i] for i in order], gene_features, gene_matrix, gz=False)
+    write_mtx_folder(solo / "Gene" / "raw", [raw_cells[i] for i in order], gene_features, gene_matrix, gz=gz)
     gene_called = [0, 1, 2, 3, 9]                       # Gene's own cell filter: four cells and one background barcode
     gene_filtered = gene[gene_called][:, swap] if order_gene else gene[gene_called]
-    write_mtx_folder(solo / "Gene" / "filtered", [raw_cells[i] for i in gene_called], gene_features, gene_filtered, gz=False)
+    write_mtx_folder(solo / "Gene" / "filtered", [raw_cells[i] for i in gene_called], gene_features, gene_filtered, gz=gz)
     velo = solo / "Velocyto" / "raw"
     velo.mkdir(parents=True)
-    write_text(velo / "barcodes.tsv", "".join(raw_cells[i] + "\n" for i in order))
-    write_text(velo / "features.tsv", "".join(f"{i}\t{n}\t{t}\n" for i, n, t in features))
+    write_text(velo / ("barcodes.tsv" + ext), "".join(raw_cells[i] + "\n" for i in order))
+    write_text(velo / ("features.tsv" + ext), "".join(f"{i}\t{n}\t{t}\n" for i, n, t in features))
     for k, layer in enumerate(("spliced", "unspliced", "ambiguous")):
         matrix = counts(f"PRJ042_S33:{layer}", 16, [1.5 - 0.4 * k] * len(features))
         matrix[10:] = 0
-        write_text(velo / f"{layer}.mtx", mtx_text(matrix[order]))
+        write_text(velo / f"{layer}.mtx{ext}", mtx_text(matrix[order]))
     summary = [
-        ("Number of Reads", "5000"), ("Reads With Valid Barcodes", "0.98"), ("Sequencing Saturation", "0.25"),
+        ("Number of Reads", "5000"), ("Reads With Valid Barcodes", valid), ("Sequencing Saturation", "0.25"),
         ("Q30 Bases in CB+UMI", "0.95"), ("Q30 Bases in RNA read", "0.93"),
         ("Reads Mapped to Genome: Unique+Multiple", "0.96"), ("Reads Mapped to Genome: Unique", "0.9"),
         ("Reads Mapped to GeneFull_Ex50pAS: Unique+Multiple GeneFull_Ex50pAS", "NoMulti"),
@@ -344,6 +352,53 @@ def solo_out(root, order_gene=False):
         ("Median UMI per Cell", str(int(np.median(full[called].sum(axis=1))))),
     ]
     write_text(solo / "GeneFull_Ex50pAS" / "Summary.csv", "".join(f"{k},{v}\n" for k, v in summary))
+
+
+def solo_without_filtered(root, matrix, figures, counts_only=False):
+    """A gzipped Solo.out as STAR 2.7.11b leaves it when it writes no filtered folder: raw/ of
+    each feature and a Summary.csv with the given figures (reads, valid barcodes, saturation,
+    Q30, mapped fractions, and the number of cells or None for a run without a cell filter). counts_only leaves
+    Gene and Velocyto out."""
+    solo = root / "Solo.out"
+    names = barcodes("PRJ042_S35", len(matrix), suffix="")
+    features = [(i, n, "Gene Expression") for i, n in GENES]
+    write_mtx_folder(solo / "GeneFull_Ex50pAS" / "raw", names, features, matrix)
+    if not counts_only:
+        write_mtx_folder(solo / "Gene" / "raw", names, features, matrix)
+        velo = solo / "Velocyto" / "raw"
+        velo.mkdir(parents=True)
+        write_text(velo / "barcodes.tsv.gz", "".join(b + "\n" for b in names))
+        write_text(velo / "features.tsv.gz", "".join(f"{i}\t{n}\t{k}\n" for i, n, k in features))
+        for layer in ("spliced", "unspliced", "ambiguous"):
+            write_text(velo / f"{layer}.mtx.gz", mtx_text(matrix))
+    reads, valid, saturation, quality, mapped, cells = figures
+    summary = [
+        ("Number of Reads", reads), ("Reads With Valid Barcodes", valid), ("Sequencing Saturation", saturation),
+        ("Q30 Bases in CB+UMI", quality), ("Q30 Bases in RNA read", quality),
+        ("Reads Mapped to Genome: Unique+Multiple", mapped), ("Reads Mapped to Genome: Unique", mapped),
+        ("Reads Mapped to GeneFull_Ex50pAS: Unique+Multiple GeneFull_Ex50pAS", "NoMulti"),
+        ("Reads Mapped to GeneFull_Ex50pAS: Unique GeneFull_Ex50pAS", "0" if valid == "0" else mapped),
+    ]
+    if cells is not None:
+        summary += [
+            ("Estimated Number of Cells", cells), ("Unique Reads in Cells Mapped to GeneFull_Ex50pAS", "0"),
+            ("Fraction of Unique Reads in Cells", "-nan"), ("Mean Reads per Cell", "0"), ("UMIs in Cells", "0"),
+        ]
+    write_text(solo / "GeneFull_Ex50pAS" / "Summary.csv", "".join(f"{k},{v}\n" for k, v in summary))
+
+
+def starsolo_cases():
+    """The STARsolo outputs that decide between a failed and an empty capture."""
+    out = HERE / "starsolo_cases"
+    solo_out(out / "gzipped", gz=True)
+    solo_out(out / "low_valid_barcodes", gz=True, valid="0.0847")
+    background = counts("PRJ042_S35", 6, [0.2] * len(GENES))
+    nothing = np.zeros((6, len(GENES)), dtype=np.int32)
+    solo_without_filtered(out / "no_called_cells", background, ("5000", "0.97", "0.0102", "0.95", "0.9", "0"))
+    # one figure is written nan, the others -nan: both forms occur
+    solo_without_filtered(out / "no_reads", nothing, ("0", "nan", "-nan", "-nan", "-nan", "0"))
+    solo_without_filtered(out / "wrong_whitelist", nothing, ("5000", "0", "-nan", "0.95", "0.9", "0"), counts_only=True)
+    solo_without_filtered(out / "no_cell_filter", background, ("5000", "0.97", "0.0102", "0.95", "0.9", None), counts_only=True)
 
 
 def placeholder_genes():
@@ -379,6 +434,7 @@ def main():
     tables()
     solo_out(HERE / "starsolo_own_filtering")
     solo_out(HERE / "starsolo_gene_order", order_gene=True)
+    starsolo_cases()
     placeholder_genes()
 
 

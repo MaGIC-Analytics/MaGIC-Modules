@@ -1,0 +1,9 @@
+Number of Reads,5000
+Reads With Valid Barcodes,0.97
+Sequencing Saturation,0.0102
+Q30 Bases in CB+UMI,0.95
+Q30 Bases in RNA read,0.95
+Reads Mapped to Genome: Unique+Multiple,0.9
+Reads Mapped to Genome: Unique,0.9
+Reads Mapped to GeneFull_Ex50pAS: Unique+Multiple GeneFull_Ex50pAS,NoMulti
+Reads Mapped to GeneFull_Ex50pAS: Unique GeneFull_Ex50pAS,0.9

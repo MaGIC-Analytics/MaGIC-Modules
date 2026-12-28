@@ -1,0 +1,12 @@
+Number of Reads,5000
+Reads With Valid Barcodes,0.98
+Sequencing Saturation,0.25
+Q30 Bases in CB+UMI,0.95
+Q30 Bases in RNA read,0.93
+Reads Mapped to Genome: Unique+Multiple,0.96
+Reads Mapped to Genome: Unique,0.9
+Reads Mapped to GeneFull_Ex50pAS: Unique+Multiple GeneFull_Ex50pAS,NoMulti
+Reads Mapped to GeneFull_Ex50pAS: Unique GeneFull_Ex50pAS,0.8
+Estimated Number of Cells,8
+UMIs in Cells,73
+Median UMI per Cell,10

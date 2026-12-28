@@ -36,14 +36,228 @@
                     {
                         "id": "PRJ043_S01"
                     },
-                    "PRJ043_S01.metrics.json:md5,3a8787909b0fbe6d7e2d7a8c75395c61"
+                    "PRJ043_S01.metrics.json:md5,6f82d9e5ad8dafc883f0a0db874ac70e"
                 ]
             ],
             [
                 "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
             ]
         ],
-        "timestamp": "2026-12-26T22:27:26.951764998",
+        "timestamp": "2026-12-27T22:15:43.226961788",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "cellranger - pbmc_tiny PRJ043_S01 with the Cell Ranger metrics": {
+        "content": [
+            [
+                [
+                    "PRJ043_S01",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t200",
+                        "filtered\tn_vars\t112",
+                        "filtered\tlayers\traw_counts",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t81733",
+                        "filtered\tsum:raw_counts\t81733",
+                        "filtered\tbarcodes_sha256\t27aa329273956b51dbd98223270c87a750f2d7ea3783b7a767347d4c9e430e0f",
+                        "filtered\tX_sha256\t968ebfe68e6205e9084cfa248564ddd49fbf5e3d9de93df9f10e400ae1618e9b",
+                        "filtered\tvar_sha256\t568ed5c26f29e30e118cc06892a7f5e7bf87e87259cc3c5bd25eeeaf0525429b",
+                        "unfiltered\tn_obs\t2000",
+                        "unfiltered\tn_vars\t112",
+                        "unfiltered\tlayers\traw_counts",
+                        "unfiltered\tX_dtype\tint32",
+                        "unfiltered\tsum:X\t83762",
+                        "unfiltered\tsum:raw_counts\t83762",
+                        "unfiltered\tbarcodes_sha256\t2071390993cfe9ad5a874eb5215f9c38ac4fcab8aed9c923b91ea8b305bbb4ee",
+                        "unfiltered\tX_sha256\t75b84d6eab882bc84e56653d31d5b9562a490d3c4dfbc7b50519a25cb90d68d7",
+                        "unfiltered\tvar_sha256\t568ed5c26f29e30e118cc06892a7f5e7bf87e87259cc3c5bd25eeeaf0525429b"
+                    ]
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "PRJ043_S01"
+                    },
+                    "PRJ043_S01.metrics.json:md5,0953a36e02f04fd6279470d876c5f750"
+                ]
+            ],
+            [
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
+            ]
+        ],
+        "timestamp": "2026-12-26T22:27:52.201955628",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "no called cells - both objects are written, the filtered one empty": {
+        "content": [
+            [
+                [
+                    "PRJ042_S35_cellranger",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t0",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\traw_counts",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t0",
+                        "filtered\tsum:raw_counts\t0",
+                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
+                        "unfiltered\tn_obs\t6",
+                        "unfiltered\tn_vars\t9",
+                        "unfiltered\tlayers\traw_counts",
+                        "unfiltered\tX_dtype\tint32",
+                        "unfiltered\tsum:X\t13",
+                        "unfiltered\tsum:raw_counts\t13",
+                        "unfiltered\tbarcodes_sha256\t306cb8b3e0fc61719c9f36c90a0195eeb01f87ef71aab8494d278c9041d4572c",
+                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
+                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ],
+                [
+                    "PRJ042_S35_h5ad",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t0",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\traw_counts",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t0",
+                        "filtered\tsum:raw_counts\t0",
+                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
+                        "unfiltered\tn_obs\t6",
+                        "unfiltered\tn_vars\t9",
+                        "unfiltered\tlayers\traw_counts",
+                        "unfiltered\tX_dtype\tint32",
+                        "unfiltered\tsum:X\t13",
+                        "unfiltered\tsum:raw_counts\t13",
+                        "unfiltered\tbarcodes_sha256\t306cb8b3e0fc61719c9f36c90a0195eeb01f87ef71aab8494d278c9041d4572c",
+                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
+                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ],
+                [
+                    "PRJ042_S35_mtx",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t0",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\traw_counts",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t0",
+                        "filtered\tsum:raw_counts\t0",
+                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
+                        "unfiltered\tn_obs\t6",
+                        "unfiltered\tn_vars\t9",
+                        "unfiltered\tlayers\traw_counts",
+                        "unfiltered\tX_dtype\tint32",
+                        "unfiltered\tsum:X\t13",
+                        "unfiltered\tsum:raw_counts\t13",
+                        "unfiltered\tbarcodes_sha256\t306cb8b3e0fc61719c9f36c90a0195eeb01f87ef71aab8494d278c9041d4572c",
+                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
+                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ],
+                [
+                    "PRJ042_S35_starsolo",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t0",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\tambiguous,exonic_counts,raw_counts,spliced,unspliced",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t0",
+                        "filtered\tsum:ambiguous\t0",
+                        "filtered\tsum:exonic_counts\t0",
+                        "filtered\tsum:raw_counts\t0",
+                        "filtered\tsum:spliced\t0",
+                        "filtered\tsum:unspliced\t0",
+                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
+                        "unfiltered\tn_obs\t6",
+                        "unfiltered\tn_vars\t9",
+                        "unfiltered\tlayers\traw_counts",
+                        "unfiltered\tX_dtype\tint32",
+                        "unfiltered\tsum:X\t13",
+                        "unfiltered\tsum:raw_counts\t13",
+                        "unfiltered\tbarcodes_sha256\t5563846c31add7e4daf2c638fa48eedea6ebae2b1cf95a41863251e31f887974",
+                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
+                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ]
+            ],
+            [
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
+            ]
+        ],
+        "timestamp": "2026-12-27T17:38:15.583554916",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "velocity matrix beside a delivered matrix - folder and loom": {
+        "content": [
+            [
+                [
+                    "PRJ042_S31_folder",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t10",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\tambiguous,raw_counts,spliced,unspliced",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t90",
+                        "filtered\tsum:ambiguous\t90",
+                        "filtered\tsum:raw_counts\t90",
+                        "filtered\tsum:spliced\t171",
+                        "filtered\tsum:unspliced\t141",
+                        "filtered\tbarcodes_sha256\t887acb108592bc2250c05b98accfeb90a743c956f6686866e5b742e551298e7e",
+                        "filtered\tX_sha256\t172cb73193e27674c6d24206dfca96cecb526a3603e2813fd70a880025ef9045",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ],
+                [
+                    "PRJ042_S31_loom",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t10",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\tambiguous,raw_counts,spliced,unspliced",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t90",
+                        "filtered\tsum:ambiguous\t90",
+                        "filtered\tsum:raw_counts\t90",
+                        "filtered\tsum:spliced\t171",
+                        "filtered\tsum:unspliced\t141",
+                        "filtered\tbarcodes_sha256\t887acb108592bc2250c05b98accfeb90a743c956f6686866e5b742e551298e7e",
+                        "filtered\tX_sha256\t172cb73193e27674c6d24206dfca96cecb526a3603e2813fd70a880025ef9045",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ]
+            ],
+            [
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
+            ]
+        ],
+        "timestamp": "2026-12-27T17:36:51.25626021",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -199,47 +413,72 @@
             "nextflow": "26.10.5"
         }
     },
-    "cellranger - pbmc_tiny PRJ043_S01 with the Cell Ranger metrics": {
+    "starsolo - no filtered folder: no called cells, and a library without reads": {
         "content": [
             [
                 [
-                    "PRJ043_S01",
+                    "PRJ042_S35_no_cells",
                     [
                         "object\tkey\tvalue",
-                        "filtered\tn_obs\t200",
-                        "filtered\tn_vars\t112",
-                        "filtered\tlayers\traw_counts",
+                        "filtered\tn_obs\t0",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\tambiguous,exonic_counts,raw_counts,spliced,unspliced",
                         "filtered\tX_dtype\tint32",
-                        "filtered\tsum:X\t81733",
-                        "filtered\tsum:raw_counts\t81733",
-                        "filtered\tbarcodes_sha256\t27aa329273956b51dbd98223270c87a750f2d7ea3783b7a767347d4c9e430e0f",
-                        "filtered\tX_sha256\t968ebfe68e6205e9084cfa248564ddd49fbf5e3d9de93df9f10e400ae1618e9b",
-                        "filtered\tvar_sha256\t568ed5c26f29e30e118cc06892a7f5e7bf87e87259cc3c5bd25eeeaf0525429b",
-                        "unfiltered\tn_obs\t2000",
-                        "unfiltered\tn_vars\t112",
+                        "filtered\tsum:X\t0",
+                        "filtered\tsum:ambiguous\t0",
+                        "filtered\tsum:exonic_counts\t0",
+                        "filtered\tsum:raw_counts\t0",
+                        "filtered\tsum:spliced\t0",
+                        "filtered\tsum:unspliced\t0",
+                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
+                        "unfiltered\tn_obs\t6",
+                        "unfiltered\tn_vars\t9",
                         "unfiltered\tlayers\traw_counts",
                         "unfiltered\tX_dtype\tint32",
-                        "unfiltered\tsum:X\t83762",
-                        "unfiltered\tsum:raw_counts\t83762",
-                        "unfiltered\tbarcodes_sha256\t2071390993cfe9ad5a874eb5215f9c38ac4fcab8aed9c923b91ea8b305bbb4ee",
-                        "unfiltered\tX_sha256\t75b84d6eab882bc84e56653d31d5b9562a490d3c4dfbc7b50519a25cb90d68d7",
-                        "unfiltered\tvar_sha256\t568ed5c26f29e30e118cc06892a7f5e7bf87e87259cc3c5bd25eeeaf0525429b"
+                        "unfiltered\tsum:X\t13",
+                        "unfiltered\tsum:raw_counts\t13",
+                        "unfiltered\tbarcodes_sha256\t5563846c31add7e4daf2c638fa48eedea6ebae2b1cf95a41863251e31f887974",
+                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
+                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
+                    ]
+                ],
+                [
+                    "PRJ042_S35_no_reads",
+                    [
+                        "object\tkey\tvalue",
+                        "filtered\tn_obs\t0",
+                        "filtered\tn_vars\t9",
+                        "filtered\tlayers\tambiguous,exonic_counts,raw_counts,spliced,unspliced",
+                        "filtered\tX_dtype\tint32",
+                        "filtered\tsum:X\t0",
+                        "filtered\tsum:ambiguous\t0",
+                        "filtered\tsum:exonic_counts\t0",
+                        "filtered\tsum:raw_counts\t0",
+                        "filtered\tsum:spliced\t0",
+                        "filtered\tsum:unspliced\t0",
+                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
+                        "unfiltered\tn_obs\t0",
+                        "unfiltered\tn_vars\t9",
+                        "unfiltered\tlayers\traw_counts",
+                        "unfiltered\tX_dtype\tint32",
+                        "unfiltered\tsum:X\t0",
+                        "unfiltered\tsum:raw_counts\t0",
+                        "unfiltered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "unfiltered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
+                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
                     ]
                 ]
             ],
             [
-                [
-                    {
-                        "id": "PRJ043_S01"
-                    },
-                    "PRJ043_S01.metrics.json:md5,0953a36e02f04fd6279470d876c5f750"
-                ]
-            ],
-            [
+                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
                 "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
             ]
         ],
-        "timestamp": "2026-12-26T22:27:52.201955628",
+        "timestamp": "2026-12-27T22:17:29.780507526",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -408,123 +647,6 @@
             "nextflow": "26.10.5"
         }
     },
-    "no called cells - both objects are written, the filtered one empty": {
-        "content": [
-            [
-                [
-                    "PRJ042_S35_cellranger",
-                    [
-                        "object\tkey\tvalue",
-                        "filtered\tn_obs\t0",
-                        "filtered\tn_vars\t9",
-                        "filtered\tlayers\traw_counts",
-                        "filtered\tX_dtype\tint32",
-                        "filtered\tsum:X\t0",
-                        "filtered\tsum:raw_counts\t0",
-                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
-                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
-                        "unfiltered\tn_obs\t6",
-                        "unfiltered\tn_vars\t9",
-                        "unfiltered\tlayers\traw_counts",
-                        "unfiltered\tX_dtype\tint32",
-                        "unfiltered\tsum:X\t13",
-                        "unfiltered\tsum:raw_counts\t13",
-                        "unfiltered\tbarcodes_sha256\t306cb8b3e0fc61719c9f36c90a0195eeb01f87ef71aab8494d278c9041d4572c",
-                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
-                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
-                    ]
-                ],
-                [
-                    "PRJ042_S35_h5ad",
-                    [
-                        "object\tkey\tvalue",
-                        "filtered\tn_obs\t0",
-                        "filtered\tn_vars\t9",
-                        "filtered\tlayers\traw_counts",
-                        "filtered\tX_dtype\tint32",
-                        "filtered\tsum:X\t0",
-                        "filtered\tsum:raw_counts\t0",
-                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
-                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
-                        "unfiltered\tn_obs\t6",
-                        "unfiltered\tn_vars\t9",
-                        "unfiltered\tlayers\traw_counts",
-                        "unfiltered\tX_dtype\tint32",
-                        "unfiltered\tsum:X\t13",
-                        "unfiltered\tsum:raw_counts\t13",
-                        "unfiltered\tbarcodes_sha256\t306cb8b3e0fc61719c9f36c90a0195eeb01f87ef71aab8494d278c9041d4572c",
-                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
-                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
-                    ]
-                ],
-                [
-                    "PRJ042_S35_mtx",
-                    [
-                        "object\tkey\tvalue",
-                        "filtered\tn_obs\t0",
-                        "filtered\tn_vars\t9",
-                        "filtered\tlayers\traw_counts",
-                        "filtered\tX_dtype\tint32",
-                        "filtered\tsum:X\t0",
-                        "filtered\tsum:raw_counts\t0",
-                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
-                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
-                        "unfiltered\tn_obs\t6",
-                        "unfiltered\tn_vars\t9",
-                        "unfiltered\tlayers\traw_counts",
-                        "unfiltered\tX_dtype\tint32",
-                        "unfiltered\tsum:X\t13",
-                        "unfiltered\tsum:raw_counts\t13",
-                        "unfiltered\tbarcodes_sha256\t306cb8b3e0fc61719c9f36c90a0195eeb01f87ef71aab8494d278c9041d4572c",
-                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
-                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
-                    ]
-                ],
-                [
-                    "PRJ042_S35_starsolo",
-                    [
-                        "object\tkey\tvalue",
-                        "filtered\tn_obs\t0",
-                        "filtered\tn_vars\t9",
-                        "filtered\tlayers\tambiguous,exonic_counts,raw_counts,spliced,unspliced",
-                        "filtered\tX_dtype\tint32",
-                        "filtered\tsum:X\t0",
-                        "filtered\tsum:ambiguous\t0",
-                        "filtered\tsum:exonic_counts\t0",
-                        "filtered\tsum:raw_counts\t0",
-                        "filtered\tsum:spliced\t0",
-                        "filtered\tsum:unspliced\t0",
-                        "filtered\tbarcodes_sha256\te3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                        "filtered\tX_sha256\tfaa0a2f17dfad4ce0d307fdce293306a96d041d80c343bbf3084b52b8c0eb30f",
-                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87",
-                        "unfiltered\tn_obs\t6",
-                        "unfiltered\tn_vars\t9",
-                        "unfiltered\tlayers\traw_counts",
-                        "unfiltered\tX_dtype\tint32",
-                        "unfiltered\tsum:X\t13",
-                        "unfiltered\tsum:raw_counts\t13",
-                        "unfiltered\tbarcodes_sha256\t5563846c31add7e4daf2c638fa48eedea6ebae2b1cf95a41863251e31f887974",
-                        "unfiltered\tX_sha256\tc9716274c7afeadcef319c8ba2ab202c656ddc5899ce00652d2618f8b64fa5db",
-                        "unfiltered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
-                    ]
-                ]
-            ],
-            [
-                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
-                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
-                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6",
-                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
-            ]
-        ],
-        "timestamp": "2026-12-27T17:38:15.583554916",
-        "meta": {
-            "nf-test": "0.9.5",
-            "nextflow": "26.10.5"
-        }
-    },
     "velocyto loom - barcodes matched without velocyto's prefix and x, and with -1": {
         "content": [
             [
@@ -576,7 +698,7 @@
             "nextflow": "26.10.5"
         }
     },
-    "h5ad - counts from raw when X is normalised and cut to fewer genes": {
+    "h5ad - counts from raw when X is normalised or absent": {
         "content": [
             [
                 [
@@ -593,52 +715,17 @@
                         "filtered\tX_sha256\t172cb73193e27674c6d24206dfca96cecb526a3603e2813fd70a880025ef9045",
                         "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
                     ]
-                ]
-            ],
-            [
-                "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
-            ]
-        ],
-        "timestamp": "2026-12-27T17:37:29.60188485",
-        "meta": {
-            "nf-test": "0.9.5",
-            "nextflow": "26.10.5"
-        }
-    },
-    "velocity matrix beside a delivered matrix - folder and loom": {
-        "content": [
-            [
-                [
-                    "PRJ042_S31_folder",
-                    [
-                        "object\tkey\tvalue",
-                        "filtered\tn_obs\t10",
-                        "filtered\tn_vars\t9",
-                        "filtered\tlayers\tambiguous,raw_counts,spliced,unspliced",
-                        "filtered\tX_dtype\tint32",
-                        "filtered\tsum:X\t90",
-                        "filtered\tsum:ambiguous\t90",
-                        "filtered\tsum:raw_counts\t90",
-                        "filtered\tsum:spliced\t171",
-                        "filtered\tsum:unspliced\t141",
-                        "filtered\tbarcodes_sha256\t887acb108592bc2250c05b98accfeb90a743c956f6686866e5b742e551298e7e",
-                        "filtered\tX_sha256\t172cb73193e27674c6d24206dfca96cecb526a3603e2813fd70a880025ef9045",
-                        "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
-                    ]
                 ],
                 [
-                    "PRJ042_S31_loom",
+                    "PRJ042_S31_no_x",
                     [
                         "object\tkey\tvalue",
                         "filtered\tn_obs\t10",
                         "filtered\tn_vars\t9",
-                        "filtered\tlayers\tambiguous,raw_counts,spliced,unspliced",
+                        "filtered\tlayers\traw_counts",
                         "filtered\tX_dtype\tint32",
                         "filtered\tsum:X\t90",
-                        "filtered\tsum:ambiguous\t90",
                         "filtered\tsum:raw_counts\t90",
-                        "filtered\tsum:spliced\t171",
-                        "filtered\tsum:unspliced\t141",
                         "filtered\tbarcodes_sha256\t887acb108592bc2250c05b98accfeb90a743c956f6686866e5b742e551298e7e",
                         "filtered\tX_sha256\t172cb73193e27674c6d24206dfca96cecb526a3603e2813fd70a880025ef9045",
                         "filtered\tvar_sha256\td028524d165e428cd80adf51bc1f098d56af1fa1d7fd5c5f5b70536a937b6e87"
@@ -650,7 +737,7 @@
                 "versions.yml:md5,eebe703499cb6c131b7c4b7a07920ad6"
             ]
         ],
-        "timestamp": "2026-12-27T17:36:51.25626021",
+        "timestamp": "2026-12-27T22:17:53.217863255",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
