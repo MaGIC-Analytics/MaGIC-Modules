@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - bioconda::phenograph=1.5.7
+  - bioconda::scrublet=0.2.3
+  - conda-forge::anndata=0.14.0
+  - conda-forge::numpy=2.4.6
+  - conda-forge::pip=26.3.1
+  - conda-forge::python=3.13.18
+  - conda-forge::scipy=1.17.1
+  - conda-forge::scvi-tools=1.5.3
+  - pip:
+      - doubletdetection==4.3.0.post1

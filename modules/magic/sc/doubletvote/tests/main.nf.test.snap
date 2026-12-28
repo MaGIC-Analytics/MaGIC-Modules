@@ -1,0 +1,172 @@
+{
+    "the vote on a hand-made table - two votes or more of three": {
+        "content": [
+            {
+                "capture_id": "PRJ042_S51",
+                "skipped": false,
+                "skip_reason": null,
+                "third_caller": "solo",
+                "cells": 11,
+                "callers": {
+                    "scdblfinder": {
+                        "skipped": false,
+                        "skip_reason": null,
+                        "doublets": 6,
+                        "doublet_rate": 0.6,
+                        "cells_not_scored": 1,
+                        "expected_rate": 0.01
+                    },
+                    "doubletdetection": {
+                        "skipped": false,
+                        "skip_reason": null,
+                        "doublets": 4,
+                        "doublet_rate": 0.5,
+                        "cells_not_scored": 3,
+                        "expected_rate": null
+                    },
+                    "solo": {
+                        "skipped": false,
+                        "skip_reason": null,
+                        "doublets": 5,
+                        "doublet_rate": 0.5,
+                        "cells_not_scored": 1,
+                        "expected_rate": null
+                    }
+                },
+                "cells_by_votes": {
+                    "0": 2,
+                    "1": 4,
+                    "2": 4,
+                    "3": 1
+                },
+                "consensus": {
+                    "votes_needed": 2,
+                    "callers_that_ran": 3,
+                    "doublets": 5,
+                    "doublet_rate": 0.454545
+                },
+                "expected_rate_per_1000_cells": 0.008,
+                "expected_rate": 0.000088,
+                "warnings": [
+                    "cells_without_counts",
+                    "cells_not_scored:doubletdetection"
+                ]
+            },
+            [
+                "versions.yml:md5,bda8c7fac8317054567847fb21a633bd"
+            ]
+        ],
+        "timestamp": "2026-12-28T12:27:12.760337015",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "pbmc_tiny, and a capture without called cells - from the object to the vote": {
+        "content": [
+            {
+                "capture_id": "PRJ042_S35",
+                "skipped": true,
+                "skip_reason": "no_called_cells",
+                "third_caller": "scrublet",
+                "cells": 0,
+                "callers": {
+                    "scdblfinder": {
+                        "skipped": true,
+                        "skip_reason": "no_called_cells",
+                        "doublets": null,
+                        "doublet_rate": null,
+                        "cells_not_scored": 0,
+                        "expected_rate": null
+                    },
+                    "doubletdetection": {
+                        "skipped": true,
+                        "skip_reason": "no_called_cells",
+                        "doublets": null,
+                        "doublet_rate": null,
+                        "cells_not_scored": 0,
+                        "expected_rate": null
+                    },
+                    "scrublet": {
+                        "skipped": true,
+                        "skip_reason": "no_called_cells",
+                        "doublets": null,
+                        "doublet_rate": null,
+                        "cells_not_scored": 0,
+                        "expected_rate": 0.1
+                    }
+                },
+                "cells_by_votes": {
+                    "0": 0,
+                    "1": 0,
+                    "2": 0,
+                    "3": 0
+                },
+                "consensus": null,
+                "expected_rate_per_1000_cells": 0.008,
+                "expected_rate": null,
+                "warnings": [
+                    "no_called_cells"
+                ]
+            },
+            [
+                "versions.yml:md5,bda8c7fac8317054567847fb21a633bd",
+                "versions.yml:md5,bda8c7fac8317054567847fb21a633bd"
+            ]
+        ],
+        "timestamp": "2026-12-28T12:27:52.935226567",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ042_S51"
+                        },
+                        "PRJ042_S51.doublets.tsv:md5,a72c2127fb869539a9964c1fbf1bdd85"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ042_S51"
+                        },
+                        "PRJ042_S51.doublet_summary.json:md5,8c77c0e33f6824ca5be73cf9d3024679"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,bda8c7fac8317054567847fb21a633bd"
+                ],
+                "doublets": [
+                    [
+                        {
+                            "id": "PRJ042_S51"
+                        },
+                        "PRJ042_S51.doublets.tsv:md5,a72c2127fb869539a9964c1fbf1bdd85"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ042_S51"
+                        },
+                        "PRJ042_S51.doublet_summary.json:md5,8c77c0e33f6824ca5be73cf9d3024679"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,bda8c7fac8317054567847fb21a633bd"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-28T12:27:55.704842305",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

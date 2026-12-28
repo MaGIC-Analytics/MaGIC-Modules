@@ -1,0 +1,109 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_doubletvote"
+description: |
+  The doublet calls of one capture from `sc/scdblfinder` and `sc/doubletspy` joined by barcode, with
+  the votes and the consensus. Nothing is filtered. `<prefix>.doublets.tsv` has one row per called
+  cell: `barcode`, `scdblfinder_score`, `scdblfinder_call`, `doubletdetection_score`,
+  `doubletdetection_call`, `solo_or_scrublet_score`, `solo_or_scrublet_call`, `third_caller` (`solo`
+  or `scrublet`), `doublet_votes` (0 to 3, the calls `doublet`) and `doublet_consensus` (`true` with
+  two votes or more, otherwise `false`). Scores are copied as they are. A cell to which a
+  tool that ran gave no answer has an empty score and call from it, and no vote.
+
+  `doublet_votes` and `doublet_consensus` are never empty. A caller that did not run on the
+  capture (too few cells, or a failed estimate) gives no votes: with two callers that ran, both
+  must agree; with fewer than two, `doublet_consensus` is `false` for every cell and the summary
+  has the warning `fewer_than_two_doublet_callers` beside the reasons of the callers. A capture
+  without called cells gives a table with its header and no row and the warning `no_called_cells`.
+
+  `<prefix>.doublet_summary.json`: `capture_id`, `skipped`, `skip_reason`, `third_caller`,
+  `cells`, `callers` (per tool `skipped`, `skip_reason`, `doublets`, `doublet_rate`,
+  `cells_not_scored`, and `expected_rate`, the rate the tool was given), `cells_by_votes`,
+  `consensus` (`votes_needed`, `callers_that_ran`, `doublets`, `doublet_rate`; null only for a
+  capture without called cells), `expected_rate` and `expected_rate_per_1000_cells` (the rate
+  expected for the number of called cells, for comparison only) and `warnings` (those of the
+  callers and its own).
+
+  Tables that do not list the same cells fail the task, as do a barcode listed twice, a summary of
+  another capture, and a table and a summary that do not belong together.
+
+  Option (`ext.args`): `--dbr_per1k` (0.008), the expected share of doublets per 1,000 called cells.
+keywords:
+  - single-cell
+  - scrna-seq
+  - doublets
+  - consensus
+tools:
+  - "python":
+      description: "The Python standard library, which this module is written with"
+      homepage: "https://www.python.org"
+      documentation: "https://www.python.org"
+      tool_dev_url: "https://github.com/python/cpython"
+      licence: ["Python-2.0"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only
+    - scdblfinder:
+        type: file
+        description: The table `calls` of `sc/scdblfinder`
+        pattern: "*.scdblfinder.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - scdblfinder_summary:
+        type: file
+        description: The summary of `sc/scdblfinder`
+        pattern: "*.scdblfinder_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+    - doubletspy:
+        type: file
+        description: The table `calls` of `sc/doubletspy`
+        pattern: "*.doubletspy.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - doubletspy_summary:
+        type: file
+        description: The summary of `sc/doubletspy`
+        pattern: "*.doubletspy_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+output:
+  doublets:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.doublets.tsv":
+          type: file
+          description: Scores, calls, votes and consensus of every called cell
+          pattern: "*.doublets.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.doublet_summary.json":
+          type: file
+          description: Cells, calls per tool, consensus, expected rate and warnings of the capture
+          pattern: "*.doublet_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

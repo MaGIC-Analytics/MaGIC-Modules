@@ -1,0 +1,368 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_SCDBLFINDER"
+    script "../main.nf"
+    process "SC_SCDBLFINDER"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/scdblfinder"
+    tag "sc/ingest"
+
+    def IMAGE = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def repo  = System.getProperty('user.dir')
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // the rows of a table as maps, and its header line
+    def rows = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    def header = { Object p -> new File(p.toString()).readLines()[0].split('\t') as List }
+
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    def calledCells = { String sample -> new File(System.getenv('MAGIC_TESTDATA_BASE') + "/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out/GeneFull_Ex50pAS/filtered/barcodes.tsv").readLines() }
+
+    // A synthetic capture with planted doublets, made by make_synthetic_capture.py of the SC_DOUBLETSPY
+    // tests in the image of SC_INGEST: ID, cells, planted doublets, seed, barcodes without counts
+    def synthetic = { Object launch, String id, int cells, int doublets, int seed, int without = 0 ->
+        def folder = new File("${launch}/synthetic")
+        folder.mkdirs()
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def script = repo + '/modules/magic/sc/doubletspy/tests/make_synthetic_capture.py'
+        def cmd = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro", '-v', "${folder}:${folder}",
+                   '--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba',
+                   IMAGE, 'python', '-I', script, id, folder.toString(), cells, doublets, seed, without]
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "make_synthetic_capture.py failed: ${text}"
+        new JsonSlurper().parseText(text)
+    }
+    def median = { List values -> values.sort(false)[values.size().intdiv(2)] }
+    // the share of the planted doublets whose score lies above the median score
+    def plantedAbove = { List table, List planted, String column ->
+        def scored = table.findAll { r -> r[column] != '' }
+        def middle = median(scored.collect { r -> r[column] as double })
+        table.count { r -> r.barcode in planted && r[column] != '' && (r[column] as double) > middle } / planted.size()
+    }
+    def recall = { List table, List planted, String column -> table.count { r -> r.barcode in planted && r[column] == 'doublet' } / planted.size() }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny - every called cell has a score; one seed gives one table, another seed another") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')]]) }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.flatMap { meta, f -> [42, 42, 43].withIndex().collect { seed, i -> [ meta + [ run:i, args:"--seed \${seed}" ], f, [] ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def key = { meta -> "${meta.id} ${meta.run}".toString() }
+            def t = process.out.calls.collectEntries { meta, p -> [(key(meta)): rows(p)] }
+            def text = process.out.calls.collectEntries { meta, p -> [(key(meta)): new File(p.toString()).text] }
+            def s = process.out.summary.collectEntries { meta, p -> [(key(meta)): json(p)] }
+            assertAll(
+                { assert t.size() == 6 && s.size() == 6 },
+                { assert process.out.calls.every { meta, p -> header(p) == ['barcode', 'scdblfinder_score', 'scdblfinder_call'] } },
+                { assert process.out.calls.every { meta, p -> rows(p)*.barcode == calledCells(meta.id) } },
+                { assert t.values().flatten().every { r -> (r.scdblfinder_score as double) >= 0 && (r.scdblfinder_score as double) <= 1 } },
+                { assert t.values().flatten().every { r -> r.scdblfinder_call in ['singlet', 'doublet'] } },
+                { assert ['PRJ043_S01', 'PRJ043_S02'].every { id -> text["${id} 0".toString()] == text["${id} 1".toString()] && text["${id} 0".toString()] != text["${id} 2".toString()] } },
+                { assert s.every { k, x -> x.seed == (k.endsWith('2') ? 43 : 42) } },
+                { assert s.every { k, x -> x.callers.scdblfinder.doublets == t[k].count { r -> r.scdblfinder_call == 'doublet' } } },
+                { assert s.every { k, x -> x.callers.scdblfinder.doublet_rate == x.callers.scdblfinder.doublets / 200 && x.callers.scdblfinder.expected_rate == 0.0016 } },
+                { assert snapshot(
+                    s.sort().values().collect { x -> x.subMap(['capture_id', 'skipped', 'skip_reason', 'seed', 'cells', 'genes', 'known_doublets', 'warnings']) + x.callers.scdblfinder.subMap(['settings', 'cells_not_scored']) },
+                    process.out.versions.toUnique()
+                ).match() }
+            )
+        }
+    }
+
+    test("planted doublets - found, with known doublets, another rate, more threads and barcodes without counts") {
+        setup {
+            def made = synthetic(launchDir, 'PRJ042_S41', 400, 20, 1)
+            synthetic(launchDir, 'PRJ042_S42', 200, 10, 2, 2)
+            def folder = new File("${launchDir}/synthetic")
+            // half of the planted doublets, one of them twice, with a column more, and a barcode of no cell
+            new File(folder, 'known.tsv').text = (['barcode\tcall'] + (made.planted.take(10) + made.planted.take(1) + ['NOTACELL']).collect { b -> "${b}\tmultiplet" }).join('\n') + '\n'
+            new File(folder, 'none_known.tsv').text = 'barcode\n'
+            new File(folder, 'only_others.tsv').text = 'barcode\nNOTACELL\n'
+        }
+        when {
+            process {
+                """
+                def folder = "${launchDir}/synthetic"
+                def capture = file("\${folder}/PRJ042_S41.filtered.h5ad", checkIfExists: true)
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S41', run:'plain' ], capture, [] ],
+                    [ [ id:'PRJ042_S41', run:'known' ], capture, file("\${folder}/known.tsv", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S41', run:'positive', args:'--known_use positive' ], capture, file("\${folder}/PRJ042_S41.planted.tsv", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S41', run:'none known' ], capture, file("\${folder}/none_known.tsv", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S41', run:'only others' ], capture, file("\${folder}/only_others.tsv", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S41', run:'rate', args:'--dbr_per1k 1 --dbr_sd 0' ], capture, [] ],
+                    [ [ id:'PRJ042_S41', run:'same rate', args:'--dbr 0.4 --dbr_sd 0' ], capture, [] ],
+                    [ [ id:'PRJ042_S41', run:'threads', args:'--threads 2' ], capture, [] ],
+                    [ [ id:'PRJ042_S42', run:'without counts' ], file("\${folder}/PRJ042_S42.filtered.h5ad", checkIfExists: true), [] ]
+                )
+                """
+            }
+        }
+        then {
+            assert process.success
+            def folder = "${launchDir}/synthetic"
+            def planted = new File("${folder}/PRJ042_S41.planted.tsv").readLines().drop(1)
+            def t = process.out.calls.collectEntries { meta, p -> [(meta.run): rows(p)] }
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.run): json(p)] }
+            def c = s.collectEntries { k, x -> [(k): x.callers.scdblfinder] }
+            def small = t['without counts']
+            def empty = small.findAll { r -> r.scdblfinder_score == '' }
+            assertAll(
+                { assert planted.size() == 20 && t.size() == 9 },
+                { assert t['plain'].size() == 400 && plantedAbove(t['plain'], planted, 'scdblfinder_score') >= 0.9 },
+                { assert recall(t['plain'], planted, 'scdblfinder_call') >= 0.5 && c['plain'].doublets <= 40 },
+                // known doublets are taken out of the training, and still scored
+                { assert s['known'].known_doublets.subMap(['given', 'used', 'use']) == [given: 11, used: 10, use: 'discard'] },
+                { assert s['known'].known_doublets.called_doublet >= 8 && s['known'].warnings == ['known_doublets_not_in_capture'] },
+                { assert t['known'] != t['plain'] && t['known'].every { r -> r.scdblfinder_score != '' } },
+                { assert s['positive'].known_doublets == [given: 20, used: 20, use: 'positive', called_doublet: 20] && s['positive'].warnings == [] },
+                { assert t['none known'] == t['plain'] && s['none known'].known_doublets == [given: 0, used: 0, use: 'discard', called_doublet: 0] && s['none known'].warnings == [] },
+                { assert t['only others'] == t['plain'] && s['only others'].known_doublets.used == 0 && s['only others'].warnings == ['known_doublets_not_in_capture'] },
+                { assert s['plain'].known_doublets == null && c['plain'].expected_rate == 0.0032 },
+                // the rate moves the calls, and both ways of giving it mean the same
+                { assert c['rate'].expected_rate == 0.4 && c['rate'].doublets > c['plain'].doublets && t['rate'] == t['same rate'] },
+                { assert t['threads'] == t['plain'] && c['threads'].settings.threads == 2 },
+                { assert small.size() == 200 && empty.size() == 2 && empty.every { r -> r.scdblfinder_call == '' } },
+                { assert c['without counts'].cells_not_scored == 2 && s['without counts'].warnings == ['cells_without_counts'] }
+            )
+        }
+    }
+
+    test("too few cells, or no classifier trained - cells without score and call, a warning, status 0") {
+        setup {
+            synthetic(launchDir, 'PRJ042_S43', 60, 4, 1, 1)
+            synthetic(launchDir, 'PRJ042_S44', 99, 5, 1)
+            synthetic(launchDir, 'PRJ042_S46', 100, 5, 1)
+            synthetic(launchDir, 'PRJ042_S45', 5, 1, 1)
+            def folder = new File("${launchDir}/synthetic")
+            new File(folder, 'known.tsv').text = 'barcode\n' + (1..31).collect { i -> String.format('CELL%05d', i) }.join('\n') + '\n'
+        }
+        when {
+            process {
+                """
+                def folder = "${launchDir}/synthetic"
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S43', run:'no classifier', args:'--min_cells 30' ], file("\${folder}/PRJ042_S43.filtered.h5ad", checkIfExists: true), [] ],
+                    [ [ id:'PRJ042_S43', run:'known', args:'--min_cells 30' ], file("\${folder}/PRJ042_S43.filtered.h5ad", checkIfExists: true), file("\${folder}/known.tsv", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S43', run:'floor', args:'--min_cells 60' ], file("\${folder}/PRJ042_S43.filtered.h5ad", checkIfExists: true), [] ],
+                    [ [ id:'PRJ042_S44', run:'small' ], file("\${folder}/PRJ042_S44.filtered.h5ad", checkIfExists: true), [] ],
+                    [ [ id:'PRJ042_S46', run:'enough' ], file("\${folder}/PRJ042_S46.filtered.h5ad", checkIfExists: true), [] ],
+                    [ [ id:'PRJ042_S45', run:'five', args:'--min_cells 1' ], file("\${folder}/PRJ042_S45.filtered.h5ad", checkIfExists: true), [] ]
+                )
+                """
+            }
+        }
+        then {
+            assert process.success
+            def t = process.out.calls.collectEntries { meta, p -> [(meta.run): rows(p)] }
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.run): json(p)] }
+            def message = { String k -> s[k].callers.scdblfinder.message }
+            def skipped = ['no classifier', 'known', 'floor', 'small', 'five']
+            assertAll(
+                { assert skipped.every { k -> t[k].size() == s[k].cells && t[k].every { r -> r.barcode != '' && r.scdblfinder_score == '' && r.scdblfinder_call == '' } } },
+                { assert skipped.every { k -> s[k].skipped && s[k].callers.scdblfinder.doublets == null && s[k].callers.scdblfinder.cells_not_scored == s[k].cells } },
+                { assert s['no classifier'].skip_reason == 'scdblfinder_failed' && s['no classifier'].warnings == ['cells_without_counts', 'scdblfinder_failed'] },
+                { assert message('no classifier') == 'scDblFinder left no cell to train its classifier on' },
+                // scDblFinder() itself stops on a handful of cells
+                { assert s['five'].skip_reason == 'scdblfinder_failed' && s['five'].warnings == ['scdblfinder_failed'] && message('five') != '' },
+                { assert s['known'].warnings == ['cells_without_counts', 'too_few_called_cells:scdblfinder'] && message('known').contains('called cells with counts that are no known doublets; --min_cells asks for 30') },
+                { assert s['floor'].skip_reason == 'too_few_called_cells' && message('floor') == '59 called cells with counts; --min_cells asks for 60' },
+                { assert s['small'].warnings == ['too_few_called_cells:scdblfinder'] && message('small') == '99 called cells with counts; --min_cells asks for 100' },
+                { assert !s['enough'].skipped && s['enough'].warnings == [] && t['enough'].size() == 100 && t['enough'].every { r -> r.scdblfinder_call != '' } }
+            )
+        }
+    }
+
+    test("no called cells - a table without rows, with and without known doublets") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+            new File("${launchDir}/known.tsv").text = 'barcode\nNOTACELL\n'
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.flatMap { meta, f -> [ [ meta, f, [] ], [ meta, f, file("${launchDir}/known.tsv", checkIfExists: true) ] ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def s = process.out.summary.collect { meta, p -> json(p) }
+            assertAll(
+                { assert process.out.calls.size() == 2 },
+                { assert process.out.calls.every { meta, p -> new File(p.toString()).text == 'barcode\tscdblfinder_score\tscdblfinder_call\n' } },
+                { assert s.every { x -> x.cells == 0 && x.skipped && x.skip_reason == 'no_called_cells' && x.warnings == ['no_called_cells'] } },
+                { assert snapshot(s.find { x -> x.known_doublets == null }, process.out.versions.toUnique()).match() }
+            )
+        }
+    }
+
+    // input text of the failing cases: PRJ043_S01 with this table of known doublets
+    def withKnown = { Object launch, String table ->
+        new File("${launch}/known.tsv").text = table
+        """
+        input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, file("${launch}/known.tsv", checkIfExists: true) ] }
+        """
+    }
+
+    test("a table of known doublets without the column barcode fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            process { withKnown(launchDir, 'cell\nAAAC\n') }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("SC_SCDBLFINDER: capture PRJ043_S01: the table of known doublets (known.tsv) has no column 'barcode'") }
+            )
+        }
+    }
+
+    test("an unknown option fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--rate 0.1'
+            }
+            process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains("SC_SCDBLFINDER: capture PRJ043_S01: unknown option '--rate'") }
+            )
+        }
+    }
+
+    test("more threads than CPUs fail the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--threads 3'
+            }
+            process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_SCDBLFINDER: capture PRJ043_S01: --threads (3) is more than the 2 CPUs of the task') }
+            )
+        }
+    }
+
+    test("a missing R package fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                container_options = '--network none --tmpfs /opt/conda/lib/R/library/xgboost'
+            }
+            process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('xgboost') }
+            )
+        }
+    }
+
+    test("no classifier trained and no reason given - fails the task, no provisional score") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                container_options = "--network none -v ${repo}:${repo}:ro -e R_PROFILE_USER=${repo}/modules/magic/sc/scdblfinder/tests/no_training.Rprofile"
+            }
+            process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_SCDBLFINDER: capture PRJ043_S01: scDblFinder trained no classifier and gave no reason; its scores are provisional and not used') },
+                { assert !failureText(process).contains('argument is of length zero') }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                def solo = params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out/GeneFull_Ex50pAS'
+                input[0] = [ [ id:'PRJ043_S01' ], file(solo + '/filtered/matrix.mtx', checkIfExists: true), [] ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

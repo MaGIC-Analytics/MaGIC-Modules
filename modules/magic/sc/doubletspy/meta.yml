@@ -1,0 +1,143 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_doubletspy"
+description: |
+  Doublets of one capture called by two tools on the unmodified counts of its called cells:
+  DoubletDetection, and a third caller beside it and `sc/scdblfinder`, which is SOLO on the GPU,
+  or Scrublet on the CPU and for a capture too small for SOLO. Nothing is filtered and the object
+  is only read. `<prefix>.doubletspy.tsv` has one row per called cell, in the order of the object:
+  `barcode`, `doubletdetection_score`, `doubletdetection_call`, `solo_or_scrublet_score`,
+  `solo_or_scrublet_call` and `third_caller` (`solo` or `scrublet`). A call is `singlet` or
+  `doublet`; score and call are empty for a cell without an answer.
+
+  - DoubletDetection: the score is the mean negative natural logarithm of the p-value over
+    `--doubletdetection_iters` (10) runs, and a cell is a doublet when the p-value is at most
+    `--doubletdetection_p_thresh` (1e-7) in at least `--doubletdetection_voter_thresh` (0.9) of
+    them. Its clusters come from PhenoGraph with the Leiden algorithm and a seed; PhenoGraph's
+    default, Louvain, takes no seed and does not run in the image. A cell that PhenoGraph leaves
+    outside every cluster in every run has no answer (warning
+    `cells_not_scored:doubletdetection`).
+  - SOLO, on the GPU, for a capture with at least `--solo_min_cells` (1000) cells with counts: a
+    scVI model of the capture, then SOLO on it, both on batches of 128 of 90% of the cells without
+    the last incomplete batch. The score is the probability of a doublet and a cell is a doublet
+    above 0.5. `--solo_scvi_epochs` (scvi-tools' own number: 400 up to 20,000 cells, fewer above),
+    `--solo_epochs` (at most 400; it stops earlier when the validation loss no longer falls).
+  - Scrublet: the score and the automatic threshold of Scrublet, with `--scrublet_expected_rate`
+    (0.1, Scrublet's default), and its 30 principal components or as many as its variable genes
+    allow.
+
+  `<prefix>.doubletspy_summary.json`: `capture_id`, `skipped` (neither tool ran), `skip_reason`,
+  `seed`, `device`, `third_caller`, `solo_min_cells`, `cells`, `genes`, `callers` and `warnings`.
+  `callers` holds one entry per tool: `skipped`, `skip_reason`, `message` (the words of a skip or a
+  failure), `settings` (every option as used), `expected_rate` (the doublet rate the tool was given;
+  null for a tool that takes none), `doublets`, `doublet_rate` (of the cells with counts) and
+  `cells_not_scored`.
+  SOLO adds the cells and steps of both trainings, the lowest validation loss and the GPU memory,
+  Scrublet its threshold, genes and components.
+
+  GPU: the module has the label `process_gpu` beside its size label. It runs on the CPU, with no
+  device visible, Scrublet in place of SOLO and the warning `solo_cpu_fallback_scrublet`, exactly
+  when the text of `task.ext.use_gpu` is `false`. Otherwise it stops at once with a sentence when
+  no GPU is visible, whatever the size of the capture, and runs SOLO; below `--solo_min_cells`
+  Scrublet takes the place of SOLO here too, with the warning `solo_low_cells_fallback_scrublet`.
+  The configuration that turns the GPU on also gives the container access to it (`--gpus all` for
+  Docker, `--nv` for Apptainer). One seed gives the same table on the same device.
+
+  A capture without called cells runs no model: the table has its header and no row, and the
+  summary has `"skipped": true`, the reason `no_called_cells` and that one warning; `third_caller`
+  is then `scrublet` on the GPU as on the CPU. A tool is skipped, and the other one still runs,
+  when the capture has fewer cells with counts than its floor: `--doubletdetection_min_cells`
+  (30), `--scrublet_min_cells` (100), reason `too_few_called_cells`, warning
+  `too_few_called_cells:<tool>`; or when its estimate fails on the numbers of the capture, as
+  listed in the template: `doubletdetection_failed`, `scrublet_failed` (also when Scrublet finds
+  no threshold), `solo_failed` (also when a lowered `--solo_min_cells` lets in a capture of fewer
+  than 142 cells, whose training cells fill no batch). The table then has no score and no call
+  from it, and the task ends with status 0. Every other failure fails the task: an object that
+  cannot be read, an unknown option, a missing module, memory, a full disk, a GPU error.
+
+  SOLO on a small capture can stop before it has learnt anything and then calls every cell a
+  doublet, hence its floor. The calls of a tool are never changed; the warning
+  `most_cells_called:<tool>` names a tool that calls more than half of the cells.
+  `cells_without_counts` names called cells that have no count and therefore no score.
+
+  Other options (`ext.args`): `--seed` (42).
+keywords:
+  - single-cell
+  - scrna-seq
+  - doublets
+  - solo
+  - scrublet
+  - h5ad
+tools:
+  - "doubletdetection":
+      description: "Doublet detection by clustering cells together with synthetic doublets"
+      homepage: "https://doubletdetection.readthedocs.io"
+      documentation: "https://doubletdetection.readthedocs.io"
+      tool_dev_url: "https://github.com/JonathanShor/DoubletDetection"
+      doi: "10.5281/zenodo.2678041"
+      licence: ["MIT"]
+      identifier: ""
+  - "scvi-tools":
+      description: "Deep probabilistic models for single-cell data, with SOLO for doublets"
+      homepage: "https://docs.scvi-tools.org"
+      documentation: "https://docs.scvi-tools.org"
+      tool_dev_url: "https://github.com/scverse/scvi-tools"
+      doi: "10.1016/j.cels.2020.05.010"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+  - "scrublet":
+      description: "Doublet detection with simulated doublets and a nearest-neighbour classifier"
+      homepage: "https://github.com/swolock/scrublet"
+      documentation: "https://github.com/swolock/scrublet"
+      tool_dev_url: "https://github.com/swolock/scrublet"
+      doi: "10.1016/j.cels.2018.11.005"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only
+    - filtered:
+        type: file
+        description: |
+          The filtered object of `sc/ingest`: the called cells with their unmodified counts in
+          `layers["raw_counts"]`
+        pattern: "*.filtered.h5ad"
+output:
+  calls:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.doubletspy.tsv":
+          type: file
+          description: Score and call of every called cell from DoubletDetection and from the third caller
+          pattern: "*.doubletspy.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.doubletspy_summary.json":
+          type: file
+          description: Seed, device, settings, number of doublets per tool and warnings of the capture
+          pattern: "*.doubletspy_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

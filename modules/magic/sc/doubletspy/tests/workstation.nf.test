@@ -1,0 +1,309 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_DOUBLETSPY (GPU)"
+    script "../main.nf"
+    process "SC_DOUBLETSPY"
+    config "./nextflow.config"
+
+    // Needs an NVIDIA GPU and Docker's GPU support. The root nf-test.config leaves every
+    // workstation.nf.test out unless MAGIC_VENDOR_TESTS is set, so public CI does not run it.
+    // On a machine with a GPU: MAGIC_VENDOR_TESTS=1 nf-test test --profile docker --tag gpu
+    tag "gpu"
+
+    def IMAGE = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def repo  = System.getProperty('user.dir')
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // the rows of a table as maps, and its header line
+    def rows = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    def header = { Object p -> new File(p.toString()).readLines()[0].split('\t') as List }
+
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    def calledCells = { String sample -> new File(System.getenv('MAGIC_TESTDATA_BASE') + "/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out/GeneFull_Ex50pAS/filtered/barcodes.tsv").readLines() }
+
+    // A synthetic capture with planted doublets, made by make_synthetic_capture.py of the SC_DOUBLETSPY
+    // tests in the image of SC_INGEST: ID, cells, planted doublets, seed, barcodes without counts
+    def synthetic = { Object launch, String id, int cells, int doublets, int seed, int without = 0 ->
+        def folder = new File("${launch}/synthetic")
+        folder.mkdirs()
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def script = repo + '/modules/magic/sc/doubletspy/tests/make_synthetic_capture.py'
+        def cmd = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro", '-v', "${folder}:${folder}",
+                   '--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba',
+                   IMAGE, 'python', '-I', script, id, folder.toString(), cells, doublets, seed, without]
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "make_synthetic_capture.py failed: ${text}"
+        new JsonSlurper().parseText(text)
+    }
+    def median = { List values -> values.sort(false)[values.size().intdiv(2)] }
+    // the share of the planted doublets whose score lies above the median score
+    def plantedAbove = { List table, List planted, String column ->
+        def scored = table.findAll { r -> r[column] != '' }
+        def middle = median(scored.collect { r -> r[column] as double })
+        table.count { r -> r.barcode in planted && r[column] != '' && (r[column] as double) > middle } / planted.size()
+    }
+    def recall = { List table, List planted, String column -> table.count { r -> r.barcode in planted && r[column] == 'doublet' } / planted.size() }
+
+    def COLUMNS = ['barcode', 'doubletdetection_score', 'doubletdetection_call', 'solo_or_scrublet_score', 'solo_or_scrublet_call', 'third_caller']
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny on the GPU with a lowered floor - SOLO scores every called cell, the same with the same seed") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                use_gpu           = true
+                container_options = '--network none --gpus all'
+            }
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.flatMap { meta, f -> [42, 42, 43].withIndex().collect { seed, i -> [ meta + [ run:i, args:"--solo_min_cells 142 --seed \${seed}" ], f ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def t = process.out.calls.collectEntries { meta, p -> [(meta.run): rows(p)] }
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.run): json(p)] }
+            def scores = { int run -> t[run].collect { r -> r.solo_or_scrublet_score as double } }
+            def apart = { int a, int b -> [scores(a), scores(b)].transpose().collect { x, y -> Math.abs(x - y) }.max() }
+            assertAll(
+                { assert process.out.calls.every { meta, p -> header(p) == COLUMNS && rows(p)*.barcode == calledCells(meta.id) } },
+                { assert t.values().flatten().every { r -> r.third_caller == 'solo' && (r.solo_or_scrublet_score as double) >= 0 && (r.solo_or_scrublet_score as double) <= 1 } },
+                { assert t.values().flatten().every { r -> r.solo_or_scrublet_call == ((r.solo_or_scrublet_score as double) > 0.5 ? 'doublet' : 'singlet') } },
+                { assert apart(0, 1) < 1e-6 && apart(0, 2) > 1e-4 },
+                { assert s.values().every { x -> x.device == 'gpu' && x.third_caller == 'solo' && x.callers.solo.cells_not_scored == 0 && !('solo_cpu_fallback_scrublet' in x.warnings) } },
+                // on 200 cells SOLO stops before it has learnt anything and calls them all
+                { assert s.values().every { x -> (x.callers.solo.doublet_rate > 0.5) == ('most_cells_called:solo' in x.warnings) } },
+                { assert s[0].callers.solo.doublet_rate == 1 }
+            )
+        }
+    }
+
+    test("planted doublets on the GPU - ranked high and called by SOLO") {
+        setup {
+            synthetic(launchDir, 'PRJ042_S41', 2000, 60, 1)
+        }
+        when {
+            params {
+                use_gpu           = true
+                container_options = '--network none --gpus all'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S41' ], file("${launchDir}/synthetic/PRJ042_S41.filtered.h5ad", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            def planted = new File("${launchDir}/synthetic/PRJ042_S41.planted.tsv").readLines().drop(1)
+            def t = rows(process.out.calls[0][1])
+            def s = json(process.out.summary[0][1])
+            assertAll(
+                { assert t.size() == 2000 && planted.size() == 60 },
+                { assert plantedAbove(t, planted, 'solo_or_scrublet_score') >= 0.9 && plantedAbove(t, planted, 'doubletdetection_score') >= 0.9 },
+                { assert recall(t, planted, 'solo_or_scrublet_call') >= 0.8 && s.callers.solo.doublet_rate < 0.5 }
+            )
+        }
+    }
+
+    test("a last training batch of one cell, in scVI or in SOLO - both train and every cell has a score") {
+        setup {
+            // 90% of 143 cells is one more than a batch of 128; 90% of three times 190 cells one more than four
+            synthetic(launchDir, 'PRJ042_S47', 143, 7, 1)
+            synthetic(launchDir, 'PRJ042_S48', 190, 9, 1)
+        }
+        when {
+            params {
+                use_gpu           = true
+                container_options = '--network none --gpus all'
+            }
+            process {
+                """
+                input[0] = channel.of('PRJ042_S47', 'PRJ042_S48').map { id -> [ [ id:id, args:'--solo_min_cells 142' ], file("${launchDir}/synthetic/\${id}.filtered.h5ad", checkIfExists: true) ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def t = process.out.calls.collectEntries { meta, p -> [(meta.id): rows(p)] }
+            def c = process.out.summary.collectEntries { meta, p -> [(meta.id): json(p).callers.solo] }
+            assertAll(
+                { assert t['PRJ042_S47'].size() == 143 && t['PRJ042_S48'].size() == 190 },
+                { assert t.values().flatten().every { r -> Double.isFinite(r.solo_or_scrublet_score as double) && r.solo_or_scrublet_call != '' } },
+                { assert c['PRJ042_S47'].scvi_training_cells % 128 == 1 && c['PRJ042_S47'].solo_training_cells % 128 != 1 },
+                { assert c['PRJ042_S48'].scvi_training_cells % 128 != 1 && c['PRJ042_S48'].solo_training_cells % 128 == 1 },
+                // one step per epoch of scVI: its incomplete batch is not used
+                { assert c.values().every { x -> !x.skipped && x.scvi_steps == 400 && x.cells_not_scored == 0 } }
+            )
+        }
+    }
+
+    test("a floor lowered below one training batch - SOLO gives no scores, DoubletDetection runs") {
+        setup {
+            synthetic(launchDir, 'PRJ042_S49', 141, 6, 1)
+        }
+        when {
+            params {
+                use_gpu           = true
+                container_options = '--network none --gpus all'
+            }
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S49', args:'--solo_min_cells 100' ], file("${launchDir}/synthetic/PRJ042_S49.filtered.h5ad", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            def t = rows(process.out.calls[0][1])
+            def s = json(process.out.summary[0][1])
+            assertAll(
+                { assert t.size() == 141 && t.every { r -> r.solo_or_scrublet_score == '' && r.solo_or_scrublet_call == '' && r.third_caller == 'solo' } },
+                { assert !s.skipped && !s.callers.doubletdetection.skipped && s.callers.solo.skipped && s.callers.solo.skip_reason == 'solo_failed' },
+                { assert s.callers.solo.message == 'the training cells of scVI do not fill one batch of 128' && 'solo_failed' in s.warnings }
+            )
+        }
+    }
+
+    test("small captures on the GPU - Scrublet takes the place of SOLO, with a warning of its own") {
+        setup {
+            synthetic(launchDir, 'PRJ042_S50', 99, 5, 1)
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+        }
+        when {
+            params {
+                use_gpu           = true
+                container_options = '--network none --gpus all'
+            }
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.mix(channel.of([ [ id:'PRJ042_S50' ], file("${launchDir}/synthetic/PRJ042_S50.filtered.h5ad", checkIfExists: true) ]))
+                """
+            }
+        }
+        then {
+            assert process.success
+            def files = process.out.calls.collectEntries { meta, p -> [(meta.id): p] }
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.id): json(p)] }
+            def t = rows(files['PRJ043_S01'])
+            assertAll(
+                { assert s.values().every { x -> x.device == 'gpu' && x.third_caller == 'scrublet' && x.solo_min_cells == 1000 && x.callers.keySet() == ['doubletdetection', 'scrublet'] as Set } },
+                { assert t.collect { r -> r.barcode } == calledCells('PRJ043_S01') && t.every { r -> r.third_caller == 'scrublet' && r.solo_or_scrublet_call != '' } },
+                { assert !s['PRJ043_S01'].callers.scrublet.skipped && s['PRJ043_S01'].warnings[0] == 'solo_low_cells_fallback_scrublet' && !('solo_cpu_fallback_scrublet' in s['PRJ043_S01'].warnings) },
+                { assert s['PRJ042_S50'].warnings == ['solo_low_cells_fallback_scrublet', 'too_few_called_cells:scrublet'] },
+                // no caller runs on an empty capture, and none is replaced
+                { assert new File(files['PRJ042_S35'].toString()).text == COLUMNS.join('\t') + '\n' && s['PRJ042_S35'].warnings == ['no_called_cells'] }
+            )
+        }
+    }
+
+    test("the floor of SOLO - Scrublet with 999 cells, SOLO with 1000") {
+        setup {
+            // three of the 1002 barcodes have no counts, and do not count
+            synthetic(launchDir, 'PRJ042_S51', 1002, 40, 1, 3)
+            synthetic(launchDir, 'PRJ042_S52', 1000, 40, 1)
+        }
+        when {
+            params {
+                use_gpu           = true
+                module_args       = '--solo_scvi_epochs 5 --solo_epochs 5'
+                container_options = '--network none --gpus all'
+            }
+            process {
+                """
+                input[0] = channel.of('PRJ042_S51', 'PRJ042_S52').map { id -> [ [ id:id ], file("${launchDir}/synthetic/\${id}.filtered.h5ad", checkIfExists: true) ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.id): json(p)] }
+            assertAll(
+                { assert s['PRJ042_S51'].third_caller == 'scrublet' && 'solo_low_cells_fallback_scrublet' in s['PRJ042_S51'].warnings },
+                { assert s['PRJ042_S52'].third_caller == 'solo' && !s['PRJ042_S52'].callers.solo.skipped && !('solo_low_cells_fallback_scrublet' in s['PRJ042_S52'].warnings) }
+            )
+        }
+    }
+
+    test("use_gpu false with a GPU in the machine - Scrublet, and the GPU stays hidden") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                use_gpu           = 'false'
+                container_options = '--network none --gpus all'
+            }
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            assert process.success
+            def s = json(process.out.summary[0][1])
+            def output = new File(new File(process.out.summary[0][1].toString()).parentFile, '.command.out').text
+            assertAll(
+                { assert output.contains("DoubletDetection and scrublet; CUDA_VISIBLE_DEVICES is ''") },
+                { assert s.device == 'cpu' && s.third_caller == 'scrublet' && 'solo_cpu_fallback_scrublet' in s.warnings }
+            )
+        }
+    }
+
+    test("GPU memory runs out - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args       = '--solo_min_cells 142'
+                use_gpu           = true
+                // PyTorch may take a thousandth of the GPU's memory
+                container_options = '--network none --gpus all -e PYTORCH_ALLOC_CONF=per_process_memory_fraction:0.001'
+            }
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('SC_DOUBLETSPY: capture PRJ043_S01: SOLO ran out of GPU memory') },
+                { assert !failureText(process).contains('Traceback') }
+            )
+        }
+    }
+}

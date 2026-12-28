@@ -1,0 +1,241 @@
+{
+    "no called cells - a table without rows, with and without known doublets": {
+        "content": [
+            {
+                "capture_id": "PRJ042_S35",
+                "skipped": true,
+                "skip_reason": "no_called_cells",
+                "seed": 42,
+                "cells": 0,
+                "genes": 9,
+                "known_doublets": null,
+                "callers": {
+                    "scdblfinder": {
+                        "skipped": true,
+                        "skip_reason": "no_called_cells",
+                        "message": null,
+                        "settings": {
+                            "dbr_per1k": 0.008,
+                            "dbr": null,
+                            "dbr_sd": null,
+                            "known_use": "discard",
+                            "min_cells": 100,
+                            "threads": 1
+                        },
+                        "expected_rate": null,
+                        "threshold": null,
+                        "doublets": null,
+                        "doublet_rate": null,
+                        "cells_not_scored": 0
+                    }
+                },
+                "warnings": [
+                    "no_called_cells"
+                ]
+            },
+            [
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9",
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9"
+            ]
+        ],
+        "timestamp": "2026-12-28T12:25:02.541896907",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "pbmc_tiny - every called cell has a score; one seed gives one table, another seed another": {
+        "content": [
+            [
+                {
+                    "capture_id": "PRJ043_S01",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "cells": 200,
+                    "genes": 112,
+                    "known_doublets": null,
+                    "warnings": [
+                        
+                    ],
+                    "settings": {
+                        "dbr_per1k": 0.008,
+                        "dbr": null,
+                        "dbr_sd": null,
+                        "known_use": "discard",
+                        "min_cells": 100,
+                        "threads": 1
+                    },
+                    "cells_not_scored": 0
+                },
+                {
+                    "capture_id": "PRJ043_S01",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "cells": 200,
+                    "genes": 112,
+                    "known_doublets": null,
+                    "warnings": [
+                        
+                    ],
+                    "settings": {
+                        "dbr_per1k": 0.008,
+                        "dbr": null,
+                        "dbr_sd": null,
+                        "known_use": "discard",
+                        "min_cells": 100,
+                        "threads": 1
+                    },
+                    "cells_not_scored": 0
+                },
+                {
+                    "capture_id": "PRJ043_S01",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 43,
+                    "cells": 200,
+                    "genes": 112,
+                    "known_doublets": null,
+                    "warnings": [
+                        
+                    ],
+                    "settings": {
+                        "dbr_per1k": 0.008,
+                        "dbr": null,
+                        "dbr_sd": null,
+                        "known_use": "discard",
+                        "min_cells": 100,
+                        "threads": 1
+                    },
+                    "cells_not_scored": 0
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "cells": 200,
+                    "genes": 112,
+                    "known_doublets": null,
+                    "warnings": [
+                        
+                    ],
+                    "settings": {
+                        "dbr_per1k": 0.008,
+                        "dbr": null,
+                        "dbr_sd": null,
+                        "known_use": "discard",
+                        "min_cells": 100,
+                        "threads": 1
+                    },
+                    "cells_not_scored": 0
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 42,
+                    "cells": 200,
+                    "genes": 112,
+                    "known_doublets": null,
+                    "warnings": [
+                        
+                    ],
+                    "settings": {
+                        "dbr_per1k": 0.008,
+                        "dbr": null,
+                        "dbr_sd": null,
+                        "known_use": "discard",
+                        "min_cells": 100,
+                        "threads": 1
+                    },
+                    "cells_not_scored": 0
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "skipped": false,
+                    "skip_reason": null,
+                    "seed": 43,
+                    "cells": 200,
+                    "genes": 112,
+                    "known_doublets": null,
+                    "warnings": [
+                        
+                    ],
+                    "settings": {
+                        "dbr_per1k": 0.008,
+                        "dbr": null,
+                        "dbr_sd": null,
+                        "known_use": "discard",
+                        "min_cells": 100,
+                        "threads": 1
+                    },
+                    "cells_not_scored": 0
+                }
+            ],
+            [
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9",
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9",
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9",
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9",
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9",
+                "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9"
+            ]
+        ],
+        "timestamp": "2026-12-28T12:24:10.936634394",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.scdblfinder.tsv:md5,8ec740016306b4a12e1097ff00d893fc"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.scdblfinder_summary.json:md5,028e76d81fd0f1f87e069196650b6230"
+                    ]
+                ],
+                "2": [
+                    "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9"
+                ],
+                "calls": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.scdblfinder.tsv:md5,8ec740016306b4a12e1097ff00d893fc"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.scdblfinder_summary.json:md5,028e76d81fd0f1f87e069196650b6230"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,1cb375da2b00cefd7b1d9c91a0e83db9"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-28T12:25:59.896387373",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

@@ -1,0 +1,125 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_scdblfinder"
+description: |
+  Doublets of one capture called with scDblFinder on the unmodified counts of its called cells.
+  Nothing is filtered and the object is only read. `<prefix>.scdblfinder.tsv` has one row per
+  called cell, in the order of the object: `barcode`, `scdblfinder_score` (0 to 1) and
+  `scdblfinder_call` (`singlet` or `doublet`; score and call are empty for a cell without an
+  answer).
+
+  `<prefix>.scdblfinder_summary.json`: `capture_id`, `skipped`, `skip_reason`, `seed`, `cells`,
+  `genes`, `known_doublets`, `callers` and `warnings`.
+  `callers` holds one entry per tool: `skipped`, `skip_reason`, `message` (the words of a skip or a
+  failure), `settings` (every option as used), `expected_rate` (the doublet rate the tool was given;
+  null for a tool that takes none), `doublets`, `doublet_rate` (of the cells with counts) and
+  `cells_not_scored`.
+
+  Known doublets: an optional tab-separated table with a column `barcode` that lists doublets known
+  from elsewhere, for example the cells with two hashtags of a pooled capture; other columns are not
+  read. It is passed as `knownDoublets`. With `--known_use discard` they are left out of the
+  training; they still get a score and a call of their own, which can be `singlet`. The summary
+  says in `known_doublets` how many barcodes were `given`, how many are called cells with counts
+  (`used`), the `use`, and how many were called doublets (`called_doublet`); it is null without a
+  table. Barcodes that are no cell with counts give the warning `known_doublets_not_in_capture`.
+
+  Expected doublet rate: `--dbr_per1k` (0.008, scDblFinder's default: 0.8% per 1,000 cells) times
+  the thousands of cells with counts, or the rate given with `--dbr`. It moves the threshold
+  between singlets and doublets. `--dbr_sd` is its uncertainty (scDblFinder's own when not given:
+  0.3 times the rate plus 0.025).
+
+  scDblFinder keeps a provisional score without a word when its classifier cannot be trained, which
+  is always the case with the xgboost of the image (3.4) and the argument `early_stopping_rounds`
+  that scDblFinder 1.24.10 passes. The module leaves that argument out, passes the seed and the
+  number of threads to xgboost, and never reports a provisional score.
+
+  A capture without called cells runs no model: the table has its header and no row, and the
+  summary has `"skipped": true`, the reason `no_called_cells` and the same warning. A capture with
+  fewer cells with counts than `--min_cells` (100; known doublets do not count) is skipped with
+  `too_few_called_cells` and the warning `too_few_called_cells:scdblfinder`; one that the
+  `scDblFinder()` call cannot handle, or for which it leaves no cell to train its classifier on,
+  with `scdblfinder_failed`. The table then has every cell without score and call, and the task
+  ends with status 0. Every other failure fails the task: an object or table that cannot be read,
+  an unknown option, a missing package, memory, a full disk, a classifier that was not trained for
+  any other reason. The warning `cells_without_counts` names called cells that have no count and
+  therefore no score, `most_cells_called:scdblfinder` a call of more than half of the cells.
+
+  Other options (`ext.args`): `--seed` (42), `--threads` (1, a serial backend; at most the CPUs of
+  the task) and `--known_use` (`discard` or `positive`).
+keywords:
+  - single-cell
+  - scrna-seq
+  - doublets
+  - scdblfinder
+  - h5ad
+tools:
+  - "scDblFinder":
+      description: "Doublet detection in single-cell data with artificial doublets and a gradient-boosted classifier"
+      homepage: "https://bioconductor.org/packages/scDblFinder"
+      documentation: "https://bioconductor.org/packages/scDblFinder"
+      tool_dev_url: "https://github.com/plger/scDblFinder"
+      doi: "10.12688/f1000research.73600.2"
+      licence: ["GPL-3.0-only"]
+      identifier: ""
+  - "anndataR":
+      description: "AnnData objects in R, read from and written to .h5ad"
+      homepage: "https://anndataR.scverse.org"
+      documentation: "https://anndataR.scverse.org"
+      tool_dev_url: "https://github.com/scverse/anndataR"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only
+    - filtered:
+        type: file
+        description: |
+          The filtered object of `sc/ingest`: the called cells with their unmodified counts in
+          `layers["raw_counts"]`
+        pattern: "*.filtered.h5ad"
+    - known_doublets:
+        type: file
+        description: |
+          Optional (`[]`): a tab-separated table of known doublets with a column `barcode`
+        pattern: "*.{tsv,txt,tsv.gz}"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+output:
+  calls:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.scdblfinder.tsv":
+          type: file
+          description: Score and call of every called cell
+          pattern: "*.scdblfinder.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information
+      - "${prefix}.scdblfinder_summary.json":
+          type: file
+          description: Seed, settings, number of doublets and warnings of the capture
+          pattern: "*.scdblfinder_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

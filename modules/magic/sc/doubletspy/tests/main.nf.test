@@ -1,0 +1,298 @@
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_DOUBLETSPY"
+    script "../main.nf"
+    process "SC_DOUBLETSPY"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/doubletspy"
+    tag "sc/ingest"
+
+    def IMAGE = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def repo  = System.getProperty('user.dir')
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // the rows of a table as maps, and its header line
+    def rows = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    def header = { Object p -> new File(p.toString()).readLines()[0].split('\t') as List }
+
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    def calledCells = { String sample -> new File(System.getenv('MAGIC_TESTDATA_BASE') + "/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out/GeneFull_Ex50pAS/filtered/barcodes.tsv").readLines() }
+
+    // A synthetic capture with planted doublets, made by make_synthetic_capture.py of the SC_DOUBLETSPY
+    // tests in the image of SC_INGEST: ID, cells, planted doublets, seed, barcodes without counts
+    def synthetic = { Object launch, String id, int cells, int doublets, int seed, int without = 0 ->
+        def folder = new File("${launch}/synthetic")
+        folder.mkdirs()
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def script = repo + '/modules/magic/sc/doubletspy/tests/make_synthetic_capture.py'
+        def cmd = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro", '-v', "${folder}:${folder}",
+                   '--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba',
+                   IMAGE, 'python', '-I', script, id, folder.toString(), cells, doublets, seed, without]
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "make_synthetic_capture.py failed: ${text}"
+        new JsonSlurper().parseText(text)
+    }
+    def median = { List values -> values.sort(false)[values.size().intdiv(2)] }
+    // the share of the planted doublets whose score lies above the median score
+    def plantedAbove = { List table, List planted, String column ->
+        def scored = table.findAll { r -> r[column] != '' }
+        def middle = median(scored.collect { r -> r[column] as double })
+        table.count { r -> r.barcode in planted && r[column] != '' && (r[column] as double) > middle } / planted.size()
+    }
+    def recall = { List table, List planted, String column -> table.count { r -> r.barcode in planted && r[column] == 'doublet' } / planted.size() }
+
+    def COLUMNS = ['barcode', 'doubletdetection_score', 'doubletdetection_call', 'solo_or_scrublet_score', 'solo_or_scrublet_call', 'third_caller']
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny on the CPU - every called cell has a row; one seed gives one table, another seed another") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')]]) }
+            }
+        }
+        when {
+            params {
+                // the text, as a value given on the command line can arrive
+                use_gpu = 'false'
+            }
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.flatMap { meta, f -> [42, 42, 43].withIndex().collect { seed, i -> [ meta + [ run:i, args:"--seed \${seed}" ], f ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def key = { meta -> "${meta.id} ${meta.run}".toString() }
+            def t = process.out.calls.collectEntries { meta, p -> [(key(meta)): rows(p)] }
+            def text = process.out.calls.collectEntries { meta, p -> [(key(meta)): new File(p.toString()).text] }
+            def s = process.out.summary.collectEntries { meta, p -> [(key(meta)): json(p)] }
+            def without = { String k, String tool -> t[k].count { r -> r[tool + '_score'] == '' } }
+            assertAll(
+                { assert t.size() == 6 && s.size() == 6 },
+                { assert process.out.calls.every { meta, p -> header(p) == COLUMNS && rows(p)*.barcode == calledCells(meta.id) } },
+                { assert t.values().flatten().every { r -> r.third_caller == 'scrublet' && Double.isFinite(r.solo_or_scrublet_score as double) && r.solo_or_scrublet_call in ['singlet', 'doublet'] } },
+                // DoubletDetection gives no answer for a cell that PhenoGraph leaves outside every cluster
+                { assert t.every { k, x -> without(k, 'doubletdetection') <= 6 && without(k, 'doubletdetection') == s[k].callers.doubletdetection.cells_not_scored } },
+                { assert t.every { k, x -> ('cells_not_scored:doubletdetection' in s[k].warnings) == (without(k, 'doubletdetection') > 0) } },
+                { assert t.values().flatten().every { r -> r.doubletdetection_score == '' ? r.doubletdetection_call == '' : Double.isFinite(r.doubletdetection_score as double) && r.doubletdetection_call in ['singlet', 'doublet'] } },
+                { assert ['PRJ043_S01', 'PRJ043_S02'].every { id -> text["${id} 0".toString()] == text["${id} 1".toString()] } },
+                { assert ['doubletdetection_score', 'solo_or_scrublet_score'].every { column -> t['PRJ043_S01 0'].collect { r -> r[column] } != t['PRJ043_S01 2'].collect { r -> r[column] } } },
+                { assert s.every { k, x -> x.seed == (k.endsWith('2') ? 43 : 42) && x.device == 'cpu' && x.third_caller == 'scrublet' && x.warnings[0] == 'solo_cpu_fallback_scrublet' } },
+                { assert s.every { k, x -> x.callers.scrublet.doublets == t[k].count { r -> r.solo_or_scrublet_call == 'doublet' } } },
+                { assert s.every { k, x -> x.callers.doubletdetection.doublets == t[k].count { r -> r.doubletdetection_call == 'doublet' } } },
+                { assert snapshot(
+                    s.sort().values().collect { x -> x.subMap(['capture_id', 'skipped', 'skip_reason', 'seed', 'device', 'third_caller', 'solo_min_cells', 'cells', 'genes']) + x.callers.collectEntries { k, v -> [(k): v.subMap(['settings', 'expected_rate'])] } },
+                    process.out.versions.toUnique()
+                ).match() }
+            )
+        }
+    }
+
+    test("planted doublets on the CPU - ranked high and called by both callers, with barcodes without counts") {
+        setup {
+            synthetic(launchDir, 'PRJ042_S41', 800, 40, 1, 3)
+        }
+        when {
+            process {
+                """
+                input[0] = [ [ id:'PRJ042_S41' ], file("${launchDir}/synthetic/PRJ042_S41.filtered.h5ad", checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            def planted = new File("${launchDir}/synthetic/PRJ042_S41.planted.tsv").readLines().drop(1)
+            def t = rows(process.out.calls[0][1])
+            def s = json(process.out.summary[0][1])
+            def empty = t.findAll { r -> r.solo_or_scrublet_score == '' }
+            assertAll(
+                { assert t.size() == 800 && planted.size() == 40 },
+                { assert plantedAbove(t, planted, 'doubletdetection_score') >= 0.9 && plantedAbove(t, planted, 'solo_or_scrublet_score') >= 0.9 },
+                // DoubletDetection calls few of them at this size, and hardly another cell
+                { assert s.callers.doubletdetection.doublets > 0 && recall(t, planted, 'doubletdetection_call') * 40 >= s.callers.doubletdetection.doublets - 2 },
+                { assert s.callers.doubletdetection.doublets == t.count { r -> r.doubletdetection_call == 'doublet' } },
+                { assert recall(t, planted, 'solo_or_scrublet_call') >= 0.8 && s.callers.scrublet.doublets <= 48 },
+                { assert s.callers.scrublet.threshold > 0 && s.callers.scrublet.components == 30 },
+                { assert empty.size() == 3 && empty.every { r -> r.doubletdetection_score == '' && r.doubletdetection_call == '' && r.solo_or_scrublet_call == '' } },
+                { assert s.callers.scrublet.cells_not_scored == 3 && 'cells_without_counts' in s.warnings && !('cells_not_scored:scrublet' in s.warnings) }
+            )
+        }
+    }
+
+    test("a caller that cannot use the capture - no score and call from it, a warning, status 0") {
+        setup {
+            synthetic(launchDir, 'PRJ042_S44', 29, 2, 1)
+            synthetic(launchDir, 'PRJ042_S45', 5, 1, 1)
+            synthetic(launchDir, 'PRJ042_S46', 100, 5, 1)
+            synthetic(launchDir, 'PRJ042_S47', 99, 5, 1)
+            synthetic(launchDir, 'PRJ042_S48', 30, 2, 1)
+        }
+        when {
+            process {
+                """
+                def folder = "${launchDir}/synthetic"
+                input[0] = channel.of(
+                    [ [ id:'PRJ042_S44', run:'small' ], file("\${folder}/PRJ042_S44.filtered.h5ad", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S45', run:'no threshold', args:'--scrublet_min_cells 1' ], file("\${folder}/PRJ042_S45.filtered.h5ad", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S46', run:'one floor', args:'--doubletdetection_min_cells 101' ], file("\${folder}/PRJ042_S46.filtered.h5ad", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S47', run:'below 100' ], file("\${folder}/PRJ042_S47.filtered.h5ad", checkIfExists: true) ],
+                    [ [ id:'PRJ042_S48', run:'thirty' ], file("\${folder}/PRJ042_S48.filtered.h5ad", checkIfExists: true) ]
+                )
+                """
+            }
+        }
+        then {
+            assert process.success
+            def t = process.out.calls.collectEntries { meta, p -> [(meta.run): rows(p)] }
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.run): json(p)] }
+            def noAnswer = { String k, String tool -> t[k].every { r -> r[tool + '_score'] == '' && r[tool + '_call'] == '' } }
+            assertAll(
+                { assert t.every { k, x -> x.size() == s[k].cells && x.every { r -> r.barcode != '' && r.third_caller == 'scrublet' } } },
+                { assert s['small'].skipped && s['small'].skip_reason == 'too_few_called_cells' && noAnswer('small', 'doubletdetection') && noAnswer('small', 'solo_or_scrublet') },
+                { assert s['small'].warnings == ['solo_cpu_fallback_scrublet', 'too_few_called_cells:doubletdetection', 'too_few_called_cells:scrublet'] },
+                { assert s['small'].callers.doubletdetection.message == '29 called cells with counts; --doubletdetection_min_cells asks for 30' },
+                { assert s['no threshold'].skipped && s['no threshold'].skip_reason == null && s['no threshold'].callers.scrublet.skip_reason == 'scrublet_failed' },
+                { assert s['no threshold'].callers.scrublet.message.startsWith('Scrublet found no threshold') },
+                { assert 'scrublet_failed' in s['no threshold'].warnings && noAnswer('no threshold', 'solo_or_scrublet') },
+                { assert !s['one floor'].skipped && s['one floor'].callers.doubletdetection.skip_reason == 'too_few_called_cells' && noAnswer('one floor', 'doubletdetection') },
+                { assert !s['one floor'].callers.scrublet.skipped && t['one floor'].every { r -> r.solo_or_scrublet_call != '' } },
+                { assert s['below 100'].callers.scrublet.message == '99 called cells with counts; --scrublet_min_cells asks for 100' && noAnswer('below 100', 'solo_or_scrublet') },
+                { assert ['below 100', 'thirty'].every { k -> !s[k].callers.doubletdetection.skipped && s[k].callers.scrublet.skip_reason == 'too_few_called_cells' } }
+            )
+        }
+    }
+
+    test("no called cells - a table without rows") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+        }
+        when {
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            assert process.success
+            def s = json(process.out.summary[0][1])
+            assertAll(
+                { assert new File(process.out.calls[0][1].toString()).text == COLUMNS.join('\t') + '\n' },
+                { assert s.cells == 0 && s.skipped && s.skip_reason == 'no_called_cells' && s.warnings == ['no_called_cells'] && s.third_caller == 'scrublet' },
+                { assert snapshot(s, process.out.versions).match() }
+            )
+        }
+    }
+
+    test("use_gpu true without a visible GPU - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                use_gpu = true
+            }
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            def text = failureText(process)
+            assertAll(
+                { assert process.failed },
+                { assert text.contains('SC_DOUBLETSPY: capture PRJ043_S01: no GPU is visible to this task (CUDA_VISIBLE_DEVICES is not set)') },
+                { assert text.contains('--use_gpu false') },
+                { assert !text.contains('Traceback') }
+            )
+        }
+    }
+
+    test("an unknown option fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--scrublet_rate 0.1'
+            }
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (2)') },
+                { assert failureText(process).contains('SC_DOUBLETSPY: error: unrecognized arguments: --scrublet_rate 0.1') }
+            )
+        }
+    }
+
+    test("a missing Python module fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                container_options = '--network none --tmpfs /opt/conda/lib/python3.13/site-packages/scrublet'
+            }
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains("ImportError: cannot import name 'Scrublet'") }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        when {
+            process {
+                """
+                def solo = params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out/GeneFull_Ex50pAS'
+                input[0] = [ [ id:'PRJ043_S01' ], file(solo + '/filtered/matrix.mtx', checkIfExists: true) ]
+                """
+            }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}
