@@ -61,6 +61,23 @@ nextflow_process {
     def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
     def bothObjects = "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true, failOnDuplicate: true)"
 
+    // A synthetic capture with a planted ambient share, made by tests/make_synthetic_capture.py in
+    // the image of SC_INGEST; its two files are read by SC_INGEST as a delivered .h5ad
+    def synthetic = { Object launch, String id, String share ->
+        def folder = new File("${launch}/synthetic")
+        folder.mkdirs()
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def script = repo + '/modules/magic/sc/soupx/tests/make_synthetic_capture.py'
+        def cmd = ['docker', 'run', '--rm', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro", '-v', "${folder}:${folder}",
+                   '--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba',
+                   IMAGE, 'python', '-I', script, id, folder.toString(), share]
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "make_synthetic_capture.py failed: ${text}"
+        "[ [ id:'${id}', ingest_args:'--source h5ad --species other' ], file('${folder}/${id}.filtered.h5ad', checkIfExists: true), file('${folder}/${id}.raw.h5ad', checkIfExists: true), [], [] ]"
+    }
+
     // ---------------------------------------------------------------------------------------
 
     test("pbmc_tiny - no contamination estimate: no carrier, a warning, status 0") {
@@ -84,6 +101,96 @@ nextflow_process {
                 { assert s.values().every { x -> x.cells == 200 && x.is_integer == null && x.counts_after == null } },
                 { assert process.out.denoised == [] },
                 { assert snapshot(s.sort().values().toList(), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("synthetic captures - the planted ambient share is estimated and removed, rounded or not") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process {
+                    """
+                    input[0] = channel.of(
+                        ${synthetic(launchDir, 'PRJ042_S38', '0.05')},
+                        ${synthetic(launchDir, 'PRJ042_S39', '0.12')}
+                    )
+                    input[1] = []
+                    input[2] = []
+                    input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+                    """
+                }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u -> ['false', 'false', 'true', 'true'].withIndex().collect { round, i ->
+                        [ meta + [ run:i, args:"--round_to_int \${round}" ], f, u ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def planted = ['PRJ042_S38': 0.05, 'PRJ042_S39': 0.12]
+            def key = { meta -> "${meta.id} ${meta.run}".toString() }
+            def c = process.out.denoised.collectEntries { meta, p -> [(key(meta)): inspect(p, meta.id)] }
+            def s = process.out.summary.collectEntries { meta, p -> [(key(meta)): json(p)] }
+            assertAll(
+                { assert c.size() == 8 && s.size() == 8 && s.values().every { x -> !x.skipped && x.warnings == [] } },
+                { assert c.values().every { x -> x.n_obs == 120 && x.n_vars == 600 && x.same_barcodes && x.same_genes } },
+                { assert c.values().every { x -> x.other_content == [] && x.format == 'csr' && x.compression == 'gzip' } },
+                { assert c.values().every { x -> x.inputs_unchanged == [filtered: true, unfiltered: true] } },
+                // SoupX's estimate and the removed share: from half to one and a half times the planted one
+                { assert s.every { k, x -> def p = planted[k.split(' ')[0]]; x.estimate.contamination_fraction >= 0.5 * p && x.estimate.contamination_fraction <= 1.5 * p } },
+                { assert c.every { k, x -> def p = planted[k.split(' ')[0]]; x.fraction_removed >= 0.5 * p && x.fraction_removed <= 1.5 * p } },
+                { assert s['PRJ042_S39 0'].estimate.contamination_fraction > s['PRJ042_S38 0'].estimate.contamination_fraction },
+                { assert c.values().every { x -> x.entries_above_raw == 0 && x.lowest_value > 0 && x.cell_removed[0] >= 0 && x.cell_removed[1] < 0.5 } },
+                // fractions in runs 0 and 1, whole numbers in 2 and 3; one seed gives one carrier
+                { assert c.every { k, x -> x.is_integer == (k[-1] in ['2', '3']) && s[k].is_integer == x.is_integer } },
+                { assert planted.keySet().every { id -> c["${id} 0"].matrix_sha256 == c["${id} 1"].matrix_sha256 && c["${id} 2"].matrix_sha256 == c["${id} 3"].matrix_sha256 } },
+                // the summary says what the carrier holds
+                { assert c.every { k, x -> s[k].counts_before == x.raw_sum && Math.abs(s[k].counts_after - x.sum) < 0.01 } },
+                { assert c.every { k, x -> Math.abs(s[k].fraction_removed - x.fraction_removed) < 1e-5 && s[k].entries_above_raw == 0 } }
+            )
+        }
+    }
+
+    test("a missing package fails the task, it is not a failed estimate") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                container_options = '--network none --tmpfs /opt/conda/lib/R/library/bluster'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process) ==~ /(?s).*there is no package called .bluster.*/ }
+            )
+        }
+    }
+
+    test("an object that cannot be read fails the task") {
+        when {
+            process {
+                """
+                def readme = file("${moduleTestDir}/nextflow.config", checkIfExists: true)
+                input[0] = [ [ id:'PRJ042_S37' ], readme, [] ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_SOUPX: capture PRJ042_S37: the filtered object (nextflow.config) cannot be read as .h5ad') }
             )
         }
     }

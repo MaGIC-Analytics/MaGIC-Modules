@@ -155,29 +155,97 @@ nextflow_process {
         }
     }
 
-    test("a called cell without counts, and too few cells for an estimate") {
+    test("a called cell without counts, too few cells, and a failed estimate") {
         setup {
             run("SC_INGEST") {
                 script "../../ingest/main.nf"
-                process { ingest([["[ id:'PRJ043_S01' ]", "'${fewCells(launchDir + '/a', 60)}'"], ["[ id:'PRJ043_S02' ]", "'${fewCells(launchDir + '/b', 10)}'"]]) }
+                process { ingest([["[ id:'PRJ043_S01' ]", "'${fewCells(launchDir + '/a', 60)}'"], ["[ id:'PRJ043_S02' ]", "'${fewCells(launchDir + '/b', 14)}'"]]) }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u -> (meta.id == 'PRJ043_S01' ? ['60'] : ['skip', '1']).collect { form ->
+                        [ meta + [ form:form, args:(form == '1' ? '--min_cells 1' : '') ], f, u ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def s = process.out.summary.collectEntries { meta, p -> [(meta.form): json(p)] }
+            def carriers = process.out.denoised.collectEntries { meta, p -> [(meta.form): p] }
+            def x = inspect(carriers['60'], 'PRJ043_S01')
+            assertAll(
+                // 60 cells with counts and one without: all 61 are in the carrier
+                { assert x.n_obs == 61 && x.same_barcodes && x.same_genes && x.fraction_removed > 0.01 && x.cells_emptied == 0 },
+                { assert s['60'].cells == 61 && !s['60'].skipped && s['60'].warnings == [] },
+                { assert carriers.keySet() == ['60'] as Set },
+                { assert s.subMap(['skip', '1']).values().every { v -> v.skipped && v.warnings == [v.skip_reason] && v.is_integer == null && v.cells == 15 } },
+                // 14 cells with counts: below the floor
+                { assert s['skip'].skip_reason == 'too_few_called_cells' },
+                { assert s['skip'].estimate.message == '14 called cells with counts; --min_cells asks for 15' },
+                // without the floor decontX cannot embed them
+                { assert s['1'].skip_reason == 'decontx_estimate_failed' },
+                { assert s['1'].estimate.message.contains('n_neighbors must be smaller than the dataset size') }
+            )
+        }
+    }
+
+    test("a missing package fails the task, it is not a failed estimate") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                container_options = '--network none --tmpfs /opt/conda/lib/R/library/scater'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process) ==~ /(?s).*there is no package called .scater.*/ }
+            )
+        }
+    }
+
+    test("an object that cannot be read fails the task") {
+        when {
+            process {
+                """
+                def readme = file("${moduleTestDir}/nextflow.config", checkIfExists: true)
+                input[0] = [ [ id:'PRJ042_S37' ], readme, [] ]
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert failureText(process).contains('SC_DECONTX: capture PRJ042_S37: the filtered object (nextflow.config) cannot be read as .h5ad') }
+            )
+        }
+    }
+
+    test("a carrier that cannot be written fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01', prefix:'no_such_folder/PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
             }
         }
         when {
             process { bothObjects }
         }
         then {
-            assert process.success
-            def s = byId(process.out.summary).collectEntries { id, p -> [id, json(p)] }
-            def x = inspect(byId(process.out.denoised)['PRJ043_S01'], 'PRJ043_S01')
             assertAll(
-                // 60 cells with counts and one without: all 61 are in the carrier
-                { assert x.n_obs == 61 && x.same_barcodes && x.same_genes && x.fraction_removed > 0.01 && x.cells_emptied == 0 },
-                { assert s['PRJ043_S01'].cells == 61 && !s['PRJ043_S01'].skipped && s['PRJ043_S01'].warnings == [] },
-                // 10 cells with counts: decontX cannot embed them; no carrier, a warning, status 0
-                { assert byId(process.out.denoised).keySet() == ['PRJ043_S01'] as Set },
-                { assert s['PRJ043_S02'].skipped && s['PRJ043_S02'].skip_reason == 'decontx_estimate_failed' },
-                { assert s['PRJ043_S02'].warnings == ['decontx_estimate_failed'] && s['PRJ043_S02'].is_integer == null },
-                { assert s['PRJ043_S02'].estimate.message.contains('n_neighbors must be smaller than the dataset size') }
+                { assert process.failed },
+                // decontX itself was done
+                { assert failureText(process).contains('Completed DecontX. Total time:') },
+                { assert failureText(process).contains('Calls: write_carrier') }
             )
         }
     }

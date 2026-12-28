@@ -21,14 +21,17 @@ description: |
   filtered object, and the summary says `"skipped": true`, `"skip_reason": "no_called_cells"` with
   the warning `no_called_cells`; the task ends with status 0.
 
-  When SoupX cannot estimate the contamination fraction (for example "No plausible marker genes
-  found", or a fraction it holds for implausibly high), no carrier is written and the task ends with status 0: the
-  summary has `"skipped": true`, `"skip_reason": "soupx_estimate_failed"`, the warning of that name
-  and SoupX's words in `estimate.message`. SoupX's own warnings are in `estimate.notes`.
+  When `autoEstCont` cannot estimate the contamination fraction (for example "No plausible marker
+  genes found", or a fraction it holds for implausibly high), no carrier is written and the task
+  ends with status 0: the summary has `"skipped": true`, `"skip_reason": "soupx_estimate_failed"`,
+  the warning of that name and SoupX's words in `estimate.message`. SoupX's own warnings are in
+  `estimate.notes`.
 
   Options (`ext.args`): `--seed` (42; clustering and rounding) and `--round_to_int` (`false`: the
-  counts are fractional; `true`: SoupX's random rounding to whole numbers). The task stops with a
-  sentence when there is no unfiltered object.
+  counts are fractional; `true`: SoupX's random rounding to whole numbers). The task fails on
+  everything else: no unfiltered object, objects that cannot be read or do not belong together, an
+  unknown option, a missing package, an error in the clustering, in the removal or in writing the
+  carrier.
 keywords:
   - single-cell
   - scrna-seq

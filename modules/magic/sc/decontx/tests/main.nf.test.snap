@@ -10,6 +10,7 @@
                 "settings": {
                     "round_to_int": false,
                     "max_iter": 500,
+                    "min_cells": 15,
                     "background": "unfiltered"
                 },
                 "estimate": null,
@@ -34,7 +35,7 @@
                 "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c"
             ]
         ],
-        "timestamp": "2026-12-27T19:36:34.595687433",
+        "timestamp": "2026-12-27T23:39:10.085464811",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -101,6 +102,7 @@
                     "settings": {
                         "round_to_int": false,
                         "max_iter": 500,
+                        "min_cells": 15,
                         "background": "unfiltered"
                     },
                     "cells": 200,
@@ -120,6 +122,7 @@
                     "settings": {
                         "round_to_int": false,
                         "max_iter": 500,
+                        "min_cells": 15,
                         "background": "none"
                     },
                     "cells": 200,
@@ -139,6 +142,7 @@
                     "settings": {
                         "round_to_int": true,
                         "max_iter": 500,
+                        "min_cells": 15,
                         "background": "unfiltered"
                     },
                     "cells": 200,
@@ -158,6 +162,7 @@
                     "settings": {
                         "round_to_int": false,
                         "max_iter": 500,
+                        "min_cells": 15,
                         "background": "unfiltered"
                     },
                     "cells": 200,
@@ -177,6 +182,7 @@
                     "settings": {
                         "round_to_int": false,
                         "max_iter": 500,
+                        "min_cells": 15,
                         "background": "none"
                     },
                     "cells": 200,
@@ -196,6 +202,7 @@
                     "settings": {
                         "round_to_int": true,
                         "max_iter": 500,
+                        "min_cells": 15,
                         "background": "unfiltered"
                     },
                     "cells": 200,
@@ -216,7 +223,7 @@
                 "versions.yml:md5,202787bf0fe0e76778549b664cd14e6c"
             ]
         ],
-        "timestamp": "2026-12-27T19:35:55.746593953",
+        "timestamp": "2026-12-27T23:38:01.204291618",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

@@ -10,7 +10,7 @@ process SC_CELLBENDER {
     tuple val(meta), path(filtered), path(unfiltered)
 
     output:
-    tuple val(meta), path("${prefix}.denoised.h5ad")         , emit: denoised
+    tuple val(meta), path("${prefix}.denoised.h5ad")         , emit: denoised, optional: true
     tuple val(meta), path("${prefix}.ambient_summary.json")  , emit: summary
     tuple val(meta), path("${prefix}.cellbender_report.html"), emit: report, optional: true
     tuple val(meta), path("${prefix}.cellbender.log")        , emit: log, optional: true

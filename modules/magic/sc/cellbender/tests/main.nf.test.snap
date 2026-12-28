@@ -13,6 +13,8 @@
                     "expected_cells": null,
                     "total_droplets_included": null,
                     "low_count_threshold": null,
+                    "min_cells": 30,
+                    "min_empty_droplets": 50,
                     "use_called_cells": true,
                     "device": "cpu",
                     "cpu_threads": 2,
@@ -42,7 +44,7 @@
                 "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
             ]
         ],
-        "timestamp": "2026-12-27T19:30:49.330222755",
+        "timestamp": "2026-12-27T23:36:00.366460426",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"
@@ -144,6 +146,8 @@
                         "expected_cells": 200,
                         "total_droplets_included": 300,
                         "low_count_threshold": 1,
+                        "min_cells": 30,
+                        "min_empty_droplets": 50,
                         "use_called_cells": true,
                         "device": "cpu",
                         "cpu_threads": 2,
@@ -171,6 +175,8 @@
                         "expected_cells": 200,
                         "total_droplets_included": 303,
                         "low_count_threshold": 1,
+                        "min_cells": 30,
+                        "min_empty_droplets": 50,
                         "use_called_cells": true,
                         "device": "cpu",
                         "cpu_threads": 2,
@@ -192,7 +198,62 @@
                 "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
             ]
         ],
-        "timestamp": "2026-12-27T19:29:10.954376054",
+        "timestamp": "2026-12-27T23:35:20.083722573",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "too few empty droplets, too few called cells - skipped before CellBender starts": {
+        "content": [
+            {
+                "capture_id": "PRJ043_S01",
+                "method": "cellbender",
+                "skipped": true,
+                "skip_reason": "insufficient_empty_droplets",
+                "seed": 42,
+                "settings": {
+                    "fpr": 0.01,
+                    "epochs": 150,
+                    "expected_cells": null,
+                    "total_droplets_included": null,
+                    "low_count_threshold": null,
+                    "min_cells": 30,
+                    "min_empty_droplets": 50,
+                    "use_called_cells": true,
+                    "device": "cpu",
+                    "cpu_threads": 2,
+                    "other_options": [
+                        
+                    ]
+                },
+                "estimate": {
+                    "message": "0 barcodes with more than 5 counts beyond the 200 expected cells; --min_empty_droplets asks for 50"
+                },
+                "cells": 200,
+                "genes": 112,
+                "counts_before": 84031.0,
+                "counts_after": null,
+                "fraction_removed": null,
+                "fraction_removed_per_cell": null,
+                "entries_above_raw": null,
+                "largest_excess": null,
+                "is_integer": null,
+                "top_removed_genes": [
+                    
+                ],
+                "warnings": [
+                    "insufficient_empty_droplets"
+                ]
+            },
+            [
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a",
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a",
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a",
+                "versions.yml:md5,c798740786a300f4dd968ca18d8a5e9a"
+            ]
+        ],
+        "timestamp": "2026-12-27T23:48:10.075498336",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.5"

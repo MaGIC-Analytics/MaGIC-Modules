@@ -13,6 +13,15 @@
 # The command line of CellBender has no seed: its random number generators start from a constant
 # of the package, which this script sets to --seed before CellBender starts.
 #
+# How a capture can end:
+#   - with a carrier;
+#   - without called cells: an empty carrier, no model run;
+#   - too poor for the model, seen before CellBender starts (--min_cells, --min_empty_droplets), or
+#     a run that ends in one of the numerical failures listed in NUMERICAL_FAILURES and
+#     FAILURE_LINES below: no carrier, a warning, the reason in the summary, exit status 0;
+#   - any other failure fails the task, with CellBender's own exit status where there is one (128
+#     plus the signal number for a signal), so that a scheduler can tell a killed task.
+#
 # Template rule: this file holds no dollar sign and no backslash (chr() gives the newline).
 
 import os
@@ -51,7 +60,6 @@ for _variable, _folder in (
     os.makedirs(os.environ[_variable], exist_ok=True)
 
 import argparse
-import collections
 import importlib.metadata
 import json
 import platform
@@ -78,24 +86,68 @@ COUNTS = "raw_counts"
 TOP_GENES = 20
 # what this script gives CellBender itself
 OWN_OPTIONS = ("--input", "--output", "--cuda", "--cpu-threads", "--checkpoint", "--force-use-checkpoint", "--truth")
-RUNNER = NL.join(
-    (
-        "import sys",
-        "from cellbender.remove_background import consts",
-        "consts.RANDOM_SEED = int(sys.argv[1])",
-        "from cellbender.base_cli import main",
-        "sys.argv = ['cellbender'] + sys.argv[2:]",
-        "main()",
-    )
+# starts CellBender with the seed, and leaves the type, the message and the innermost CellBender
+# source file of an exception in failure.json
+RUNNER = """
+import json, sys, traceback
+from cellbender.remove_background import consts
+consts.RANDOM_SEED = int(sys.argv[1])
+sys.argv = ["cellbender"] + sys.argv[2:]
+try:
+    from cellbender.base_cli import main
+    main()
+except Exception as error:
+    files = [f.filename.split("/cellbender/")[-1] for f in traceback.extract_tb(error.__traceback__)
+             if "/cellbender/" in f.filename]
+    with open("failure.json", "w", encoding="utf-8") as handle:
+        json.dump({"exception": type(error).__name__, "text": str(error), "file": files[-1] if files else ""}, handle)
+    raise
+"""
+
+# The failures of CellBender 0.4.0 that come from the numbers of a capture: its prior or posterior
+# estimate cannot be computed, or the training does not converge. Exception, the source files it
+# may come from (below cellbender/remove_background/), a part of its message ("" for any). Nothing
+# else is excused: a failure that is not listed here fails the task.
+ESTIMATES = ("data/priors.py", "data/dataset.py", "posterior.py", "estimation.py")
+NUMERICAL_FAILURES = (
+    ("ZeroDivisionError", ESTIMATES, ""),
+    ("LinAlgError", ESTIMATES, ""),
+    # the prior estimate looks at the 100th barcode above the low-count threshold
+    ("IndexError", ("data/priors.py",), "index -100 is out of bounds"),
+    ("AssertionError", ("model.py",), "Issue with prior:"),
+    ("AssertionError", ("vae/encoder.py",), "Fewer than 4 cells passed to encoder minibatch"),
+    ("AssertionError", ("posterior.py",), "log_prob_tensor"),
+    ("NanException", ("distributions/NegativeBinomialPoissonConvApprox.py", "model.py"), ""),
+    ("RuntimeError", ("posterior.py",), "Zero cells found!"),
+)
+# the same for the failures CellBender reports in its log, ending with status 1 and no exception
+FAILURE_LINES = (
+    "Inference procedure terminated early due to a NaN value in:",
+    "Training failed because",
+)
+# words of a fault of the machine or the software: a run that says one of them is never excused
+FAULTS = (
+    "No space left on device", "Errno 28", "out of memory", "out-of-memory", "MemoryError", "llocate memory",
+    "Could not save checkpoint", "CUDA error", "cuDNN error", "CUBLAS", "cuBLAS", "NVML", "ImportError", "ModuleNotFoundError",
 )
 
 
 class InputError(Exception):
-    pass
+    def __init__(self, text, status=1):
+        super().__init__(text)
+        self.status = status
 
 
-def fail(text):
-    raise InputError(text)
+class NotEstimated(Exception):
+    """The capture gets no carrier; the reason is also the warning code."""
+
+    def __init__(self, reason, text):
+        super().__init__(text)
+        self.reason = reason
+
+
+def fail(text, status=1):
+    raise InputError(text, status)
 
 
 # -------------------------------------------------------------------------------- options
@@ -121,6 +173,8 @@ def parse_options():
     parser.add_argument("--expected-cells", type=whole)
     parser.add_argument("--total-droplets-included", type=whole)
     parser.add_argument("--low-count-threshold", type=number(int, 0, float("inf"), "a whole number is expected"))
+    parser.add_argument("--min_cells", type=whole, default=30)
+    parser.add_argument("--min_empty_droplets", type=whole, default=50)
     parser.add_argument("--cellbender_use_called_cells", choices=("true", "false"), default="true")
     options, others = parser.parse_known_args(shlex.split(ARGS_TEXT))
     refused = [o for o in others if o.split("=")[0] in OWN_OPTIONS]
@@ -193,27 +247,50 @@ def removal_figures(raw, denoised, var):
 
 # ------------------------------------------------------------------------------ CellBender
 def droplet_numbers(options, called, totals):
-    """--expected-cells and --total-droplets-included, given or derived from the capture."""
+    """--expected-cells and --total-droplets-included, given or derived from the capture. A given
+    number that cannot work fails the task; a capture with too few empty droplets is skipped."""
     threshold = consts.LOW_UMI_CUTOFF if options.low_count_threshold is None else options.low_count_threshold
     expected = options.expected_cells or called
     candidates = int((totals > threshold).sum())
     empties = candidates - expected
-    if empties < 2:
+    if options.expected_cells and (empties < 1 or empties < options.min_empty_droplets <= candidates - called):
         fail(
-            f"the unfiltered object has {candidates} barcodes with more than {threshold} counts for {expected} expected "
-            "cells, so CellBender would have no empty droplets to learn the background from; "
-            "a lower --low-count-threshold in ext.args admits emptier droplets"
+            f"--expected-cells ({expected}) leaves {max(empties, 0)} of the {candidates} barcodes above the low-count "
+            f"threshold ({threshold}) as empty droplets: give a smaller number"
         )
-    total = options.total_droplets_included or expected + min(consts.NUM_EMPTIES_INCREMENT, empties // 2)
-    if not expected < total < totals.size:
+    total = options.total_droplets_included
+    if total and total >= candidates:
         fail(
-            f"--total-droplets-included ({total}) must lie between the expected cells ({expected}) and "
-            f"the number of barcodes in the unfiltered object ({totals.size})"
+            f"--total-droplets-included ({total}) lies beyond the {candidates} barcodes above the low-count "
+            f"threshold ({threshold}), which leaves no surely empty droplet: give a smaller number"
         )
-    return expected, total, threshold, candidates
+    if total and total <= expected:
+        fail(f"--total-droplets-included ({total}) must be larger than the expected cells ({expected})")
+    if empties < options.min_empty_droplets:
+        raise NotEstimated(
+            "insufficient_empty_droplets",
+            f"{max(empties, 0)} barcodes with more than {threshold} counts beyond the {expected} expected cells; "
+            f"--min_empty_droplets asks for {options.min_empty_droplets}",
+        )
+    return expected, total or expected + min(consts.NUM_EMPTIES_INCREMENT, max(1, empties // 2)), threshold
 
 
-def run_cellbender(options, others, expected, total, candidates):
+def classify(status, failure, lines, faulty):
+    """The line that names a numerical failure, or None when the run failed for another reason."""
+    if status != 1 or faulty:
+        return None
+    if failure:
+        for exception, files, text in NUMERICAL_FAILURES:
+            if (
+                failure["exception"] == exception and text in failure["text"]
+                and failure["file"] in ["remove_background/" + name for name in files]
+            ):
+                return f"{failure['exception']}: {(failure['text'].splitlines() or [''])[0]}"
+        return None
+    return next((line for line in lines if any(sign in line for sign in FAILURE_LINES)), None)
+
+
+def run_cellbender(options, others, expected, total):
     """Runs remove-background in the folder cellbender/ and returns that folder."""
     folder = "cellbender"
     os.makedirs(folder, exist_ok=True)
@@ -228,29 +305,40 @@ def run_cellbender(options, others, expected, total, candidates):
         [sys.executable, "-c", RUNNER, str(options.seed)] + command,
         cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
     )
-    tail = collections.deque(maxlen=200)
+    last, signs, faults = "no message", [], []
     for line in process.stdout:
         sys.stdout.write(line)
         sys.stdout.flush()
-        tail.append(line.strip())
+        line = line.strip()
+        last = line or last
+        if any(sign in line for sign in FAILURE_LINES):
+            signs.append(line)
+        if any(word in line for word in FAULTS):
+            faults.append(line)
     status = process.wait()
+    if os.path.exists(os.path.join(folder, "output.log")):
+        shutil.copyfile(os.path.join(folder, "output.log"), f"{PREFIX}.cellbender.log")
     if status == 0 and os.path.exists(os.path.join(folder, "output.h5")):
         return folder
-    if USE_GPU and any("out of memory" in line for line in tail):
+
+    if status < 0:
+        status = 128 - status
+    if status >= 128:
+        cause = ", most likely because the task ran out of memory" if status == 137 else ""
+        fail(f"CellBender was killed by the system (signal {status - 128}){cause}", status)
+    if USE_GPU and any("out of memory" in line for line in faults):
         fail(
             "CellBender ran out of GPU memory; use a GPU with more free memory, give a smaller "
             "--posterior-batch-size in ext.args (default 128), or run on the CPU with --use_gpu false"
         )
-    if status in (-9, 137):
-        fail("CellBender was killed by the system (signal 9), most likely because the task ran out of memory")
-    last = next((line for line in reversed(tail) if line), "no message")
-    hint = ""
-    if total > candidates:
-        hint = (
-            f"; --total-droplets-included ({total}) lies beyond the {candidates} barcodes above the low-count "
-            "threshold, which leaves no surely empty droplet: give a smaller number"
-        )
-    fail(f"CellBender ended with exit status {status}: {last}{hint}")
+    failure = None
+    if os.path.exists(os.path.join(folder, "failure.json")):
+        with open(os.path.join(folder, "failure.json"), encoding="utf-8") as handle:
+            failure = json.load(handle)
+    numerical = classify(status, failure, signs, bool(faults))
+    if numerical:
+        raise NotEstimated("cellbender_failed", numerical)
+    fail(f"CellBender ended with exit status {status}: {faults[-1] if faults else last}", status or 1)
 
 
 def read_output(path):
@@ -265,6 +353,62 @@ def read_output(path):
 
 
 # ------------------------------------------------------------------------------------ main
+def matched_counts(filtered):
+    """The unfiltered object, its counts and the rows of the called cells, after the checks that
+    the two objects belong together."""
+    if not UNFILTERED:
+        fail(
+            "CellBender needs the unfiltered object (every barcode, empty droplets included), and "
+            "this capture has none; choose another ambient method for it"
+        )
+    unfiltered = read_object(UNFILTERED, "unfiltered")
+    counts = sp.csr_matrix(unfiltered.layers[COUNTS])
+    if list(unfiltered.var_names) != list(filtered.var_names):
+        fail("the filtered and the unfiltered object do not have the same genes in the same order")
+    # CellBender reads X
+    if not same_matrix(unfiltered.X, counts):
+        fail(f"X of the unfiltered object is not its layer '{COUNTS}'")
+    rows = unfiltered.obs_names.get_indexer(filtered.obs_names)
+    if (rows < 0).any() or not same_matrix(counts[rows], filtered.layers[COUNTS]):
+        fail("the called cells of the filtered object are not in the unfiltered object with the same counts")
+    return unfiltered, counts, rows
+
+
+def remove_background(options, others, filtered, unfiltered, counts, rows, summary, warnings):
+    """The carrier of a capture with called cells, or NotEstimated."""
+    if filtered.n_obs < options.min_cells:
+        raise NotEstimated(
+            "too_few_called_cells", f"{filtered.n_obs} called cells; --min_cells asks for {options.min_cells}"
+        )
+    expected, total, threshold = droplet_numbers(options, filtered.n_obs, row_sums(counts))
+    summary["settings"].update(expected_cells=expected, total_droplets_included=total, low_count_threshold=threshold)
+    folder = run_cellbender(options, others, expected, total)
+    output, output_barcodes, output_genes = read_output(os.path.join(folder, "output.h5"))
+    if output_barcodes != list(unfiltered.obs_names) or output_genes != list(unfiltered.var_names):
+        fail("CellBender's output does not have the barcodes and genes of its input")
+    with open(os.path.join(folder, "output_cell_barcodes.csv"), encoding="utf-8") as handle:
+        own_cells = [line.strip() for line in handle if line.strip()]
+    if options.cellbender_use_called_cells == "false":
+        rows = np.sort(unfiltered.obs_names.get_indexer(own_cells))
+    raw, denoised = counts[rows], output[rows]
+    denoised.eliminate_zeros()
+    denoised.sort_indices()
+
+    # CellBender gives a droplet it takes for empty no counts at all
+    emptied = int(((row_sums(raw) > 0) & (row_sums(denoised) == 0)).sum())
+    if emptied:
+        warnings.append("called_cells_emptied")
+    report = os.path.join(folder, "output_report.html")
+    if os.path.exists(report):
+        shutil.copyfile(report, f"{PREFIX}.cellbender_report.html")
+    else:
+        warnings.append("cellbender_report_missing")
+    summary["cells"] = len(rows)
+    summary["estimate"] = {"cells_found_by_cellbender": len(own_cells), "called_cells_emptied": emptied}
+    write_carrier(denoised, unfiltered.obs_names[rows], filtered.var_names)
+    summary.update(removal_figures(raw, denoised, filtered.var))
+
+
 def main():
     options, others = parse_options()
     filtered = read_object(FILTERED, "filtered")
@@ -281,6 +425,8 @@ def main():
             "expected_cells": options.expected_cells,
             "total_droplets_included": options.total_droplets_included,
             "low_count_threshold": options.low_count_threshold,
+            "min_cells": options.min_cells,
+            "min_empty_droplets": options.min_empty_droplets,
             "use_called_cells": options.cellbender_use_called_cells == "true",
             "device": "gpu" if USE_GPU else "cpu",
             "cpu_threads": None if USE_GPU else int(CPUS),
@@ -292,60 +438,27 @@ def main():
     }
 
     if filtered.n_obs == 0:
-        raw = denoised = sp.csr_matrix((0, filtered.n_vars), dtype=np.int32)
-        barcodes = filtered.obs_names
         summary["skipped"], summary["skip_reason"] = True, "no_called_cells"
         warnings.append("no_called_cells")
+        nothing = sp.csr_matrix((0, filtered.n_vars), dtype=np.int32)
+        write_carrier(nothing, filtered.obs_names, filtered.var_names)
+        summary.update(removal_figures(nothing, nothing, filtered.var))
     else:
-        if not UNFILTERED:
-            fail(
-                "CellBender needs the unfiltered object (every barcode, empty droplets included), and "
-                "this capture has none; choose another ambient method for it"
-            )
-        unfiltered = read_object(UNFILTERED, "unfiltered")
-        counts = sp.csr_matrix(unfiltered.layers[COUNTS])
-        if list(unfiltered.var_names) != list(filtered.var_names):
-            fail("the filtered and the unfiltered object do not have the same genes in the same order")
-        # CellBender reads X
-        if not same_matrix(unfiltered.X, counts):
-            fail(f"X of the unfiltered object is not its layer '{COUNTS}'")
-        rows = unfiltered.obs_names.get_indexer(filtered.obs_names)
-        if (rows < 0).any() or not same_matrix(counts[rows], filtered.layers[COUNTS]):
-            fail("the called cells of the filtered object are not in the unfiltered object with the same counts")
+        unfiltered, counts, rows = matched_counts(filtered)
+        try:
+            remove_background(options, others, filtered, unfiltered, counts, rows, summary, warnings)
+        except NotEstimated as reason:
+            summary["skipped"], summary["skip_reason"] = True, reason.reason
+            summary["estimate"] = {"message": str(reason)}
+            warnings.append(reason.reason)
+            summary["counts_before"] = round(float(counts[rows].sum()), 3)
+            for key in (
+                "counts_after", "fraction_removed", "fraction_removed_per_cell", "entries_above_raw",
+                "largest_excess", "is_integer",
+            ):
+                summary[key] = None
+            summary["top_removed_genes"] = []
 
-        expected, total, threshold, candidates = droplet_numbers(options, filtered.n_obs, row_sums(counts))
-        summary["settings"].update(
-            expected_cells=expected, total_droplets_included=total, low_count_threshold=threshold
-        )
-        folder = run_cellbender(options, others, expected, total, candidates)
-        output, output_barcodes, output_genes = read_output(os.path.join(folder, "output.h5"))
-        if output_barcodes != list(unfiltered.obs_names) or output_genes != list(unfiltered.var_names):
-            fail("CellBender's output does not have the barcodes and genes of its input")
-        with open(os.path.join(folder, "output_cell_barcodes.csv"), encoding="utf-8") as handle:
-            own_cells = [line.strip() for line in handle if line.strip()]
-        if options.cellbender_use_called_cells == "false":
-            rows = np.sort(unfiltered.obs_names.get_indexer(own_cells))
-        barcodes = unfiltered.obs_names[rows]
-        raw, denoised = counts[rows], output[rows]
-        denoised.eliminate_zeros()
-        denoised.sort_indices()
-
-        # CellBender gives a droplet it takes for empty no counts at all
-        emptied = int(((row_sums(raw) > 0) & (row_sums(denoised) == 0)).sum())
-        if emptied:
-            warnings.append("called_cells_emptied")
-        summary["cells"] = len(rows)
-        summary["estimate"] = {"cells_found_by_cellbender": len(own_cells), "called_cells_emptied": emptied}
-
-        shutil.copyfile(os.path.join(folder, "output.log"), f"{PREFIX}.cellbender.log")
-        report = os.path.join(folder, "output_report.html")
-        if os.path.exists(report):
-            shutil.copyfile(report, f"{PREFIX}.cellbender_report.html")
-        else:
-            warnings.append("cellbender_report_missing")
-
-    write_carrier(denoised, barcodes, filtered.var_names)
-    summary.update(removal_figures(raw, denoised, filtered.var))
     summary["warnings"] = warnings
     with open(f"{PREFIX}.ambient_summary.json", "w", encoding="utf-8") as handle:
         json.dump(summary, handle, indent=2)
@@ -363,4 +476,5 @@ def main():
 try:
     main()
 except InputError as error:
-    sys.exit(f"SC_CELLBENDER: capture {CAPTURE}: {error}")
+    print(f"SC_CELLBENDER: capture {CAPTURE}: {error}", file=sys.stderr)
+    sys.exit(error.status)

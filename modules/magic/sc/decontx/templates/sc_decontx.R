@@ -6,6 +6,10 @@
 # nothing else, go to <prefix>.denoised.h5ad (the barcodes and genes of the filtered object, in its
 # order), the figures to <prefix>.ambient_summary.json. The input objects are only read.
 #
+# A capture with fewer called cells than --min_cells (decontX's embedding needs 15), or one the
+# decontX() call itself cannot handle, gets no carrier: a warning, the reason in the summary, exit
+# status 0. Every other failure fails the task.
+#
 # decontX gives fractional counts; --round_to_int true rounds each up with the probability of its
 # fraction, otherwise down, so that sums stay the same on average.
 #
@@ -46,7 +50,7 @@ input_error <- function(...) {
 # ---------------------------------------------------------------------------------------------
 # Options (ext.args): --key value pairs
 # ---------------------------------------------------------------------------------------------
-opt <- list(seed = "42", round_to_int = "false", max_iter = "500")
+opt <- list(seed = "42", round_to_int = "false", max_iter = "500", min_cells = "15")
 tokens <- strsplit(trimws(args_text), "[[:space:]]+")[[1]]
 tokens <- tokens[nzchar(tokens)]
 if (length(tokens) %% 2 != 0) input_error("ext.args must be --key value pairs; got '", args_text, "'")
@@ -71,6 +75,7 @@ flag <- function(name) {
 seed         <- whole_number("seed", 0)
 round_to_int <- flag("round_to_int")
 max_iter     <- whole_number("max_iter", 1)
+min_cells    <- whole_number("min_cells", 1)
 
 # ---------------------------------------------------------------------------------------------
 # Objects: counts are kept as genes x cells (dgCMatrix) in R
@@ -142,6 +147,18 @@ removal_figures <- function(raw, denoised, symbols) {
 # ---------------------------------------------------------------------------------------------
 # decontX
 # ---------------------------------------------------------------------------------------------
+# Words of a fault of the machine or the software in an R error: such an error is never a failed
+# estimate and fails the task.
+FAULTS <- c("there is no package called", "could not find function", "unable to load shared object", "cannot allocate",
+            "No space left on device")
+estimate_error <- function(e) {
+    text <- conditionMessage(e)
+    if (inherits(e, "packageNotFoundError") || any(vapply(FAULTS, grepl, logical(1), x = text, fixed = TRUE))) {
+        input_error("decontX could not run: ", text)
+    }
+    e
+}
+
 called   <- read_counts(filtered_file, "filtered")
 counts   <- called[["counts"]]
 has_raw  <- unfiltered_file != ""
@@ -149,7 +166,7 @@ warnings <- character(0)
 skip_reason <- NA_character_
 estimate <- NULL
 denoised <- NULL
-settings <- list(round_to_int = round_to_int, max_iter = max_iter, background = if (has_raw) "unfiltered" else "none")
+settings <- list(round_to_int = round_to_int, max_iter = max_iter, min_cells = min_cells, background = if (has_raw) "unfiltered" else "none")
 
 if (ncol(counts) == 0) {
     skip_reason <- "no_called_cells"
@@ -168,11 +185,20 @@ if (ncol(counts) == 0) {
     }
     # a called cell without RNA counts has nothing to remove, and decontX refuses it
     counted <- colSums(counts) > 0
-    result <- tryCatch(
-        decontX(counts[, counted, drop = FALSE], background = background, maxIter = max_iter, seed = seed),
-        error = function(e) e
-    )
-    if (inherits(result, "error")) {
+    cells   <- counts[, counted, drop = FALSE]
+    result  <- NULL
+    if (ncol(cells) >= min_cells) {
+        # nothing but the estimate itself is caught
+        result <- tryCatch(
+            decontX(cells, background = background, maxIter = max_iter, seed = seed),
+            error = estimate_error
+        )
+    }
+    if (is.null(result)) {
+        skip_reason <- "too_few_called_cells"
+        warnings    <- c(warnings, "too_few_called_cells")
+        estimate    <- list(message = paste0(ncol(cells), " called cells with counts; --min_cells asks for ", min_cells))
+    } else if (inherits(result, "error")) {
         skip_reason <- "decontx_estimate_failed"
         warnings    <- c(warnings, "decontx_estimate_failed")
         estimate    <- list(message = conditionMessage(result))

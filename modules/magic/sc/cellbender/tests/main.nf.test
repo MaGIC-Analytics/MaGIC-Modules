@@ -70,6 +70,31 @@ nextflow_process {
     def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
     def bothObjects = "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true, failOnDuplicate: true)"
 
+    // PRJ043_S01 without all cells but the first CELLS: the others are in neither matrix
+    def fewCells = { Object launch, int cells ->
+        def source = new File(System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out')
+        def solo = new File("${launch}/few_cells/Solo.out")
+        source.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+            def copy = new File(solo, source.toPath().relativize(f.toPath()).toString())
+            copy.parentFile.mkdirs()
+            copy.bytes = f.bytes
+        }
+        def counts = new File(solo, 'GeneFull_Ex50pAS')
+        def barcodes = new File(counts, 'filtered/barcodes.tsv')
+        def called = barcodes.readLines()
+        def rawBarcodes = new File(counts, 'raw/barcodes.tsv').readLines()
+        def dropped = called.drop(cells).collect { b -> rawBarcodes.indexOf(b) + 1 }.toSet()
+        def cut = { File matrix, int columns, Closure keep ->
+            def lines = matrix.readLines()
+            def kept = lines.drop(3).findAll { l -> keep(l.split(' ')[1] as int) }
+            matrix.text = (lines.take(2) + ["${lines[2].split(' ')[0]} ${columns} ${kept.size()}"] + kept).join('\n') + '\n'
+        }
+        cut(new File(counts, 'raw/matrix.mtx'), rawBarcodes.size()) { c -> !(c in dropped) }
+        cut(new File(counts, 'filtered/matrix.mtx'), cells) { c -> c <= cells }
+        barcodes.text = called.take(cells).join('\n') + '\n'
+        solo.toString()
+    }
+
     // ---------------------------------------------------------------------------------------
 
     test("pbmc_tiny on the CPU - droplet numbers given and derived") {
@@ -254,7 +279,68 @@ nextflow_process {
         }
     }
 
-    test("low-count threshold at CellBender's default - no empty droplet is left, stops with a sentence") {
+    test("too few empty droplets, too few called cells - skipped before CellBender starts") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ042_S36' ]", "'${fewCells(launchDir, 29)}'"]]) }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true)
+                    .flatMap { meta, f, u ->
+                        def runs = meta.id == 'PRJ042_S36' ? ['--low-count-threshold 1'] : ['', '--low-count-threshold 1 --min_empty_droplets 212', '--min_cells 201']
+                        runs.withIndex().collect { args, i -> [ meta + [ run:i, args:args ], f, u ] }
+                    }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def s = process.out.summary.collectEntries { meta, p -> [("${meta.id} ${meta.run}".toString()): json(p)] }
+            def droplets = ['PRJ043_S01 0', 'PRJ043_S01 1']
+            assertAll(
+                { assert s.size() == 4 && process.out.denoised == [] && process.out.log == [] && process.out.report == [] },
+                { assert s.values().every { x -> x.skipped && x.is_integer == null && x.counts_after == null && x.warnings == [x.skip_reason] } },
+                // at CellBender's default threshold of 5 every background barcode of the fixture is out
+                { assert droplets.every { k -> s[k].skip_reason == 'insufficient_empty_droplets' } },
+                { assert s['PRJ043_S01 0'].estimate.message.startsWith('0 barcodes with more than 5 counts beyond the 200 expected cells') },
+                { assert s['PRJ043_S01 1'].estimate.message.startsWith('211 barcodes with more than 1 counts beyond the 200 expected cells') },
+                { assert (s.keySet() - droplets).every { k -> s[k].skip_reason == 'too_few_called_cells' } },
+                { assert s['PRJ042_S36 0'].estimate.message == '29 called cells; --min_cells asks for 30' },
+                { assert snapshot(s['PRJ043_S01 0'], process.out.versions.toUnique()).match() }
+            )
+        }
+    }
+
+    test("CellBender fails on the numbers of a capture - no carrier, a warning, status 0") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01', args:'--epochs 5 --low-count-threshold 0' ]", pbmc('PRJ043_S01')],
+                                  ["[ id:'PRJ042_S36', args:'--epochs 5 --low-count-threshold 1 --min_cells 1' ]", "'${fewCells(launchDir, 3)}'"]]) }
+            }
+        }
+        when {
+            process { bothObjects }
+        }
+        then {
+            assert process.success
+            def s = byId(process.out.summary).collectEntries { id, p -> [id, json(p)] }
+            assertAll(
+                { assert process.out.denoised == [] && process.out.report == [] && process.out.log.size() == 2 },
+                { assert s.values().every { x -> x.skipped && x.skip_reason == 'cellbender_failed' && x.warnings == ['cellbender_failed'] } },
+                // a singular density estimate of the prior; too few cells in a minibatch of the training
+                { assert s['PRJ043_S01'].estimate.message.startsWith('LinAlgError: The data appears to lie in a lower-dimensional subspace') },
+                { assert s['PRJ042_S36'].estimate.message == 'AssertionError: Fewer than 4 cells passed to encoder minibatch' },
+                { assert s['PRJ042_S36'].cells == 3 && s['PRJ042_S36'].is_integer == null }
+            )
+        }
+    }
+
+    test("training that does not converge - no carrier, a warning, status 0") {
         setup {
             run("SC_INGEST") {
                 script "../../ingest/main.nf"
@@ -263,20 +349,111 @@ nextflow_process {
         }
         when {
             params {
-                module_args = '--epochs 5'
+                module_args = '--epochs 40 --low-count-threshold 1 --learning-rate 0.01 --epoch-elbo-fail-fraction 0.000001'
+            }
+            process { bothObjects }
+        }
+        then {
+            assert process.success
+            def s = json(process.out.summary[0][1])
+            assertAll(
+                { assert process.out.denoised == [] },
+                { assert s.skip_reason == 'cellbender_failed' && s.warnings == ['cellbender_failed'] },
+                { assert s.estimate.message.contains('Training failed because') }
+            )
+        }
+    }
+
+    test("a usage error of CellBender fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--low-count-threshold 1 --no-such-option 3'
             }
             process { bothObjects }
         }
         then {
             assertAll(
-                { assert process.failed },
-                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: the unfiltered object has 200 barcodes with more than 5 counts for 200 expected cells') },
-                { assert !failureText(process).contains('Traceback') }
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (2)') },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender ended with exit status 2: cellbender: error: unrecognized arguments: --no-such-option 3') }
             )
         }
     }
 
-    test("total droplets beyond the empty droplets - CellBender's failure is explained") {
+    test("a killed CellBender fails the task with the status of the signal") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args       = '--low-count-threshold 1 --epochs 2000'
+                // the system kills a process after ten seconds of CPU time
+                container_options = '--network none --ulimit cpu=10:10'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (137)') },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender was killed by the system (signal 9)') }
+            )
+        }
+    }
+
+    test("a full disk fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args       = '--low-count-threshold 1 --epochs 5'
+                // CellBender builds its checkpoint in the temporary folder; one page is not enough
+                container_options = '--network none --tmpfs /tmp:size=4k'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender ended with exit status 1: OSError: [Errno 28] No space left on device') }
+            )
+        }
+    }
+
+    test("a missing Python module fails the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args       = '--low-count-threshold 1 --epochs 5'
+                container_options = '--network none --tmpfs /opt/conda/lib/python3.13/site-packages/pyro'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender ended with exit status 1') }
+            )
+        }
+    }
+
+    test("given total droplets beyond the empty droplets fail the task") {
         setup {
             run("SC_INGEST") {
                 script "../../ingest/main.nf"
@@ -291,9 +468,30 @@ nextflow_process {
         }
         then {
             assertAll(
-                { assert process.failed },
-                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: CellBender ended with exit status 1: ZeroDivisionError') },
-                { assert failureText(process).contains('--total-droplets-included (1000) lies beyond the 411 barcodes above the low-count threshold') }
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: --total-droplets-included (1000) lies beyond the 411 barcodes above the low-count threshold (1)') },
+                { assert !failureText(process).contains('Traceback') }
+            )
+        }
+    }
+
+    test("given expected cells that leave no empty droplet fail the task") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            params {
+                module_args = '--epochs 5 --expected-cells 400 --low-count-threshold 1'
+            }
+            process { bothObjects }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('SC_CELLBENDER: capture PRJ043_S01: --expected-cells (400) leaves 11 of the 411 barcodes') }
             )
         }
     }

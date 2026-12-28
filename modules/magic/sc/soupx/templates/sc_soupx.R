@@ -5,7 +5,8 @@
 # a quick clustering of the called cells made here. The denoised counts of the called cells, and
 # nothing else, go to <prefix>.denoised.h5ad (the barcodes and genes of the filtered object, in its
 # order), the figures to <prefix>.ambient_summary.json. The input objects are only read. When
-# SoupX cannot estimate the fraction, no carrier is written and the summary says why.
+# autoEstCont cannot estimate the fraction, no carrier is written, the summary says why and the exit
+# status is 0. Every other failure fails the task.
 #
 # SoupX gives fractional counts; --round_to_int true uses its own random rounding.
 #
@@ -141,6 +142,18 @@ removal_figures <- function(raw, denoised, symbols) {
 # ---------------------------------------------------------------------------------------------
 # SoupX
 # ---------------------------------------------------------------------------------------------
+# Words of a fault of the machine or the software in an R error: such an error is never a failed
+# estimate and fails the task.
+FAULTS <- c("there is no package called", "could not find function", "unable to load shared object", "cannot allocate",
+            "No space left on device")
+estimate_error <- function(e) {
+    text <- conditionMessage(e)
+    if (inherits(e, "packageNotFoundError") || any(vapply(FAULTS, grepl, logical(1), x = text, fixed = TRUE))) {
+        input_error("SoupX could not run: ", text)
+    }
+    e
+}
+
 # log-normalised counts, PCA of the 2,000 most variable genes, Louvain communities of the shared
 # nearest-neighbour graph
 quick_clusters <- function(cells) {
@@ -173,17 +186,16 @@ if (ncol(counts) == 0) {
     # a called cell without RNA counts has nothing to remove, and cannot be normalised
     counted <- colSums(counts) > 0
     cells   <- counts[, counted, drop = FALSE]
+    clusters <- quick_clusters(cells)
+    channel  <- setClusters(SoupChannel(all_barcodes, cells), setNames(clusters, colnames(cells)))
+    # nothing but the estimate itself is caught
     notes   <- character(0)
     channel <- tryCatch(
-        withCallingHandlers({
-            clusters <- quick_clusters(cells)
-            channel  <- setClusters(SoupChannel(all_barcodes, cells), setNames(clusters, colnames(cells)))
-            autoEstCont(channel, doPlot = FALSE)
-        }, warning = function(w) {
+        withCallingHandlers(autoEstCont(channel, doPlot = FALSE), warning = function(w) {
             notes <<- c(notes, conditionMessage(w))
             invokeRestart("muffleWarning")
         }),
-        error = function(e) e
+        error = estimate_error
     )
     if (inherits(channel, "error")) {
         skip_reason <- "soupx_estimate_failed"

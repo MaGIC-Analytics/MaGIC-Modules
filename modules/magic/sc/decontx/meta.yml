@@ -19,15 +19,18 @@ description: |
   filtered object, and the summary says `"skipped": true`, `"skip_reason": "no_called_cells"` with
   the warning `no_called_cells`; the task ends with status 0.
 
-  When decontX fails on a capture (it needs at least 15 called cells with counts), no carrier is
-  written and the task ends with status 0: the summary has `"skipped": true`, `"skip_reason":
-  "decontx_estimate_failed"`, the warning of that name and decontX's words in `estimate.message`.
+  A capture with fewer called cells with counts than `--min_cells` (15, what decontX's embedding
+  needs), or one that the `decontX()` call cannot handle, gets no carrier and ends with status 0: the
+  summary has `"skipped": true`, the reason `too_few_called_cells` or `decontx_estimate_failed` in
+  `skip_reason` and among the warnings, and the words in `estimate.message`. Every other failure
+  fails the task: objects that cannot be read or do not belong together, an unknown option, a
+  missing package, an error in writing the carrier.
   The warning `no_background_barcodes` says that the unfiltered object holds the called cells only,
   so that it gave no background.
 
   Options (`ext.args`): `--seed` (42; embedding, start values and rounding), `--round_to_int`
   (`false`: the counts are fractional; `true`: each is rounded up with the probability of its
-  fraction, otherwise down) and `--max_iter` (500).
+  fraction, otherwise down), `--max_iter` (500) and `--min_cells` (15).
 keywords:
   - single-cell
   - scrna-seq
@@ -77,7 +80,7 @@ output:
           type: file
           description: |
             The carrier: the denoised counts of the called cells in `X`, gzip-compressed (absent
-            when decontX failed)
+            when the capture had too few cells or decontX failed)
           pattern: "*.denoised.h5ad"
   summary:
     - - meta:

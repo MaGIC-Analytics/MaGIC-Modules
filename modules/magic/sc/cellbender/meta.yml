@@ -41,9 +41,22 @@ description: |
   the same device with the same number of threads; another number of CPU threads, or the GPU
   in place of the CPU, changes some entries.
 
-  The task stops with a sentence when there is no unfiltered object, when fewer than two barcodes
-  above the low-count threshold are left as empty droplets, when the GPU memory runs out and when
-  CellBender fails. `<prefix>.cellbender_report.html` is CellBender's own diagnostic page; it loads
+  A capture too poor for the model gets no carrier and ends with status 0: the summary has
+  `"skipped": true`, the reason in `skip_reason` and among the warnings, and the words in
+  `estimate.message`. Before CellBender starts: fewer called cells than `--min_cells` (30), reason
+  `too_few_called_cells`; fewer barcodes above the low-count threshold beyond the expected cells
+  than `--min_empty_droplets` (50), reason `insufficient_empty_droplets`. After it: a numerical
+  failure of its prior or posterior estimate, or a training that does not converge, as listed in
+  the template (`NUMERICAL_FAILURES`, `FAILURE_LINES`), reason `cellbender_failed`.
+
+  Every other failure fails the task with a sentence: objects that cannot be read or do not belong
+  together, no unfiltered object, a refused option, a given `--expected-cells` or
+  `--total-droplets-included` that leaves no empty droplet, an option CellBender does not know, a missing
+  Python module, a full disk, memory that runs out, a GPU error, a signal, and any failure that is
+  not in the list. The task ends with CellBender's exit status, or 128 plus the number of the
+  signal (137 for a killed process); GPU memory that runs out gives 1.
+
+  `<prefix>.cellbender_report.html` is CellBender's own diagnostic page; it loads
   scripts from the network and is not a page for publication. When CellBender could not write
   it, the summary has the warning `cellbender_report_missing`.
 keywords:
@@ -87,7 +100,8 @@ output:
       - "${prefix}.denoised.h5ad":
           type: file
           description: |
-            The carrier: the denoised counts of the called cells in `X`, gzip-compressed
+            The carrier: the denoised counts of the called cells in `X`, gzip-compressed (absent for
+            a capture that is skipped, except one without called cells)
           pattern: "*.denoised.h5ad"
   summary:
     - - meta:
@@ -105,7 +119,7 @@ output:
           description: Groovy Map with capture information
       - "${prefix}.cellbender_report.html":
           type: file
-          description: CellBender's own diagnostic report (absent when no model ran)
+          description: CellBender's own diagnostic report (absent without a denoised result)
           pattern: "*.cellbender_report.html"
   log:
     - - meta:
@@ -113,7 +127,7 @@ output:
           description: Groovy Map with capture information
       - "${prefix}.cellbender.log":
           type: file
-          description: CellBender's own log (absent when no model ran)
+          description: CellBender's own log (absent when CellBender was not started)
           pattern: "*.cellbender.log"
   versions:
     - versions.yml:
