@@ -1,0 +1,430 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_SAMPLES"
+    script "../main.nf"
+    process "SC_SAMPLES"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/samples"
+    tag "sc/ingest"
+    tag "sc/cellbender"
+    tag "sc/decontx"
+    tag "sc/soupx"
+    tag "sc/scdblfinder"
+    tag "sc/doubletspy"
+    tag "sc/doubletvote"
+    tag "tests/make_carrier.nf"
+
+    def IMAGE = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def repo  = System.getProperty('user.dir')
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // the rows of a table as maps
+    def rows = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    // the input of the task that wrote a sample object, such as staged(p, 'doublets')
+    def staged = { Object sample, String name -> new File(sample.toString()).parentFile.toPath().resolve("input/${name}").toFile().listFiles()?.find()?.canonicalFile }
+
+    // The facts of tests/inspect_sample.py about a sample object, read in the module's own image
+    def inspect = { Object sample, boolean carrier = false ->
+        def files = [new File(sample.toString()).canonicalFile, staged(sample, 'filtered')] + (carrier ? [staged(sample, 'denoised')] : [])
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def script = repo + '/modules/magic/sc/samples/tests/inspect_sample.py'
+        def cmd = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro"] +
+            files.collect { f -> f.parent }.unique().collectMany { d -> ['-v', "${d}:${d}:ro"] } +
+            ['--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba', '-e', 'CUPY_CACHE_DIR=/work/cupy', IMAGE, 'python', '-I', script] + files
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "inspect_sample.py failed: ${text}"
+        new JsonSlurper().parseText(text)
+    }
+
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    def calledCells = { String sample -> new File(System.getenv('MAGIC_TESTDATA_BASE') + "/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out/GeneFull_Ex50pAS/filtered/barcodes.tsv").readLines() }
+    def bothObjects = "SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true, failOnDuplicate: true)"
+
+    // The input of SC_SAMPLES for the capture PRJ043_S01 of SC_INGEST; `given` holds the text of the inputs
+    // that are not empty
+    def ORDER = ['samples', 'filtered', 'unfiltered', 'denoised', 'ambient_summary', 'doublets', 'doublet_summary', 'assignments', 'splice']
+    def ONE_SAMPLE = "[ [ sample:'PRJ043_S01', capture_id:'PRJ043_S01', pool_id:null ] ]"
+    def one = { Map given = [:], String upstream = 'SC_INGEST.out.filtered', String names = 'meta, f' ->
+        def values = [samples: ONE_SAMPLE, filtered: 'f'] + given
+        "input[0] = ${upstream}.map { ${names} -> [ meta, ${ORDER.collect { name -> values[name] ?: '[]' }.join(', ')} ] }"
+    }
+    def withCarrier = 'SC_INGEST.out.filtered.join(MAKE_CARRIER.out.denoised, failOnMismatch: true).join(MAKE_CARRIER.out.summary, failOnMismatch: true)'
+
+    def HEADER = ['barcode', 'scdblfinder_score', 'scdblfinder_call', 'doubletdetection_score', 'doubletdetection_call', 'solo_or_scrublet_score',
+                  'solo_or_scrublet_call', 'third_caller', 'doublet_votes', 'doublet_consensus']
+    // A table and a summary in the form of SC_DOUBLETVOTE in launchDir/doublets. `calls` gives the three calls
+    // of the n-th cell: 'd', 's' or '' (no answer)
+    def doubletFiles = { Object launch, String capture, List barcodes, Closure calls, Map changes = [:] ->
+        def folder = new File("${launch}/doublets")
+        folder.mkdirs()
+        def words = [d: ['0.75', 'doublet'], s: ['0.125', 'singlet'], '': ['', '']]
+        def all = barcodes.withIndex().collect { b, i -> calls(i) }
+        def lines = [barcodes, all].transpose().collect { b, c ->
+            def votes = c.count('d')
+            ([b] + c.collectMany { x -> words[x] } + ['scrublet', votes, votes >= 2]).join('\t')
+        }
+        // another order than that of the object
+        new File(folder, "${capture}.doublets.tsv").text = ([HEADER.join('\t')] + lines.reverse()).join('\n') + '\n'
+        def consensus = [votes_needed: 2, callers_that_ran: 3, doublets: all.count { c -> c.count('d') >= 2 }, doublet_rate: 0.5]
+        new File(folder, "${capture}.doublet_summary.json").text = JsonOutput.toJson(
+            [capture_id: capture, third_caller: 'scrublet', solo_min_cells: 1000, device: 'cpu', cells: barcodes.size(), callers: [:], consensus: consensus, warnings: []] + changes)
+        folder
+    }
+    def handMade = [doublets: '"${launchDir}/doublets/PRJ043_S01.doublets.tsv"', doublet_summary: '"${launchDir}/doublets/PRJ043_S01.doublet_summary.json"']
+        .collectEntries { k, v -> [(k): "file(${v}, checkIfExists: true)"] }
+    def editTable = { Object launch, Closure edit ->
+        def file = new File("${launch}/doublets/PRJ043_S01.doublets.tsv")
+        file.text = edit(file.readLines()).join('\n') + '\n'
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny, and a capture without called cells - ambient removal and doublet calls attached") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')], ["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+            run("SC_CELLBENDER") {
+                script "../../cellbender/main.nf"
+                process { "input[0] = ${bothObjects}.filter { meta, f, u -> meta.id != 'PRJ043_S02' }" }
+            }
+            run("SC_DECONTX") {
+                script "../../decontx/main.nf"
+                process { "input[0] = ${bothObjects}.filter { meta, f, u -> meta.id == 'PRJ043_S02' }" }
+            }
+            run("SC_SCDBLFINDER") {
+                script "../../scdblfinder/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+            }
+            run("SC_DOUBLETSPY") {
+                script "../../doubletspy/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered" }
+            }
+            run("SC_DOUBLETVOTE") {
+                script "../../doubletvote/main.nf"
+                process {
+                    """
+                    input[0] = SC_SCDBLFINDER.out.calls
+                        .join(SC_SCDBLFINDER.out.summary, failOnMismatch: true)
+                        .join(SC_DOUBLETSPY.out.calls, failOnMismatch: true)
+                        .join(SC_DOUBLETSPY.out.summary, failOnMismatch: true)
+                    """
+                }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = ${bothObjects}
+                    .join(SC_CELLBENDER.out.denoised.mix(SC_DECONTX.out.denoised), failOnMismatch: true)
+                    .join(SC_CELLBENDER.out.summary.mix(SC_DECONTX.out.summary), failOnMismatch: true)
+                    .join(SC_DOUBLETVOTE.out.doublets, failOnMismatch: true)
+                    .join(SC_DOUBLETVOTE.out.summary, failOnMismatch: true)
+                    .map { meta, f, u, d, a, t, s -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, u, d, a, t, s, [], [] ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def files = process.out.sample.collectEntries { meta, p -> [(meta.id): p] }
+            def x = files.collectEntries { id, p -> [id, inspect(p, true)] }
+            def full = ['PRJ043_S01', 'PRJ043_S02']
+            def splice = ['ambiguous', 'exonic_counts', 'spliced', 'unspliced']
+            assertAll(
+                { assert files.every { id, p -> new File(p.toString()).name == "${id}.sample.h5ad" } },
+                // the called cells in their order, named after the sample
+                { assert full.every { id -> x[id].cell_ids == calledCells(id).collect { b -> "${id}__${b}".toString() } && x[id].barcodes_as_in_capture } },
+                { assert x.values().every { f -> f.index_name == 'cell_id' } },
+                { assert x.every { id, f -> f.obs.sample.every { v -> v == id } && f.obs.capture_id.every { v -> v == id } && f.obs.pool_id.every { v -> v == null } } },
+                // the counts and the splice layers of the capture, untouched, and the carrier beside them
+                { assert x.values().every { f -> f.x_is_raw_counts && f.as_in_capture == (splice + 'raw_counts').sort() && f.var_as_in_capture && f.uns_of_capture_kept } },
+                { assert x.values().every { f -> f.layers == (splice + ['raw_counts', 'denoised_counts']).sort() && f.denoised_as_in_carrier && f.compression == ['gzip'] } },
+                { assert x['PRJ043_S01'].layer_dtypes.denoised_counts == 'int32' && x['PRJ043_S02'].layer_dtypes.denoised_counts == 'float32' },
+                // whole denoised counts are summed in DE, fractions are not
+                { assert x['PRJ043_S01'].uns.counts_layer_for_de == 'denoised_counts' && x['PRJ043_S01'].uns.denoised_counts_from == 'cellbender' },
+                { assert x['PRJ043_S02'].uns.counts_layer_for_de == 'raw_counts' && x['PRJ043_S02'].uns.denoised_counts_from == 'decontx' },
+                // the doublet table, cell by cell
+                { assert full.every { id ->
+                    def t = rows(staged(files[id], 'doublets'))
+                    def o = x[id].obs
+                    t*.barcode == o.barcode && t*.doublet_votes*.toInteger() == o.doublet_votes && t*.doublet_consensus*.toBoolean() == o.doublet_consensus &&
+                        t*.third_caller == o.third_caller && ['scdblfinder', 'doubletdetection', 'solo_or_scrublet'].every { tool ->
+                            t.collect { r -> r["${tool}_call"] ?: null } == o["${tool}_call"] && t.collect { r -> r["${tool}_score"] ? r["${tool}_score"] as double : null } == o["${tool}_score"]*.toDouble()
+                        }
+                } },
+                // the summaries of both steps travel in the object
+                { assert files.every { id, p -> x[id].captures == [[capture_id: id, pool_id: null, called_cells: x[id].n_obs, ambient: json(staged(p, 'ambient_summary')), doublets: json(staged(p, 'doublet_summary'))]] } },
+                { assert x['PRJ042_S35'].n_obs == 0 && x['PRJ042_S35'].obs_dtypes == x['PRJ043_S01'].obs_dtypes },
+                { assert x['PRJ042_S35'].captures[0].ambient.warnings == ['no_called_cells'] && x['PRJ042_S35'].captures[0].doublets.warnings == ['no_called_cells'] },
+                { assert snapshot(x['PRJ043_S01'].obs_dtypes, x['PRJ043_S01'].uns, process.out.versions.toUnique()).match() }
+            )
+        }
+    }
+
+    test("no ambient step and no doublet calls - raw counts, no votes") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            process { one() }
+        }
+        then {
+            assert process.success
+            def x = inspect(process.out.sample[0][1])
+            assertAll(
+                { assert x.n_obs == 200 && !('denoised_counts' in x.layers) && x.uns.counts_layer_for_de == 'raw_counts' && x.uns.denoised_counts_from == null },
+                { assert !x.uns.doublet_calls_attached && x.captures[0].ambient == null && x.captures[0].doublets == null },
+                { assert x.obs.doublet_votes.every { v -> v == 0 } && x.obs.doublet_consensus.every { v -> v == false } },
+                { assert x.obs.findAll { k, v -> k.endsWith('_call') || k.endsWith('_score') || k == 'third_caller' }.values().every { v -> v.every { e -> e == null } } },
+                { assert x.obs_dtypes.doublet_votes == 'int32' && x.obs_dtypes.doublet_consensus == 'bool' }
+            )
+        }
+    }
+
+    test("an ambient step that gave no counts - raw counts, and its warning kept") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+            // SoupX finds no marker genes among the few genes of the fixture
+            run("SC_SOUPX") {
+                script "../../soupx/main.nf"
+                process { "input[0] = ${bothObjects}" }
+            }
+        }
+        when {
+            process { one([ambient_summary: 'a'], 'SC_INGEST.out.filtered.join(SC_SOUPX.out.summary, failOnMismatch: true)', 'meta, f, a') }
+        }
+        then {
+            assert process.success
+            def x = inspect(process.out.sample[0][1])
+            assertAll(
+                { assert !('denoised_counts' in x.layers) && x.uns.counts_layer_for_de == 'raw_counts' && x.uns.denoised_counts_from == null },
+                { assert x.captures[0].ambient.skipped && x.captures[0].ambient.warnings == ['soupx_estimate_failed'] }
+            )
+        }
+    }
+
+    test("a doublet table with empty fields - missing values, never a singlet or a score of 0") {
+        setup {
+            // the sample of a capture with a name of its own
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01__c1' ]", pbmc('PRJ043_S01')]]) }
+            }
+            // scDblFinder did not run; DoubletDetection gave the first 5 cells no answer
+            doubletFiles(launchDir, 'PRJ043_S01__c1', calledCells('PRJ043_S01')) { i -> ['', i < 5 ? '' : (i % 4 == 0 ? 'd' : 's'), i % 8 == 0 ? 'd' : 's'] }
+        }
+        when {
+            process {
+                one(handMade.collectEntries { k, v -> [(k): v.replace('PRJ043_S01.', 'PRJ043_S01__c1.')] } + [samples: "[ [ sample:'PRJ043_S01', capture_id:meta.id ] ]"])
+            }
+        }
+        then {
+            assert process.success
+            def x = inspect(process.out.sample[0][1])
+            def o = x.obs
+            assertAll(
+                { assert new File(process.out.sample[0][1].toString()).name == 'PRJ043_S01.sample.h5ad' },
+                { assert x.cell_ids == calledCells('PRJ043_S01').collect { b -> "PRJ043_S01__${b}".toString() } && o.capture_id.every { v -> v == 'PRJ043_S01__c1' } },
+                { assert ['scdblfinder', 'doubletdetection', 'solo_or_scrublet'].every { t -> x.obs_dtypes["${t}_score".toString()] == 'float64' && x.obs_dtypes["${t}_call".toString()] == 'category' && x.categories["${t}_call".toString()] == ['doublet', 'singlet'] } },
+                { assert x.obs_dtypes.third_caller == 'category' && x.obs_dtypes.doublet_votes == 'int32' && x.obs_dtypes.doublet_consensus == 'bool' },
+                { assert o.scdblfinder_score.every { v -> v == null } && o.scdblfinder_call.every { v -> v == null } },
+                { assert o.doubletdetection_call.take(5).every { v -> v == null } && o.doubletdetection_score.take(5).every { v -> v == null } },
+                // of cells 5 to 199: 48 multiples of 4 are doublets
+                { assert o.doubletdetection_call.count('doublet') == 48 && o.doubletdetection_call.count('singlet') == 147 },
+                { assert o.doublet_votes == (0..199).collect { i -> (i >= 5 && i % 4 == 0 ? 1 : 0) + (i % 8 == 0 ? 1 : 0) } },
+                { assert o.doublet_consensus == o.doublet_votes.collect { v -> v >= 2 } }
+            )
+        }
+    }
+
+    test("carriers in another order, with fractions, and in CellBender's own format") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process {
+                    ingest([["[ id:'PRJ042_S71', carrier:'--empty 2' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ042_S72', carrier:'--values fractions' ]", pbmc('PRJ043_S01')],
+                            ["[ id:'PRJ042_S73', carrier:'--form h5' ]", pbmc('PRJ043_S01')]])
+                }
+            }
+            run("MAKE_CARRIER") {
+                script "../tests/make_carrier.nf"
+                process { "input[0] = SC_INGEST.out.filtered\ninput[1] = file(\"${repo}/modules/magic/sc/samples/tests/make_carrier.py\", checkIfExists: true)" }
+            }
+        }
+        when {
+            process { one([samples: '[ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ]', denoised: 'd', ambient_summary: 'a'], withCarrier, 'meta, f, d, a') }
+        }
+        then {
+            assert process.success
+            def x = process.out.sample.collectEntries { meta, p -> [(meta.id): inspect(p, meta.id != 'PRJ042_S73')] }
+            assertAll(
+                { assert x['PRJ042_S71'].denoised_as_in_carrier && x['PRJ042_S72'].denoised_as_in_carrier },
+                { assert x.values().every { f -> f.n_obs == 200 && f.barcodes_as_in_capture && f.x_is_raw_counts } },
+                { assert x.collectEntries { id, f -> [id, f.uns.counts_layer_for_de] } == [PRJ042_S71: 'denoised_counts', PRJ042_S72: 'raw_counts', PRJ042_S73: 'denoised_counts'] },
+                { assert x.collectEntries { id, f -> [id, f.layer_dtypes.denoised_counts] } == [PRJ042_S71: 'int32', PRJ042_S72: 'float32', PRJ042_S73: 'int32'] },
+                // cells without a denoised count stay in the object
+                { assert x.collectEntries { id, f -> [id, f.empty_rows] } == [PRJ042_S71: 2, PRJ042_S72: 0, PRJ042_S73: 0] }
+            )
+        }
+    }
+
+    // a carrier that does not fit the capture: arguments of make_carrier.py, inputs, message
+    [
+        ["a called cell missing from the carrier", '--spoil no_cell', [denoised: 'd', ambient_summary: 'a'], '1 called cells are missing from the denoised counts (input/denoised/PRJ043_S01.denoised.h5ad), for example '],
+        ["a gene missing from the carrier", '--spoil no_gene', [denoised: 'd', ambient_summary: 'a'], 'do not have the 112 genes of the capture'],
+        ["a negative denoised count", '--spoil negative', [denoised: 'd', ambient_summary: 'a'], 'hold a value that is not a count'],
+        ["whole counts that the summary calls fractions", '--spoil other_flag', [denoised: 'd', ambient_summary: 'a'], 'the ambient summary says is_integer false, but the denoised counts (input/denoised/PRJ043_S01.denoised.h5ad) are whole numbers'],
+        ["fractions that the summary calls whole", '--spoil other_flag --values fractions', [denoised: 'd', ambient_summary: 'a'], 'the ambient summary says is_integer true, but the denoised counts (input/denoised/PRJ043_S01.denoised.h5ad) hold fractions'],
+        ["the ambient summary of another capture", '--spoil other_capture', [denoised: 'd', ambient_summary: 'a'], 'belongs to the capture PRJ042_S99, not PRJ043_S01'],
+        ["a carrier without its summary", '', [denoised: 'd'], 'denoised counts are given without the ambient summary of the capture'],
+        ["a summary of denoised counts without the carrier", '', [ambient_summary: 'a'], 'the ambient summary says that counts were denoised, but no denoised counts are given']
+    ].each { name, carrier, given, message ->
+        test("${name} - the task fails".toString()) {
+            setup {
+                run("SC_INGEST") {
+                    script "../../ingest/main.nf"
+                    process { ingest([["[ id:'PRJ043_S01', carrier:'${carrier}' ]", pbmc('PRJ043_S01')]]) }
+                }
+                run("MAKE_CARRIER") {
+                    script "../tests/make_carrier.nf"
+                    process { "input[0] = SC_INGEST.out.filtered\ninput[1] = file(\"${repo}/modules/magic/sc/samples/tests/make_carrier.py\", checkIfExists: true)" }
+                }
+            }
+            when {
+                process { one(given, withCarrier, 'meta, f, d, a') }
+            }
+            then {
+                assertAll(
+                    { assert process.failed && !failureText(process).contains('Traceback') },
+                    { assert failureText(process).contains('SC_SAMPLES: PRJ043_S01: ') && failureText(process).contains(message) }
+                )
+            }
+        }
+    }
+
+    // a doublet table that does not fit the capture: edit of its lines, inputs, message
+    [
+        ["a called cell missing from the doublet table", { lines -> lines.dropRight(1) }, null, '1 called cells are missing from the doublet table'],
+        ["a barcode that is no called cell in the doublet table", { lines -> lines + [lines[1].replaceFirst('^[ACGT]+', 'NOCELL')] }, null, 'has 1 barcodes that are not called cells, for example NOCELL'],
+        ["a barcode twice in the doublet table", { lines -> lines + [lines[1]] }, null, 'lists the barcode '],
+        ["an empty consensus", { lines -> [lines[0], lines[1].replaceFirst('false$', '')] + lines.drop(2) }, null, "has '' in doublet_consensus of the cell"],
+        ["empty votes", { lines -> [lines[0], lines[1].replaceFirst('0\tfalse$', '\tfalse')] + lines.drop(2) }, null, "has '' in doublet_votes of the cell"],
+        ["an unknown call", { lines -> [lines[0], lines[1].replaceFirst('singlet', 'False')] + lines.drop(2) }, null, "has 'False' in scdblfinder_call of the cell"],
+        ["votes that are not the calls", { lines -> [lines[0], lines[1].replaceFirst('singlet', 'doublet')] + lines.drop(2) }, null, 'are not the numbers of its doublet calls'],
+        ["a doublet table without its summary", { lines -> lines }, ['doublets'], 'are given together or not at all']
+    ].each { name, edit, names, message ->
+        test("${name} - the task fails".toString()) {
+            setup {
+                run("SC_INGEST") {
+                    script "../../ingest/main.nf"
+                    process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+                }
+                // the last cell, the first row of the table, is a singlet for every caller
+                doubletFiles(launchDir, 'PRJ043_S01', calledCells('PRJ043_S01')) { i -> i % 10 == 0 ? ['d', 'd', 's'] : ['s', 's', 's'] }
+                editTable(launchDir, edit)
+            }
+            when {
+                process { one(names ? handMade.subMap(names) : handMade) }
+            }
+            then {
+                assertAll(
+                    { assert process.failed && !failureText(process).contains('Traceback') },
+                    { assert failureText(process).contains('SC_SAMPLES: PRJ043_S01: ') && failureText(process).contains(message) }
+                )
+            }
+        }
+    }
+
+    // what is not built yet: inputs, message
+    [
+        ["an assignment table", [assignments: 'f'], 'an assignment table is given; splitting a pooled capture into its samples is not supported yet'],
+        ["a splice archive", [splice: 'f'], 'a splice archive is given; attaching one is not supported yet'],
+        ["a capture of several samples", [samples: "[ [ sample:'PRJ042_S61', capture_id:meta.id, pool_id:null ], [ sample:'PRJ042_S62', capture_id:meta.id, pool_id:null ] ]"], 'the capture gives several samples (PRJ042_S61, PRJ042_S62); this is not supported yet'],
+        ["a sample of several captures", [samples: "[ [ sample:'PRJ042_S61', capture_id:meta.id, pool_id:null ], [ sample:'PRJ042_S61', capture_id:'PRJ042_S61__c2', pool_id:null ] ]"], 'the sample PRJ042_S61 comes from several captures; this is not supported yet'],
+        ["a pool without an assignment table", [samples: "[ [ sample:'PRJ042_S61', capture_id:meta.id, pool_id:'PRJ042_P01' ] ]"], 'the capture is the pool PRJ042_P01, whose cells need an assignment table; this is not supported yet'],
+        ["the object of another capture", [samples: "[ [ sample:'PRJ042_S61', capture_id:'PRJ042_S61', pool_id:null ] ]"], 'belongs to the capture PRJ043_S01, not PRJ042_S61']
+    ].each { name, given, message ->
+        test("${name} is refused with a sentence".toString()) {
+            setup {
+                run("SC_INGEST") {
+                    script "../../ingest/main.nf"
+                    process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+                }
+            }
+            when {
+                process { one(given) }
+            }
+            then {
+                assertAll(
+                    { assert process.failed && !failureText(process).contains('Traceback') },
+                    { assert failureText(process).contains('SC_SAMPLES: PRJ043_S01: ') && failureText(process).contains(message) }
+                )
+            }
+        }
+    }
+
+    test("an object that cannot be read fails the task") {
+        setup {
+            new File("${launchDir}/PRJ043_S01.filtered.h5ad").text = 'not an object'
+        }
+        when {
+            process { one([:], "channel.of([ [ id:'PRJ043_S01' ], file(\"\${launchDir}/PRJ043_S01.filtered.h5ad\", checkIfExists: true) ])") }
+        }
+        then {
+            assertAll(
+                { assert process.failed && !failureText(process).contains('Traceback') },
+                { assert failureText(process).contains('SC_SAMPLES: PRJ043_S01: the filtered object (input/filtered/PRJ043_S01.filtered.h5ad) cannot be read as .h5ad') }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        setup {
+            new File("${launchDir}/PRJ043_S01.filtered.h5ad").text = ''
+        }
+        when {
+            process { one([:], "channel.of([ [ id:'PRJ043_S01' ], file(\"\${launchDir}/PRJ043_S01.filtered.h5ad\", checkIfExists: true) ])") }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

@@ -1,0 +1,705 @@
+{
+    "pbmc_tiny - captures with and without ambient removal, doublet calls and cells": {
+        "content": [
+            [
+                [
+                    "qc_doublets.samples",
+                    "qc",
+                    "tables/PRJ043.samples.tsv"
+                ],
+                [
+                    "qc_doublets.attrition",
+                    "qc",
+                    "tables/PRJ043.attrition.tsv"
+                ],
+                [
+                    "qc_doublets.thresholds",
+                    "qc",
+                    "tables/PRJ043.thresholds.tsv"
+                ],
+                [
+                    "qc_doublets.medians",
+                    "qc",
+                    "tables/PRJ043.medians.tsv"
+                ],
+                [
+                    "qc_doublets.metric_quantiles",
+                    "qc",
+                    "tables/PRJ043.metric_quantiles.tsv"
+                ],
+                [
+                    "qc_doublets.clusters",
+                    "qc",
+                    "tables/PRJ043.clusters.tsv"
+                ],
+                [
+                    "qc_doublets.dropped_samples",
+                    "qc",
+                    "tables/PRJ043.dropped_samples.tsv"
+                ],
+                [
+                    "qc_doublets.ambient",
+                    "qc",
+                    "tables/PRJ043.ambient.tsv"
+                ],
+                [
+                    "qc_doublets.captures",
+                    "qc",
+                    "tables/PRJ043.captures.tsv"
+                ],
+                [
+                    "qc_doublets.capture_metrics",
+                    "qc",
+                    "tables/PRJ043.capture_metrics.tsv"
+                ],
+                [
+                    "qc_doublets.markers",
+                    "markers",
+                    "tables/PRJ043.markers.tsv"
+                ],
+                [
+                    "qc_doublets.doublets",
+                    "doublets",
+                    "tables/PRJ043.doublets.tsv"
+                ],
+                [
+                    "qc_doublets.attrition.png",
+                    "qc",
+                    "plots/PRJ043.attrition.png"
+                ],
+                [
+                    "qc_doublets.attrition.pdf",
+                    "qc",
+                    "plots/PRJ043.attrition.pdf"
+                ],
+                [
+                    "qc_doublets.gates.png",
+                    "qc",
+                    "plots/PRJ043.gates.png"
+                ],
+                [
+                    "qc_doublets.gates.pdf",
+                    "qc",
+                    "plots/PRJ043.gates.pdf"
+                ],
+                [
+                    "qc_doublets.metric_violins.png",
+                    "qc",
+                    "plots/PRJ043.metric_violins.png"
+                ],
+                [
+                    "qc_doublets.metric_violins.pdf",
+                    "qc",
+                    "plots/PRJ043.metric_violins.pdf"
+                ],
+                [
+                    "qc_doublets.counts_genes.png",
+                    "qc",
+                    "plots/PRJ043.counts_genes.png"
+                ],
+                [
+                    "qc_doublets.counts_genes.pdf",
+                    "qc",
+                    "plots/PRJ043.counts_genes.pdf"
+                ],
+                [
+                    "qc_doublets.embedding_state.png",
+                    "qc",
+                    "plots/PRJ043.embedding_state.png"
+                ],
+                [
+                    "qc_doublets.embedding_state.pdf",
+                    "qc",
+                    "plots/PRJ043.embedding_state.pdf"
+                ],
+                [
+                    "qc_doublets.embedding_clusters.png",
+                    "qc",
+                    "plots/PRJ043.embedding_clusters.png"
+                ],
+                [
+                    "qc_doublets.embedding_clusters.pdf",
+                    "qc",
+                    "plots/PRJ043.embedding_clusters.pdf"
+                ],
+                [
+                    "qc_doublets.clusters.png",
+                    "qc",
+                    "plots/PRJ043.clusters.png"
+                ],
+                [
+                    "qc_doublets.clusters.pdf",
+                    "qc",
+                    "plots/PRJ043.clusters.pdf"
+                ],
+                [
+                    "qc_doublets.ambient.png",
+                    "qc",
+                    "plots/PRJ043.ambient.png"
+                ],
+                [
+                    "qc_doublets.ambient.pdf",
+                    "qc",
+                    "plots/PRJ043.ambient.pdf"
+                ],
+                [
+                    "qc_doublets.doublet_scores.png",
+                    "doublets",
+                    "plots/PRJ043.doublet_scores.png"
+                ],
+                [
+                    "qc_doublets.doublet_scores.pdf",
+                    "doublets",
+                    "plots/PRJ043.doublet_scores.pdf"
+                ],
+                [
+                    "qc_doublets.doublet_rates.png",
+                    "doublets",
+                    "plots/PRJ043.doublet_rates.png"
+                ],
+                [
+                    "qc_doublets.doublet_rates.pdf",
+                    "doublets",
+                    "plots/PRJ043.doublet_rates.pdf"
+                ],
+                [
+                    "qc_doublets.checkpoint",
+                    "qc",
+                    "data/PRJ043.checkpoint.h5ad"
+                ]
+            ],
+            {
+                "seed": 42,
+                "max_plot_cells": 200000,
+                "max_sample_panels": 12,
+                "assay_type": "scrna",
+                "doublet_action": "filter",
+                "min_cells_per_sample": 50,
+                "qc_nmads": 5.0,
+                "mad_constant": 1.0,
+                "qc_seed": 42
+            },
+            {
+                "n_samples": 5,
+                "n_samples_kept": 4,
+                "n_samples_dropped": 1,
+                "n_captures": 5,
+                "n_cells_called": 800,
+                "n_cells_qc_pass": 776,
+                "n_cells_kept": 776,
+                "n_consensus_doublets": 0,
+                "n_cells_plotted": 800
+            },
+            [
+                "sample_dropped:PRJ042_S35:too_few_cells",
+                "starsolo_summary_absent:PRJ042_S35",
+                "no_called_cells:PRJ042_S35",
+                "too_few_called_cells:PRJ042_S41",
+                "ambient_not_recorded:PRJ042_S42",
+                "called_cells_emptied:PRJ043_S01",
+                "solo_cpu_fallback_scrublet:PRJ043_S01",
+                "cells_not_scored:PRJ043_S01:doubletdetection",
+                "ambient_not_run:PRJ043_S02:no_raw_matrix",
+                "doublets_not_called:PRJ042_S41",
+                "doublets_not_called:PRJ042_S42",
+                "doublets_not_called:PRJ043_S02"
+            ],
+            [
+                {
+                    "capture_id": "PRJ042_S35",
+                    "method": "cellbender",
+                    "skipped": "true",
+                    "skip_reason": "no_called_cells",
+                    "is_integer": "",
+                    "counts_before": "",
+                    "counts_after": "",
+                    "fraction_removed": "",
+                    "fraction_removed_min_cell": "",
+                    "fraction_removed_median_cell": "",
+                    "fraction_removed_max_cell": ""
+                },
+                {
+                    "capture_id": "PRJ042_S41",
+                    "method": "cellbender",
+                    "skipped": "true",
+                    "skip_reason": "too_few_called_cells",
+                    "is_integer": "",
+                    "counts_before": "",
+                    "counts_after": "",
+                    "fraction_removed": "",
+                    "fraction_removed_min_cell": "",
+                    "fraction_removed_median_cell": "",
+                    "fraction_removed_max_cell": ""
+                },
+                {
+                    "capture_id": "PRJ042_S42",
+                    "method": "",
+                    "skipped": "",
+                    "skip_reason": "",
+                    "is_integer": "",
+                    "counts_before": "",
+                    "counts_after": "",
+                    "fraction_removed": "",
+                    "fraction_removed_min_cell": "",
+                    "fraction_removed_median_cell": "",
+                    "fraction_removed_max_cell": ""
+                },
+                {
+                    "capture_id": "PRJ043_S01",
+                    "method": "cellbender",
+                    "skipped": "false",
+                    "skip_reason": "",
+                    "is_integer": "true",
+                    "counts_before": "84031",
+                    "counts_after": "74625",
+                    "fraction_removed": "0.1",
+                    "fraction_removed_min_cell": "",
+                    "fraction_removed_median_cell": "",
+                    "fraction_removed_max_cell": ""
+                },
+                {
+                    "capture_id": "PRJ043_S02",
+                    "method": "none",
+                    "skipped": "true",
+                    "skip_reason": "no_raw_matrix",
+                    "is_integer": "",
+                    "counts_before": "",
+                    "counts_after": "",
+                    "fraction_removed": "",
+                    "fraction_removed_min_cell": "",
+                    "fraction_removed_median_cell": "",
+                    "fraction_removed_max_cell": ""
+                }
+            ],
+            [
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "called_cells",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "ambient_emptied",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "low_counts",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "high_counts",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "low_genes",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "high_genes",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "high_mito",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "high_ribo",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "high_hb",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S35",
+                    "step": "doublet_consensus",
+                    "cells": "0",
+                    "removed": "0",
+                    "fraction_left": ""
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "called_cells",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "ambient_emptied",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "low_counts",
+                    "cells": "199",
+                    "removed": "1",
+                    "fraction_left": "0.995"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "high_counts",
+                    "cells": "198",
+                    "removed": "1",
+                    "fraction_left": "0.99"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "low_genes",
+                    "cells": "196",
+                    "removed": "2",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "high_genes",
+                    "cells": "196",
+                    "removed": "0",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "high_mito",
+                    "cells": "193",
+                    "removed": "3",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "high_ribo",
+                    "cells": "193",
+                    "removed": "0",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "high_hb",
+                    "cells": "193",
+                    "removed": "0",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ042_S41",
+                    "step": "doublet_consensus",
+                    "cells": "193",
+                    "removed": "0",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "called_cells",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "ambient_emptied",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "low_counts",
+                    "cells": "199",
+                    "removed": "1",
+                    "fraction_left": "0.995"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "high_counts",
+                    "cells": "198",
+                    "removed": "1",
+                    "fraction_left": "0.99"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "low_genes",
+                    "cells": "197",
+                    "removed": "1",
+                    "fraction_left": "0.985"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "high_genes",
+                    "cells": "197",
+                    "removed": "0",
+                    "fraction_left": "0.985"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "high_mito",
+                    "cells": "196",
+                    "removed": "1",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "high_ribo",
+                    "cells": "196",
+                    "removed": "0",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "high_hb",
+                    "cells": "196",
+                    "removed": "0",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ042_S42",
+                    "step": "doublet_consensus",
+                    "cells": "196",
+                    "removed": "0",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "called_cells",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "ambient_emptied",
+                    "cells": "198",
+                    "removed": "2",
+                    "fraction_left": "0.99"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "low_counts",
+                    "cells": "197",
+                    "removed": "1",
+                    "fraction_left": "0.985"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "high_counts",
+                    "cells": "196",
+                    "removed": "1",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "low_genes",
+                    "cells": "195",
+                    "removed": "1",
+                    "fraction_left": "0.975"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "high_genes",
+                    "cells": "195",
+                    "removed": "0",
+                    "fraction_left": "0.975"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "high_mito",
+                    "cells": "194",
+                    "removed": "1",
+                    "fraction_left": "0.97"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "high_ribo",
+                    "cells": "194",
+                    "removed": "0",
+                    "fraction_left": "0.97"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "high_hb",
+                    "cells": "194",
+                    "removed": "0",
+                    "fraction_left": "0.97"
+                },
+                {
+                    "sample": "PRJ043_S01",
+                    "step": "doublet_consensus",
+                    "cells": "194",
+                    "removed": "0",
+                    "fraction_left": "0.97"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "called_cells",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "ambient_emptied",
+                    "cells": "200",
+                    "removed": "0",
+                    "fraction_left": "1.0"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "low_counts",
+                    "cells": "199",
+                    "removed": "1",
+                    "fraction_left": "0.995"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "high_counts",
+                    "cells": "198",
+                    "removed": "1",
+                    "fraction_left": "0.99"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "low_genes",
+                    "cells": "196",
+                    "removed": "2",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "high_genes",
+                    "cells": "196",
+                    "removed": "0",
+                    "fraction_left": "0.98"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "high_mito",
+                    "cells": "193",
+                    "removed": "3",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "high_ribo",
+                    "cells": "193",
+                    "removed": "0",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "high_hb",
+                    "cells": "193",
+                    "removed": "0",
+                    "fraction_left": "0.965"
+                },
+                {
+                    "sample": "PRJ043_S02",
+                    "step": "doublet_consensus",
+                    "cells": "193",
+                    "removed": "0",
+                    "fraction_left": "0.965"
+                }
+            ],
+            [
+                "versions.yml:md5,9cf33d16f6c8cced5cae7a95c0405734"
+            ]
+        ],
+        "timestamp": "2026-12-29T15:25:33.762929353",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        [
+                            "manifest.json:md5,3931bca305e5e1df9183eacf429ad7e7"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.qc_samples.tsv:md5,60ee4d523883909378f131ab1f7a6546"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.dropped_samples.tsv:md5,bdbb5e308378bca621f5e591add20616"
+                    ]
+                ],
+                "3": [
+                    "versions.yml:md5,9cf33d16f6c8cced5cae7a95c0405734"
+                ],
+                "bundle": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        [
+                            "manifest.json:md5,3931bca305e5e1df9183eacf429ad7e7"
+                        ]
+                    ]
+                ],
+                "dropped": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.dropped_samples.tsv:md5,bdbb5e308378bca621f5e591add20616"
+                    ]
+                ],
+                "samples": [
+                    [
+                        {
+                            "id": "PRJ042"
+                        },
+                        "PRJ042.qc_samples.tsv:md5,60ee4d523883909378f131ab1f7a6546"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,9cf33d16f6c8cced5cae7a95c0405734"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-29T01:13:51.077358185",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

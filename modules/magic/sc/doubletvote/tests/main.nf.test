@@ -66,7 +66,7 @@ nextflow_process {
         }
         def summary = { Map callers, List warnings -> [capture_id: 'PRJ042_S51', cells: cells.size(), callers: callers, warnings: warnings] }
         new File(folder, 'a.json').text = JsonOutput.toJson(summary([scdblfinder: entry(1, 'scdblfinder')], changes.warnings1 ?: []) + (changes.summary1 ?: [:]))
-        new File(folder, 'b.json').text = JsonOutput.toJson(summary([doubletdetection: entry(2, 'doubletdetection'), solo: entry(3, 'solo')], changes.warnings2 ?: []) + [third_caller: 'solo'] + (changes.summary2 ?: [:]))
+        new File(folder, 'b.json').text = JsonOutput.toJson(summary([doubletdetection: entry(2, 'doubletdetection'), solo: entry(3, 'solo')], changes.warnings2 ?: []) + [third_caller: 'solo', solo_min_cells: 1000, device: 'gpu'] + (changes.summary2 ?: [:]))
         folder
     }
     def given = { Object launch ->
@@ -102,6 +102,8 @@ nextflow_process {
                 { assert t.withIndex().every { r, i -> [r.scdblfinder_score, r.doubletdetection_score, r.solo_or_scrublet_score] == CELLS[i].drop(1).collect { c -> SCORES[c] } } },
                 { assert t.every { r -> r.third_caller == 'solo' } },
                 { assert s.consensus == [votes_needed: 2, callers_that_ran: 3, doublets: 5, doublet_rate: 0.454545] },
+                // the floor and the device of the doubletspy summary travel on
+                { assert s.solo_min_cells == 1000 && s.device == 'gpu' },
                 { assert snapshot(s, process.out.versions).match() }
             )
         }

@@ -1,0 +1,772 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.zip.GZIPInputStream
+
+nextflow_process {
+
+    name "Test Process SC_QC"
+    script "../main.nf"
+    process "SC_QC"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/qc"
+    tag "sc/samples"
+    tag "sc/ingest"
+    tag "sc/cellbender"
+    tag "sc/scdblfinder"
+    tag "sc/doubletspy"
+    tag "sc/doubletvote"
+    tag "tests/edit_sample.nf"
+    tag "samples/tests/make_carrier.nf"
+
+    def repo  = System.getProperty('user.dir')
+    def truth = System.getenv('MAGIC_TESTDATA_BASE') + '/scrnaseq/pbmc_tiny/expected'
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def textOf = { Object p -> p.toString().endsWith('.gz') ? new GZIPInputStream(new File(p.toString()).newInputStream()).getText('UTF-8') : new File(p.toString()).text }
+    def header = { Object p -> textOf(p).readLines()[0].split('\t', -1) as List }
+    // the rows of a table as maps
+    def rows = { Object p ->
+        def lines = textOf(p).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    def md5 = { Object p -> new File(p.toString()).bytes.md5() }
+    // an output channel by the ID of the sample, or by another function of the meta map
+    def by = { List channel, Closure key = { m -> m.id } -> channel.collectEntries { meta, p -> [(key(meta)): p] } }
+    def median = { List values ->
+        def v = values.sort(false)
+        def half = v.size().intdiv(2)
+        v.size() % 2 ? v[half] : (v[half - 1] + v[half]) / 2
+    }
+    def close = { a, b, double tolerance = 1e-5 -> Math.abs((a as double) - (b as double)) <= tolerance }
+
+    // SC_INGEST on captures of a Solo.out folder, with the gene table that marks the transgene
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        def tables = "${repo}/modules/magic/sc/ingest/tests/fixtures/pbmc_tiny_genes"
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = file("${tables}/genes.tsv", checkIfExists: true)
+        input[2] = file("${tables}/exogenous_features.txt", checkIfExists: true)
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+    // SC_SAMPLES on a channel of [ meta, filtered object ], [] for everything else
+    def plainSamples = { String objects = 'SC_INGEST.out.filtered' ->
+        "input[0] = ${objects}.map { meta, f -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, [], [], [], [], [], [], [] ] }"
+    }
+    def edited = { String objects -> "input[0] = ${objects}\ninput[1] = file(\"${repo}/modules/magic/sc/qc/tests/edit_sample.py\", checkIfExists: true)" }
+
+    // What STARsolo counted, read from the matrix itself: per called cell its counts and genes, and its
+    // counts in the genes of each kind
+    def rule = { String flag -> new File("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv").readLines().find { l -> l.startsWith("human\t${flag}\t") }.split('\t')[2] }
+    def counted = { String sample ->
+        def folder = "${truth}/${sample}/Solo.out/GeneFull_Ex50pAS/filtered"
+        def barcodes = new File("${folder}/barcodes.tsv").readLines()
+        def kinds = [mito: rule('is_mito'), ribo: rule('is_ribo'), hb: rule('is_hb'), malat1: rule('is_malat1'), exogenous: '^uvGFP$']
+        def genes = new File("${folder}/features.tsv").readLines().collect { l -> kinds.findAll { k, r -> l.split('\t')[1] =~ r }.keySet() }
+        def cells = barcodes.collectEntries { b -> [(b): [n_counts: 0, n_genes: 0, mito: 0, ribo: 0, hb: 0, malat1: 0, exogenous: 0]] }
+        new File("${folder}/matrix.mtx").readLines().drop(3).each { l ->
+            def (gene, cell, count) = l.split(' ')*.toInteger()
+            def c = cells[barcodes[cell - 1]]
+            c.n_counts += count
+            c.n_genes += 1
+            genes[gene - 1].each { k -> c[k] += count }
+        }
+        cells
+    }
+    // truth/barcodes.tsv: the spiked transgene molecules of the called cells
+    def spiked = { String sample ->
+        new File("${truth}/truth/barcodes.tsv").readLines().drop(1).collect { l -> l.split('\t') as List }
+            .findAll { r -> r[1] == sample && r[5] == 'yes' }.collectEntries { r -> [(r[0]): r[6] as int] }
+    }
+
+    // tests/compare_cell_cycle.py on a cell table and the object it was made from
+    def againstScanpy = { Object table, String id, int seed ->
+        def folder = new File(table.toString()).parentFile
+        def object = new File(folder, "${id}.sample.h5ad").canonicalFile
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def cmd = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro", '-v', "${folder}:${folder}:ro", '-v', "${object.parent}:${object.parent}:ro",
+                   '--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba', '-e', 'MPLCONFIGDIR=/work/mpl', '-e', 'CUPY_CACHE_DIR=/work/cupy',
+                   'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0', 'python', '-I', "${repo}/modules/magic/sc/qc/tests/compare_cell_cycle.py", object, table, seed]
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "compare_cell_cycle.py failed: ${text}"
+        new JsonSlurper().parseText(text)
+    }
+
+    // Limits under which every cell of the truth tables passes (see nextflow.config), with a MAD bound
+    // wider than the default for the same reason
+    def OPEN = '--qc_min_genes 20 --qc_min_counts 100 --qc_max_mito 60 --qc_nmads 10'
+    def GATES = ['ambient_emptied', 'low_counts', 'high_counts', 'low_genes', 'high_genes', 'high_mito', 'high_ribo', 'high_hb']
+    def DOUBLET_HEADER = ['barcode', 'scdblfinder_score', 'scdblfinder_call', 'doubletdetection_score', 'doubletdetection_call', 'solo_or_scrublet_score',
+                          'solo_or_scrublet_call', 'third_caller', 'doublet_votes', 'doublet_consensus']
+    // A doublet table and its summary for PRJ043_S02 in launchDir/doublets. scDblFinder did not run;
+    // DoubletDetection gave the first 5 cells no answer, and calls every 4th cell; Scrublet every 8th
+    def doubletFiles = { Object launch ->
+        def folder = new File("${launch}/doublets")
+        folder.mkdirs()
+        def barcodes = counted('PRJ043_S02').keySet() as List
+        def words = { Boolean c -> c == null ? ['', ''] : (c ? ['0.75', 'doublet'] : ['0.125', 'singlet']) }
+        def lines = barcodes.withIndex().collect { b, i ->
+            def calls = [null, i < 5 ? null : i % 4 == 0, i % 8 == 0]
+            ([b] + calls.collectMany { c -> words(c) } + ['scrublet', calls.count(true), calls.count(true) >= 2]).join('\t')
+        }
+        new File(folder, 'PRJ043_S02.doublets.tsv').text = ([DOUBLET_HEADER.join('\t')] + lines).join('\n') + '\n'
+        def caller = { String reason, Integer n, int empty -> [skipped: reason != null, skip_reason: reason, doublets: n, doublet_rate: n == null ? null : n / 200, cells_not_scored: empty, expected_rate: null] }
+        new File(folder, 'PRJ043_S02.doublet_summary.json').text = JsonOutput.toJson([
+            capture_id: 'PRJ043_S02', skipped: false, skip_reason: null, third_caller: 'scrublet', solo_min_cells: 750, device: 'gpu', cells: 200,
+            callers: [scdblfinder: caller('scdblfinder_failed', null, 200), doubletdetection: caller(null, 48, 5), scrublet: caller(null, 25, 0)],
+            consensus: [votes_needed: 2, callers_that_ran: 2, doublets: 24, doublet_rate: 0.12], expected_rate: 0.0016,
+            warnings: ['scdblfinder_failed', 'solo_low_cells_fallback_scrublet', 'cells_not_scored:doubletdetection']
+        ])
+    }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny - metrics, gates and doublets, from the capture to the kept cells") {
+        setup {
+            doubletFiles(launchDir)
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')]]) }
+            }
+            run("SC_SCDBLFINDER") {
+                script "../../scdblfinder/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.filter { meta, f -> meta.id == 'PRJ043_S01' }.map { meta, f -> [ meta, f, [] ] }" }
+            }
+            run("SC_DOUBLETSPY") {
+                script "../../doubletspy/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.filter { meta, f -> meta.id == 'PRJ043_S01' }" }
+            }
+            run("SC_DOUBLETVOTE") {
+                script "../../doubletvote/main.nf"
+                process {
+                    """
+                    input[0] = SC_SCDBLFINDER.out.calls
+                        .join(SC_SCDBLFINDER.out.summary, failOnMismatch: true)
+                        .join(SC_DOUBLETSPY.out.calls, failOnMismatch: true)
+                        .join(SC_DOUBLETSPY.out.summary, failOnMismatch: true)
+                    """
+                }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process {
+                    """
+                    made = channel.of([ [ id:'PRJ043_S02' ], file("${launchDir}/doublets/PRJ043_S02.doublets.tsv", checkIfExists: true), file("${launchDir}/doublets/PRJ043_S02.doublet_summary.json", checkIfExists: true) ])
+                    input[0] = SC_INGEST.out.filtered
+                        .join(SC_DOUBLETVOTE.out.doublets.join(SC_DOUBLETVOTE.out.summary).mix(made), failOnMismatch: true)
+                        .map { meta, f, t, s -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, [], [], [], t, s, [], [] ] }
+                    """
+                }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_SAMPLES.out.sample.flatMap { meta, f -> [
+                    [ meta + [ run:'filter', args:'${OPEN}' ], f ],
+                    [ meta + [ run:'flag', args:'${OPEN} --doublet_action flag' ], f ],
+                    [ meta + [ run:'bounds', args:'--qc_min_genes 20 --qc_min_counts 100 --qc_max_mito 40' ], f ]
+                ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def key = { m -> "${m.id} ${m.run}".toString() }
+            def samples = ['PRJ043_S01', 'PRJ043_S02']
+            def t = by(process.out.cells, key).collectEntries { k, p -> [k, rows(p)] }
+            def s = by(process.out.summary, key).collectEntries { k, p -> [k, json(p)] }
+            def e = by(process.out.embedding, key).collectEntries { k, p -> [k, rows(p)] }
+            def m = by(process.out.markers, key).collectEntries { k, p -> [k, rows(p)] }
+            def kept = { String k -> t[k].findAll { r -> r.keep == 'true' }*.cell_id.toSet() }
+            def ids = { String k, Closure pick -> t[k].findAll(pick)*.cell_id.toSet() }
+            assertAll(
+                // every metric against STARsolo's own matrix, one row per called cell in its order
+                { assert samples.every { id ->
+                    def c = counted(id)
+                    def r = t["${id} filter".toString()]
+                    r*.cell_id == c.keySet().collect { b -> "${id}__${b}".toString() } && r.every { x ->
+                        def y = c[x.barcode]
+                        x.n_counts as int == y.n_counts && x.n_genes as int == y.n_genes && close(x.log1p_n_counts, Math.log1p(y.n_counts)) && close(x.log1p_n_genes, Math.log1p(y.n_genes)) &&
+                            ['mito', 'ribo', 'hb', 'malat1', 'exogenous'].every { k -> close(x["pct_counts_${k}".toString()], 100 * y[k] / y.n_counts) }
+                    }
+                } },
+                { assert ['mito', 'ribo', 'hb', 'malat1', 'exogenous'].every { k -> t.values().every { r -> r.any { x -> (x["pct_counts_${k}".toString()] as double) > 0 } } } },
+                // the transgene in the spiked cells and in no other
+                { assert samples.every { id -> spiked(id).with { sp -> t["${id} filter".toString()].every { x -> ((x.pct_counts_exogenous as double) > 0) == (sp[x.barcode] > 0) } } } },
+                // under the open limits every cell passes: filter and flag differ by the consensus doublets
+                { assert samples.every { id -> t["${id} filter".toString()].every { x -> x.qc_pass == 'true' && x.qc_fail_reasons == '' } } },
+                { assert samples.every { id -> kept("${id} flag") - kept("${id} filter") == ids("${id} filter") { x -> x.doublet_consensus == 'true' } && kept("${id} flag").size() == 200 } },
+                { assert kept('PRJ043_S02 filter').size() == 176 && s['PRJ043_S02 filter'].cells == [called: 200, ambient_emptied: 0, qc_pass: 200, consensus_doublets: 24, consensus_doublets_passing_qc: 24, kept: 176] },
+                { assert s['PRJ043_S02 filter'].attrition.last() == [step: 'doublet_consensus', cells: 176, removed: 24] && s['PRJ043_S02 flag'].attrition.last() == [step: 'doublet_consensus', cells: 200, removed: 0] },
+                // an empty call is neither a singlet nor a doublet, an empty score no number
+                { assert t['PRJ043_S02 filter'].every { x -> x.scdblfinder_call == '' && x.scdblfinder_score == '' } && t['PRJ043_S02 filter']*.doubletdetection_call.countBy { c -> c } == ['': 5, doublet: 48, singlet: 147] },
+                // medians and MADs of all called cells give the bounds, the stricter of bound and limit applies
+                { assert samples.every { id ->
+                    def r = t["${id} bounds".toString()]
+                    def x = s["${id} bounds".toString()]
+                    def spread = ['log1p_n_counts', 'log1p_n_genes', 'pct_counts_mito'].collectEntries { k ->
+                        def v = r.collect { c -> c[k] as double }
+                        def mid = median(v)
+                        [(k): [mid, median(v.collect { n -> Math.abs(n - mid) })]]
+                    }
+                    def failing = { Map c ->
+                        def beyond = { String k, int side -> side * ((c[k] as double) - spread[k][0]) > 5 * spread[k][1] }
+                        [low_counts: (c.n_counts as int) < 100 || beyond('log1p_n_counts', -1), high_counts: beyond('log1p_n_counts', 1),
+                         low_genes: (c.n_genes as int) < 20 || beyond('log1p_n_genes', -1), high_genes: beyond('log1p_n_genes', 1),
+                         high_mito: (c.pct_counts_mito as double) > 40 || beyond('pct_counts_mito', 1), high_ribo: false, high_hb: (c.pct_counts_hb as double) > 5]
+                    }
+                    spread.every { k, v -> close(x.median_and_mad[k].median, v[0]) && close(x.median_and_mad[k].mad, v[1]) } && x.qc_nmads == 5 && x.mad_constant == 1 &&
+                        r.every { c ->
+                            def bad = failing(c).findAll { g, f -> f }.keySet() as List
+                            c.qc_fail_reasons == bad.join(',') && c.qc_pass == String.valueOf(bad.isEmpty()) && GATES.every { g -> c["fails_${g}".toString()] == String.valueOf(g in bad) }
+                        } && r.any { c -> c.qc_pass == 'false' } && r.every { c -> c.keep == String.valueOf(c.qc_pass == 'true' && c.doublet_consensus == 'false') }
+                } },
+                { assert s['PRJ043_S01 bounds'].thresholds.high_mito.with { x -> x.hard == 40 && x.hard_from == 'option' && x.mad > 40 && x.applied == 40 && x.applied_from == 'option' } },
+                { assert s['PRJ043_S01 bounds'].thresholds.low_counts.with { x -> x.hard == 100 && x.mad > 100 && x.applied == x.mad && x.applied_from == 'mad' } },
+                { assert s.values().every { x -> x.attrition[0].cells == 200 && x.attrition.last().cells == x.cells.kept && x.attrition*.step == ['called_cells'] + GATES + ['doublet_consensus'] } },
+                { assert s.every { k, x -> x.cells.kept == kept(k).size() && x.cells.qc_pass == ids(k) { c -> c.qc_pass == 'true' }.size() && x.status == 'ok' && x.status_reason == null } },
+                { assert s.every { k, x -> x.medians.called.n_counts == median(t[k]*.n_counts*.toInteger()) && x.medians.kept.n_genes == median(t[k].findAll { c -> c.keep == 'true' }*.n_genes*.toInteger()) } },
+                // what the doublet step said about the capture, with SOLO's floor
+                { assert s['PRJ043_S02 filter'].captures[0].doublets.with { d ->
+                    d.solo_min_cells == 750 && d.device == 'gpu' && d.third_caller == 'scrublet' && d.expected_rate == 0.0016 && d.consensus_doublets == 24 && d.callers_that_ran == 2 &&
+                        d.callers.scdblfinder == [ran: false, skip_reason: 'scdblfinder_failed', doublets: null, doublet_rate: null, cells_not_scored: 200] &&
+                        d.callers.doubletdetection == [ran: true, skip_reason: null, doublets: 48, doublet_rate: 0.24, cells_not_scored: 5]
+                } },
+                { assert s['PRJ043_S02 filter'].warnings == ['scdblfinder_failed', 'solo_low_cells_fallback_scrublet', 'cells_not_scored:doubletdetection'] },
+                { assert s['PRJ043_S01 filter'].captures[0].doublets.with { d -> d.solo_min_cells == 1000 && d.device == 'cpu' && d.callers.keySet() == ['scdblfinder', 'doubletdetection', 'scrublet'] as Set } },
+                { assert 'solo_cpu_fallback_scrublet' in s['PRJ043_S01 filter'].warnings },
+                // the embedding of every called cell, kept or not
+                { assert e.every { k, r -> r*.cell_id == t[k]*.cell_id && r.every { c -> c.leiden ==~ /[0-9]+/ && ['UMAP_1', 'UMAP_2', 'PC_1', 'PC_10'].every { n -> Double.isFinite(c[n] as double) } } } },
+                { assert s.every { k, x -> x.embedding.computed && x.embedding.clusters == e[k]*.leiden.toSet().size() && x.embedding.clusters > 1 } },
+                { assert m.every { k, r -> r*.cluster.toSet() == e[k]*.leiden.toSet() && r.every { c -> (c.rank as int) <= 10 } } },
+                // the cell classes of the fixture find their markers
+                { assert m['PRJ043_S01 filter'].findAll { c -> (c.rank as int) <= 3 }*.gene_symbol.containsAll(['LYZ', 'CD79A']) },
+                // the transgene leads no cluster
+                { assert m.values().flatten().every { c -> c.gene_symbol != 'uvGFP' } && s.values().every { x -> x.embedding.exogenous_excluded && x.embedding.exogenous_features_left_out == 1 } },
+                // 6 and 6 genes ask for 6 control genes in a bin; the bins of this small genome have fewer, and are used
+                { assert s.values().every { x -> x.cell_cycle.scored && x.cell_cycle.s_genes_found == 6 && x.cell_cycle.g2m_genes_found == 6 && x.cell_cycle.control_genes_per_bin == 6 && x.cell_cycle.fewest_genes_in_a_bin in 1..5 } },
+                { assert t.values().flatten().every { c -> c.phase in ['G1', 'S', 'G2M'] && Double.isFinite(c.S_score as double) && Double.isFinite(c.G2M_score as double) } },
+                { assert snapshot(
+                    header(process.out.cells[0][1]), header(process.out.embedding[0][1]), header(process.out.markers[0][1]),
+                    s['PRJ043_S02 bounds'].subMap(['cells', 'attrition', 'median_and_mad', 'thresholds', 'intronic_from', 'seed', 'warnings']), s['PRJ043_S02 bounds'].keySet() as List, process.out.versions.toUnique()
+                ).match() }
+            )
+        }
+    }
+
+    test("limits given as options, and the presets of the two assays") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { plainSamples() }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_SAMPLES.out.sample.flatMap { meta, f -> [
+                    [ meta + [ run:'hb', args:'${OPEN} --qc_max_hb 0.3' ], f ],
+                    [ meta + [ run:'edge', args:'${OPEN} --qc_min_counts 124' ], f ],
+                    [ meta + [ run:'scrna' ], f ],
+                    [ meta + [ run:'snrna', args:'--assay_type snrna --qc_max_ribo 30' ], f ]
+                ] }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def key = { m -> "${m.id} ${m.run}".toString() }
+            def t = by(process.out.cells, key).collectEntries { k, p -> [k, rows(p)] }
+            def s = by(process.out.summary, key).collectEntries { k, p -> [k, json(p)] }
+            def hb = ['PRJ043_S01', 'PRJ043_S02'].collectEntries { id -> [id, counted(id).findAll { b, c -> 100 * c.hb / c.n_counts > 0.3 }.keySet()] }
+            def limits = { String k -> s[k].thresholds.findAll { g, x -> x.hard != null }.collectEntries { g, x -> [g, [x.hard, x.hard_from]] } }
+            assertAll(
+                // of the 9 cells with haemoglobin counts, 5 lie above the ceiling: they fail, for this reason only
+                { assert hb.collectEntries { id, b -> [id, b.size()] } == [PRJ043_S01: 2, PRJ043_S02: 3] },
+                { assert hb.every { id, b -> t["${id} hb".toString()].findAll { x -> x.qc_pass == 'false' }*.barcode.toSet() == b } },
+                { assert ['PRJ043_S01', 'PRJ043_S02'].every { id -> t["${id} hb".toString()].every { x -> x.qc_fail_reasons == (x.barcode in hb[id] ? 'high_hb' : '') } } },
+                // the poorest cell of PRJ043_S01 has 124 counts: a cell on a limit passes
+                { assert counted('PRJ043_S01').values()*.n_counts.min() == 124 && s['PRJ043_S01 edge'].thresholds.low_counts.cells_failing == 0 },
+                { assert s['PRJ043_S02 edge'].thresholds.low_counts.cells_failing == counted('PRJ043_S02').values().count { c -> c.n_counts < 124 } && s['PRJ043_S02 edge'].cells.kept < 200 },
+                // the preset, the preset of the other assay, and an option that wins over it
+                { assert limits('PRJ043_S01 scrna') == [low_counts: [500, 'preset'], low_genes: [200, 'preset'], high_mito: [20, 'preset'], high_hb: [5, 'preset']] },
+                { assert limits('PRJ043_S01 snrna') == [low_counts: [500, 'preset'], low_genes: [200, 'preset'], high_mito: [2, 'preset'], high_ribo: [30, 'option'], high_hb: [2, 'preset']] },
+                { assert limits('PRJ043_S01 hb').high_hb == [0.3, 'option'] },
+                // a ceiling that no preset and no option gives caps nothing
+                { assert s['PRJ043_S01 scrna'].thresholds.high_ribo.with { x -> x.applied == null && x.cells_failing == 0 } },
+                { assert s['PRJ043_S01 snrna'].thresholds.high_ribo.cells_failing == counted('PRJ043_S01').values().count { c -> 100 * c.ribo / c.n_counts > 30 } },
+                // no cell has 200 genes: the sample is dropped, and its tables are written in full
+                { assert s['PRJ043_S01 scrna'].status == 'dropped' && s['PRJ043_S01 scrna'].status_reason == 'too_few_cells' && s['PRJ043_S01 scrna'].cells.kept == 0 && t['PRJ043_S01 scrna'].size() == 200 },
+                { assert s['PRJ043_S01 scrna'].medians.kept.values().every { v -> v == null } && s['PRJ043_S01 scrna'].medians.called.n_genes == 34 }
+            )
+        }
+    }
+
+    test("a sample below the cell minimum is dropped, one on it is not") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { plainSamples() }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_SAMPLES.out.sample.flatMap { meta, f -> [ 200, 201 ].collect { n -> [ meta + [ run:n, args:"${OPEN} --min_cells_per_sample \${n}" ], f ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def s = by(process.out.summary, { m -> m.run }).collectEntries { k, p -> [k, json(p)] }
+            assertAll(
+                { assert [s[200].status, s[200].status_reason, s[200].cells.kept] == ['ok', null, 200] },
+                { assert [s[201].status, s[201].status_reason, s[201].cells.kept] == ['dropped', 'too_few_cells', 200] }
+            )
+        }
+    }
+
+    test("cells the ambient step emptied - they fail, their metrics stay those of the raw counts") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01', carrier:'--empty 2' ]", pbmc('PRJ043_S01')]]) }
+            }
+            run("MAKE_CARRIER") {
+                script "../../samples/tests/make_carrier.nf"
+                process { "input[0] = SC_INGEST.out.filtered\ninput[1] = file(\"${repo}/modules/magic/sc/samples/tests/make_carrier.py\", checkIfExists: true)" }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process {
+                    """
+                    input[0] = SC_INGEST.out.filtered.join(MAKE_CARRIER.out.denoised, failOnMismatch: true).join(MAKE_CARRIER.out.summary, failOnMismatch: true)
+                        .map { meta, f, d, a -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, [], d, a, [], [], [], [] ] }
+                    """
+                }
+            }
+        }
+        when {
+            params {
+                module_args = OPEN
+            }
+            process { "input[0] = SC_SAMPLES.out.sample" }
+        }
+        then {
+            assert process.success
+            def t = rows(process.out.cells[0][1])
+            def s = json(process.out.summary[0][1])
+            def c = counted('PRJ043_S01')
+            assertAll(
+                { assert t.findAll { x -> x.qc_fail_reasons == 'ambient_emptied' && x.fails_ambient_emptied == 'true' && x.keep == 'false' }*.barcode == c.keySet().take(2) as List },
+                { assert t.count { x -> x.keep == 'true' } == 198 && t.take(2).every { x -> x.n_counts_denoised == '0.0' } },
+                { assert t.every { x -> (x.n_counts as int) == c[x.barcode].n_counts && close(x.pct_counts_mito, 100 * c[x.barcode].mito / c[x.barcode].n_counts) } },
+                { assert s.cells.ambient_emptied == 2 && s.cells.kept == 198 && s.attrition[1] == [step: 'ambient_emptied', cells: 198, removed: 2] },
+                { assert s.warnings == ['called_cells_emptied', 'doublets_not_called'] && s.counts_layer_for_de == 'denoised_counts' && s.denoised_counts_from == 'cellbender' },
+                { assert s.captures[0].ambient.method == 'cellbender' && !s.captures[0].ambient.skipped && s.captures[0].ambient.warnings == ['called_cells_emptied'] }
+            )
+        }
+    }
+
+    test("no called cells - tables with their header, dropped, status 0") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+            run("SC_CELLBENDER") {
+                script "../../cellbender/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered)" }
+            }
+            run("SC_SCDBLFINDER") {
+                script "../../scdblfinder/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, f, [] ] }" }
+            }
+            run("SC_DOUBLETSPY") {
+                script "../../doubletspy/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered" }
+            }
+            run("SC_DOUBLETVOTE") {
+                script "../../doubletvote/main.nf"
+                process { "input[0] = SC_SCDBLFINDER.out.calls.join(SC_SCDBLFINDER.out.summary).join(SC_DOUBLETSPY.out.calls).join(SC_DOUBLETSPY.out.summary)" }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process {
+                    """
+                    input[0] = SC_INGEST.out.filtered.join(SC_CELLBENDER.out.denoised).join(SC_CELLBENDER.out.summary).join(SC_DOUBLETVOTE.out.doublets).join(SC_DOUBLETVOTE.out.summary)
+                        .map { meta, f, d, a, t, s -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, [], d, a, t, s, [], [] ] }
+                    """
+                }
+            }
+        }
+        when {
+            process { "input[0] = SC_SAMPLES.out.sample" }
+        }
+        then {
+            assert process.success
+            def s = json(process.out.summary[0][1])
+            assertAll(
+                { assert [process.out.cells, process.out.embedding, process.out.markers].every { c -> textOf(c[0][1]).readLines().size() == 1 } },
+                { assert s.status == 'dropped' && s.status_reason == 'too_few_cells' && s.warnings == ['no_called_cells'] },
+                { assert s.cells.values().every { n -> n == 0 } && s.attrition.every { x -> x.cells == 0 } },
+                { assert (s.medians.called.values() + s.medians.kept.values() + s.median_and_mad.values()*.mad).every { v -> v == null } },
+                { assert !s.embedding.computed && !s.cell_cycle.scored },
+                { assert snapshot(header(process.out.cells[0][1]), s).match() }
+            )
+        }
+    }
+
+    test("columns without a source are null - intronic share, name flags, transgene") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { plainSamples() }
+            }
+            run("EDIT_SAMPLE") {
+                script "../tests/edit_sample.nf"
+                process {
+                    edited("""SC_SAMPLES.out.sample.flatMap { meta, f -> [
+                        [ [ id:'PRJ042_S81', edit:'--drop_layers spliced,unspliced,ambiguous' ], f ],
+                        [ [ id:'PRJ042_S82', edit:'--drop_layers spliced,unspliced,ambiguous,exonic_counts --species other' ], f ],
+                        [ [ id:'PRJ042_S83', edit:'--synthetic 300' ], [] ]
+                    ] }""")
+                }
+            }
+        }
+        when {
+            params {
+                module_args = OPEN
+            }
+            process { "input[0] = SC_SAMPLES.out.sample.mix(EDIT_SAMPLE.out.sample)" }
+        }
+        then {
+            assert process.success
+            def t = by(process.out.cells).collectEntries { k, p -> [k, rows(p)] }
+            def s = by(process.out.summary).collectEntries { k, p -> [k, json(p)] }
+            def shares = { String id -> t[id].collect { x -> x.pct_counts_intronic as double } }
+            // from STARsolo's matrices: exonic counts per cell and gene, and the Velocyto totals per cell
+            def solo = "${truth}/PRJ043_S01/Solo.out"
+            def called = new File("${solo}/GeneFull_Ex50pAS/filtered/barcodes.tsv").readLines()
+            def entries = { String folder, String file ->
+                def names = new File("${solo}/${folder}/barcodes.tsv").readLines()
+                new File("${solo}/${folder}/${file}").readLines().drop(3).collect { l -> l.split(' ')*.toInteger() }.collect { g, c, n -> [names[c - 1], g, n] }
+            }
+            def total = { List list -> list.groupBy { x -> x[0] }.collectEntries { b, x -> [b, x.sum { y -> y[2] }] } }
+            def spliced = total(entries('Velocyto/raw', 'spliced.mtx')), unspliced = total(entries('Velocyto/raw', 'unspliced.mtx'))
+            def exonic = entries('Gene/raw', 'matrix.mtx').collectEntries { b, g, n -> ["${b} ${g}".toString(), n] }
+            def beyond = total(entries('GeneFull_Ex50pAS/filtered', 'matrix.mtx').collect { b, g, n -> [b, g, Math.max(0, n - (exonic["${b} ${g}".toString()] ?: 0))] })
+            def all = total(entries('GeneFull_Ex50pAS/filtered', 'matrix.mtx'))
+            assertAll(
+                { assert s.collectEntries { id, x -> [id, x.intronic_from] } == [PRJ043_S01: 'splice_layers', PRJ042_S81: 'exonic_counts', PRJ042_S82: 'none', PRJ042_S83: 'none'] },
+                { assert [called, shares('PRJ043_S01')].transpose().every { b, v -> close(v, 100 * (unspliced[b] ?: 0) / ((unspliced[b] ?: 0) + spliced[b])) } },
+                { assert [called, shares('PRJ042_S81')].transpose().every { b, v -> close(v, 100 * beyond[b] / all[b]) } },
+                // the two ways agree on the median share within one point
+                { assert Math.abs(median(shares('PRJ043_S01')) - median(shares('PRJ042_S81'))) < 1 },
+                { assert t['PRJ042_S82'].every { x -> ['mito', 'ribo', 'hb', 'malat1', 'intronic'].every { k -> x["pct_counts_${k}".toString()] == '' } } },
+                { assert t['PRJ042_S82'].every { x -> x.S_score == '' && x.G2M_score == '' && x.phase == '' && x.qc_pass == 'true' } },
+                { assert 'cell_cycle_not_scored:species_other' in s['PRJ042_S82'].warnings && s['PRJ042_S82'].thresholds.high_mito.with { x -> x.applied == null && x.mad == null } },
+                { assert s['PRJ042_S82'].median_and_mad.pct_counts_mito == [median: null, mad: null] && s['PRJ042_S82'].embedding.computed },
+                // a transgene that is in the genome and in no gene of the object
+                { assert t['PRJ042_S83'].every { x -> x.pct_counts_exogenous == '' } && t['PRJ042_S82'].any { x -> (x.pct_counts_exogenous as double) > 0 } }
+            )
+        }
+    }
+
+    test("cell-cycle scores - those of scanpy, or none; a MAD of 0 gives no bound") {
+        setup {
+            run("EDIT_SAMPLE") {
+                script "../tests/edit_sample.nf"
+                process {
+                    edited("""channel.of(
+                        [ [ id:'PRJ042_S84', edit:'--synthetic 3000' ], [] ],
+                        [ [ id:'PRJ042_S85', edit:'--synthetic 1100' ], [] ],
+                        [ [ id:'PRJ042_S87', edit:'--synthetic 3000 --no_phase S' ], [] ],
+                        [ [ id:'PRJ042_S88', edit:'--synthetic 3000 --no_phase G2M' ], [] ],
+                        [ [ id:'PRJ042_S95', edit:'--synthetic 3001 --high HMGB2' ], [] ],
+                        [ [ id:'PRJ042_S96', edit:'--synthetic 3001 --high HMGB2,TOP2A' ], [] ],
+                        [ [ id:'PRJ042_S97', edit:'--synthetic 130 --listed MCM5,HMGB2' ], [] ]
+                    )""")
+                }
+            }
+        }
+        when {
+            params {
+                // the 10 cells with mitochondrial counts have about 1%, the others none
+                module_args = '--embedding_genes 500 --seed 7'
+            }
+            process { "input[0] = EDIT_SAMPLE.out.sample" }
+        }
+        then {
+            assert process.success
+            def files = by(process.out.cells)
+            def t = files.collectEntries { k, p -> [k, rows(p)] }
+            def s = by(process.out.summary).collectEntries { k, p -> [k, json(p)] }
+            def scored = ['PRJ042_S84', 'PRJ042_S85', 'PRJ042_S95']
+            def scanpy = scored.collectEntries { id -> [id, againstScanpy(files[id], id, 7)] }
+            def cycleWarnings = { String id -> s[id].warnings.findAll { w -> w.startsWith('cell_cycle') } }
+            assertAll(
+                // the table has 6 decimals
+                { assert scanpy.values().every { x -> x.same_cells && x.cells == 120 && x.largest_difference < 1e-6 && x.same_phases && x.phases > 1 && x.spread > 0.01 } },
+                { assert scored.every { id -> s[id].cell_cycle.scored && cycleWarnings(id) == [] } },
+                { assert s['PRJ042_S84'].cell_cycle.with { c -> c.s_genes_found == 43 && c.g2m_genes_found == 54 && c.control_genes_per_bin == 43 && c.fewest_genes_in_a_bin >= 43 } },
+                // fewer control genes in a bin than asked for: bins of 46 genes with some of the lists, and a
+                // bin of the two genes with the highest counts, one of them HMGB2
+                { assert s['PRJ042_S85'].cell_cycle.with { c -> c.control_genes_per_bin == 43 && c.fewest_genes_in_a_bin > 1 && c.fewest_genes_in_a_bin < 43 } && s['PRJ042_S95'].cell_cycle.fewest_genes_in_a_bin == 1 },
+                // that bin with two genes of the lists has none; of two single genes scanpy draws no other gene
+                { assert cycleWarnings('PRJ042_S96') == ['cell_cycle_not_scored:too_few_control_genes'] && s['PRJ042_S96'].cell_cycle.fewest_genes_in_a_bin == 0 },
+                { assert cycleWarnings('PRJ042_S97') == ['cell_cycle_not_scored:too_few_control_genes'] && s['PRJ042_S97'].cell_cycle.with { c -> c.control_genes_per_bin == 1 && c.fewest_genes_in_a_bin > 0 } },
+                // a list without a gene in the matrix
+                { assert cycleWarnings('PRJ042_S87') == ['cell_cycle_not_scored:no_s_genes'] && cycleWarnings('PRJ042_S88') == ['cell_cycle_not_scored:no_g2m_genes'] },
+                { assert ['PRJ042_S87', 'PRJ042_S88', 'PRJ042_S96', 'PRJ042_S97'].every { id -> !s[id].cell_cycle.scored && s[id].cell_cycle.phases == null && t[id].every { x -> x.S_score == '' && x.G2M_score == '' && x.phase == '' } } },
+                { assert s['PRJ042_S84'].median_and_mad.pct_counts_mito == [median: 0, mad: 0] && s['PRJ042_S84'].warnings == ['doublets_not_called', 'mad_is_zero:pct_counts_mito'] },
+                { assert t['PRJ042_S84'].count { x -> (x.pct_counts_mito as double) > 0 } == 10 && t['PRJ042_S84'].every { x -> x.fails_high_mito == 'false' } },
+                { assert s['PRJ042_S84'].thresholds.high_mito.with { x -> x.mad == null && x.applied == 20 && x.applied_from == 'preset' } },
+                { assert s['PRJ042_S84'].embedding.genes == 500 && s['PRJ042_S84'].embedding.clusters >= 2 }
+            )
+        }
+    }
+
+    test("the transgene in and out of the embedding, and too few genes without it") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { plainSamples() }
+            }
+            run("EDIT_SAMPLE") {
+                script "../tests/edit_sample.nf"
+                process { edited("SC_SAMPLES.out.sample.map { meta, f -> [ [ id:'PRJ042_S89', edit:'--genes uvGFP,LYZ' ], f ] }") }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_SAMPLES.out.sample.mix(EDIT_SAMPLE.out.sample).flatMap { meta, f -> [ 'true', 'false' ].collect { x ->
+                    [ meta + [ run:x, args:"${OPEN} --markers_per_cluster 200 --exclude_exogenous_hvg \${x}" ], f ]
+                } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def key = { m -> "${m.id} ${m.run}".toString() }
+            def cells = by(process.out.cells, key)
+            def s = by(process.out.summary, key).collectEntries { k, p -> [k, json(p)] }
+            def m = by(process.out.markers, key).collectEntries { k, p -> [k, rows(p)] }
+            assertAll(
+                // the table lists every gene of the test: 111 and 112 per cluster
+                { assert m['PRJ043_S01 true']*.rank*.toInteger().max() == 111 && m['PRJ043_S01 false']*.rank*.toInteger().max() == 112 },
+                { assert !('uvGFP' in m['PRJ043_S01 true']*.gene_symbol) && 'uvGFP' in m['PRJ043_S01 false']*.gene_symbol },
+                { assert s['PRJ043_S01 true'].embedding.with { x -> x.computed && x.exogenous_excluded && x.exogenous_features_left_out == 1 } },
+                { assert s['PRJ043_S01 false'].embedding.with { x -> x.computed && !x.exogenous_excluded && x.exogenous_features_left_out == 0 && x.genes == s['PRJ043_S01 true'].embedding.genes + 1 } },
+                // the cell table is the same file, percentage of the transgene included
+                { assert md5(cells['PRJ043_S01 true']) == md5(cells['PRJ043_S01 false']) && rows(cells['PRJ043_S01 true']).count { x -> (x.pct_counts_exogenous as double) > 0 } == 67 },
+                // two genes are enough for an embedding, the one that is left is not
+                { assert !s['PRJ042_S89 true'].embedding.computed && 'embedding_not_computed:too_few_genes' in s['PRJ042_S89 true'].warnings },
+                { assert s['PRJ042_S89 false'].embedding.with { x -> x.computed && x.genes == 2 && x.pcs == 1 } && !s['PRJ042_S89 false'].warnings.any { w -> w.startsWith('embedding') } }
+            )
+        }
+    }
+
+    test("few cells, and cells without counts") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { plainSamples() }
+            }
+            run("EDIT_SAMPLE") {
+                script "../tests/edit_sample.nf"
+                process {
+                    edited("""SC_SAMPLES.out.sample.flatMap { meta, f -> [
+                        [ [ id:'PRJ042_S91', edit:'--cells 1' ], f ],
+                        [ [ id:'PRJ042_S92', edit:'--cells 29' ], f ],
+                        [ [ id:'PRJ042_S93', edit:'--cells 30' ], f ],
+                        [ [ id:'PRJ042_S94', edit:'--no_counts 3' ], f ]
+                    ] }""")
+                }
+            }
+        }
+        when {
+            params {
+                module_args = OPEN + ' --min_cells_per_sample 30'
+            }
+            process { "input[0] = EDIT_SAMPLE.out.sample" }
+        }
+        then {
+            assert process.success
+            def t = by(process.out.cells).collectEntries { k, p -> [k, rows(p)] }
+            def e = by(process.out.embedding).collectEntries { k, p -> [k, rows(p)] }
+            def s = by(process.out.summary).collectEntries { k, p -> [k, json(p)] }
+            assertAll(
+                { assert s.collectEntries { id, x -> [id, x.status] } == [PRJ042_S91: 'dropped', PRJ042_S92: 'dropped', PRJ042_S93: 'ok', PRJ042_S94: 'ok'] },
+                { assert s.collectEntries { id, x -> [id, x.embedding.computed] } == [PRJ042_S91: false, PRJ042_S92: false, PRJ042_S93: true, PRJ042_S94: true] },
+                { assert 'embedding_not_computed:too_few_cells' in s['PRJ042_S92'].warnings && !s['PRJ042_S93'].warnings.any { w -> w.startsWith('embedding_not_computed') } },
+                // a row for every cell, without coordinates
+                { assert e['PRJ042_S92'].size() == 29 && e['PRJ042_S92'].every { x -> x.findAll { k, v -> k != 'cell_id' }.values().every { v -> v == '' } } },
+                // a cell without counts has no percentage; it fails the floors and still has coordinates
+                { assert t['PRJ042_S94'].take(3).every { x -> x.n_counts == '0' && x.pct_counts_mito == '' && x.pct_counts_intronic == '' && x.qc_fail_reasons == 'low_counts,low_genes' } },
+                { assert s['PRJ042_S94'].cells.kept == 197 && e['PRJ042_S94'].take(3).every { x -> x.leiden != '' && x.UMAP_1 != '' } }
+            )
+        }
+    }
+
+    test("one seed gives the same files, another seed another embedding of the same cells") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { plainSamples() }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_SAMPLES.out.sample.flatMap { meta, f -> [ 42, 42, 43 ].withIndex().collect { seed, i -> [ meta + [ run:i, args:"${OPEN} --seed \${seed}" ], f ] } }
+                """
+            }
+        }
+        then {
+            assert process.success
+            def run = { m -> m.run }
+            def files = [process.out.cells, process.out.summary, process.out.embedding, process.out.markers].collect { c -> by(c, run).collectEntries { k, p -> [k, md5(p)] } }
+            def t = by(process.out.cells, run).collectEntries { k, p -> [k, rows(p)] }
+            assertAll(
+                { assert files.every { f -> f[0] == f[1] } },
+                // the coordinates, not only the names of the clusters
+                { assert [0, 2].collect { i -> by(process.out.embedding, run).collectEntries { k, p -> [k, rows(p)*.UMAP_1] }[i] }.toSet().size() == 2 },
+                { assert [0, 2].collect { i -> t[i].collect { x -> x.subMap(['cell_id', 'n_counts', 'pct_counts_mito', 'pct_counts_intronic', 'qc_fail_reasons', 'keep']) } }.toSet().size() == 1 },
+                { assert by(process.out.summary, run).collectEntries { k, p -> [k, json(p).seed] } == [0: 42, 1: 42, 2: 43] }
+            )
+        }
+    }
+
+    // options and inputs that stop the task: options, message
+    [
+        ["an unknown option", '--qc_max_genes 5000', 'unrecognized arguments: --qc_max_genes 5000'],
+        ["a percentage above 100", '--qc_max_mito 200', "a percentage from 0 to 100 is expected; got '200'"],
+        ["an unknown doublet action", '--doublet_action remove', "invalid choice: 'remove'"]
+    ].each { name, options, message ->
+        test("${name} is refused".toString()) {
+            setup {
+                new File("${launchDir}/PRJ042_S86.sample.h5ad").text = ''
+            }
+            when {
+                params {
+                    module_args = options
+                }
+                process { "input[0] = [ [ id:'PRJ042_S86' ], file(\"\${launchDir}/PRJ042_S86.sample.h5ad\", checkIfExists: true) ]" }
+            }
+            then {
+                assertAll(
+                    { assert process.failed && !failureText(process).contains('Traceback') },
+                    { assert failureText(process).contains(message) }
+                )
+            }
+        }
+    }
+
+    test("an object that cannot be read fails the task") {
+        setup {
+            new File("${launchDir}/PRJ042_S86.sample.h5ad").text = 'not an object'
+        }
+        when {
+            process { "input[0] = [ [ id:'PRJ042_S86' ], file(\"\${launchDir}/PRJ042_S86.sample.h5ad\", checkIfExists: true) ]" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && !failureText(process).contains('Traceback') },
+                { assert failureText(process).contains('SC_QC: sample PRJ042_S86: the sample object (PRJ042_S86.sample.h5ad) cannot be read as .h5ad') }
+            )
+        }
+    }
+
+    test("the object of a capture is refused") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ043_S01' ]", pbmc('PRJ043_S01')]]) }
+            }
+        }
+        when {
+            process { "input[0] = SC_INGEST.out.filtered" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && !failureText(process).contains('Traceback') },
+                { assert failureText(process).contains('SC_QC: sample PRJ043_S01: the object (PRJ043_S01.filtered.h5ad) is not an object of sc/samples') }
+            )
+        }
+    }
+
+    test("use_gpu true without a visible GPU - stops with a sentence") {
+        setup {
+            new File("${launchDir}/PRJ042_S86.sample.h5ad").text = ''
+        }
+        when {
+            params {
+                use_gpu           = true
+                container_options = '--network none -e CUDA_VISIBLE_DEVICES='
+            }
+            process { "input[0] = [ [ id:'PRJ042_S86' ], file(\"\${launchDir}/PRJ042_S86.sample.h5ad\", checkIfExists: true) ]" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && !failureText(process).contains('Traceback') },
+                { assert failureText(process).contains("SC_QC: sample PRJ042_S86: no GPU is visible to this task (CUDA_VISIBLE_DEVICES is ''); run it where a GPU is available, or on the CPU with --use_gpu false") }
+            )
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        setup {
+            new File("${launchDir}/PRJ042_S86.sample.h5ad").text = ''
+        }
+        when {
+            process { "input[0] = [ [ id:'PRJ042_S86' ], file(\"\${launchDir}/PRJ042_S86.sample.h5ad\", checkIfExists: true) ]" }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}

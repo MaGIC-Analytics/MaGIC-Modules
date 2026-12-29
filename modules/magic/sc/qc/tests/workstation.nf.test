@@ -1,0 +1,147 @@
+import groovy.json.JsonSlurper
+import java.util.zip.GZIPInputStream
+
+nextflow_process {
+
+    name "Test Process SC_QC (GPU)"
+    script "../main.nf"
+    process "SC_QC"
+    config "./nextflow.config"
+
+    // Needs an NVIDIA GPU and Docker's GPU support. The root nf-test.config leaves every
+    // workstation.nf.test out unless MAGIC_VENDOR_TESTS is set, so public CI does not run it.
+    // On a machine with a GPU: MAGIC_VENDOR_TESTS=1 nf-test test --profile docker --tag gpu
+    tag "gpu"
+
+    def repo = System.getProperty('user.dir')
+    def OPEN = '--qc_min_genes 20 --qc_min_counts 100 --qc_max_mito 60 --qc_nmads 10'
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    def output = { Object p -> new File(new File(p.toString()).parentFile, '.command.out').text }
+    def rows = { Object p ->
+        def file = new File(p.toString())
+        def lines = (file.name.endsWith('.gz') ? new GZIPInputStream(file.newInputStream()).getText('UTF-8') : file.text).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    def md5 = { Object p -> new File(p.toString()).bytes.md5() }
+    // the adjusted Rand index of two clusterings of the same cells
+    def pairs = { Collection sizes -> sizes.sum { n -> n * (n - 1) / 2 } as double }
+    def agreement = { List a, List b ->
+        def both = pairs([a, b].transpose().countBy { x -> x }.values())
+        def first = pairs(a.countBy { x -> x }.values()), second = pairs(b.countBy { x -> x }.values())
+        def chance = first * second / pairs([a.size()])
+        (both - chance) / ((first + second) / 2 - chance)
+    }
+
+    def ingest = """
+        input[0] = [ [ id:'PRJ043_S01' ], file(params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/PRJ043_S01/Solo.out', checkIfExists: true), [], [], [] ]
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    def samples = "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, [], [], [], [], [], [], [] ] }"
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny on the GPU, twice, and on the CPU - the same metrics and gates, a similar clustering") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { samples }
+            }
+        }
+        when {
+            params {
+                module_args       = OPEN
+                container_options = '--network none --gpus all'
+            }
+            // the text false, as a value given on the command line can arrive
+            process { "input[0] = SC_SAMPLES.out.sample.flatMap { meta, f -> [ [ 'gpu', true ], [ 'again', true ], [ 'cpu', 'false' ] ].collect { run, gpu -> [ meta + [ run:run, use_gpu:gpu ], f ] } }" }
+        }
+        then {
+            assert process.success
+            def by = { List channel -> channel.collectEntries { meta, p -> [(meta.run): p] } }
+            def cells = by(process.out.cells), e = by(process.out.embedding).collectEntries { k, p -> [k, rows(p)] }
+            def s = by(process.out.summary).collectEntries { k, p -> [k, json(p)] }
+            def m = by(process.out.markers).collectEntries { k, p -> [k, rows(p)] }
+            def clusters = { String k -> e[k]*.leiden }
+            assertAll(
+                { assert s.collectEntries { k, x -> [k, x.device] } == [gpu: 'gpu', again: 'gpu', cpu: 'cpu'] },
+                { assert output(cells.gpu).contains('200 called cells on the GPU') && output(cells.cpu).contains("200 called cells on the CPU; CUDA_VISIBLE_DEVICES is ''") },
+                // no tolerance: metrics, scores and flags are the same bytes
+                { assert md5(cells.gpu) == md5(cells.cpu) },
+                // one seed gives the same files on the same device
+                { assert [process.out.cells, process.out.summary, process.out.embedding, process.out.markers].every { c -> by(c).with { x -> md5(x.gpu) == md5(x.again) } } },
+                { assert s.gpu.findAll { k, v -> !(k in ['device', 'embedding']) } == s.cpu.findAll { k, v -> !(k in ['device', 'embedding']) } },
+                // the embedding is made of the same genes, components and neighbours, and is not the same
+                { assert ['genes', 'pcs', 'neighbors'].every { k -> s.gpu.embedding[k] == s.cpu.embedding[k] } },
+                { assert e.gpu*.cell_id == e.cpu*.cell_id && e.gpu.every { r -> r.leiden != '' && Double.isFinite(r.UMAP_1 as double) } },
+                { assert agreement(clusters('gpu'), clusters('cpu')) > 0.6 },
+                // the first component up to its sign
+                { assert [e.gpu, e.cpu].transpose().collect { a, b -> Math.abs(Math.abs(a.PC_1 as double) - Math.abs(b.PC_1 as double)) }.max() < 0.01 },
+                { assert m.every { k, r -> r.findAll { c -> (c.rank as int) <= 3 }*.gene_symbol.containsAll(['LYZ', 'CD79A']) } }
+            )
+        }
+    }
+
+    test("variable genes chosen on the GPU") {
+        setup {
+            run("EDIT_SAMPLE") {
+                script "../tests/edit_sample.nf"
+                process { "input[0] = [ [ id:'PRJ042_S84', edit:'--synthetic 3000' ], [] ]\ninput[1] = file(\"${repo}/modules/magic/sc/qc/tests/edit_sample.py\", checkIfExists: true)" }
+            }
+        }
+        when {
+            params {
+                use_gpu           = true
+                module_args       = '--embedding_genes 500'
+                container_options = '--network none --gpus all'
+            }
+            process { "input[0] = EDIT_SAMPLE.out.sample" }
+        }
+        then {
+            assert process.success
+            def s = json(process.out.summary[0][1])
+            def groups = rows(process.out.embedding[0][1])*.leiden
+            assertAll(
+                { assert s.device == 'gpu' && s.embedding.genes == 500 && s.embedding.clusters >= 2 },
+                // the two groups of 60 cells share no cluster
+                { assert groups.take(60).toSet().intersect(groups.drop(60).toSet()).isEmpty() }
+            )
+        }
+    }
+
+    test("GPU memory runs out - stops with a sentence") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { samples }
+            }
+        }
+        when {
+            params {
+                use_gpu           = true
+                module_args       = OPEN
+                container_options = "--network none --gpus all -v ${repo}/modules/magic/sc/qc/tests/little_gpu_memory:/little_gpu_memory:ro -e PYTHONPATH=/little_gpu_memory"
+            }
+            process { "input[0] = SC_SAMPLES.out.sample" }
+        }
+        then {
+            assertAll(
+                { assert process.failed && failureText(process).contains('terminated with an error exit status (1)') },
+                { assert failureText(process).contains('SC_QC: sample PRJ043_S01: the GPU ran out of memory') },
+                { assert !failureText(process).contains('Traceback') }
+            )
+        }
+    }
+}

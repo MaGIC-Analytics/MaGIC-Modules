@@ -1,0 +1,146 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_samples"
+description: |
+  The called cells of a capture become the object of a biological sample, `<sample>.sample.h5ad`,
+  with the denoised counts of the ambient step and the doublet calls of the capture attached. No cell
+  is removed and no count is changed. Written with gzip compression.
+
+  - `X` and `layers["raw_counts"]`: the counts of the filtered object, as they are; its other
+    layers (`exonic_counts`, `spliced`, `unspliced`, `ambiguous`) and its `var` likewise.
+  - `layers["denoised_counts"]`: the counts of the carrier, when one is given: int32 when they are
+    whole numbers, else float32. Cells and genes are matched by ID.
+  - `obs`, indexed by `cell_id` (`<sample>__<barcode>`): `barcode`, `sample`, `capture_id`, `pool_id`
+    (missing for a capture that is no pool), then `scdblfinder_score`, `scdblfinder_call`,
+    `doubletdetection_score`, `doubletdetection_call`, `solo_or_scrublet_score`,
+    `solo_or_scrublet_call`, `third_caller`, `doublet_votes` and `doublet_consensus`. Scores are
+    `float64`, calls and `third_caller` categorical, and an empty field of the doublet table is a
+    missing value in them; `doublet_votes` is `int32` and `doublet_consensus` `bool`, never missing.
+    Without a doublet table the columns are there too, with no score, no call and no vote.
+  - `uns["magic"]`: the keys of the filtered object, with `object` (`sample`), `sample`,
+    `counts_layer_for_de`, `denoised_counts_from` (the ambient method, null without denoised counts),
+    `splice_layers_from` (the source of the spliced and unspliced layers, null without them),
+    `doublet_calls_attached`, and `captures`: a JSON text, a list with one entry per capture of the
+    sample (`capture_id`, `pool_id`, `called_cells`, `ambient` and `doublets`, the last two being
+    the whole summaries of both steps, or null). `sc/qc` therefore needs the sample object only.
+
+  `counts_layer_for_de` is `denoised_counts` when a carrier is attached whose ambient summary says
+  `"is_integer": true`, and `raw_counts` in every other case. The matrix is checked as well: the task
+  fails when it does not agree with the summary.
+
+  Files that do not fit the capture fail the task: a carrier or a doublet table without its summary,
+  a summary of denoised counts without the carrier, a summary of another capture, a called cell or a
+  gene missing from the carrier, a value that is no count, a doublet table that does not list
+  exactly the called cells, votes or a consensus that are empty or do not follow from the calls. An
+  ambient step that was skipped gives its summary alone. A capture without called cells gives an
+  object without rows and status 0.
+
+  Not supported yet, and refused with a sentence: an assignment table, a splice archive, a pooled
+  capture, a capture that gives several samples, and a sample from several captures. Their inputs are
+  part of the signature. The module has no options and nothing in it is random.
+keywords:
+  - single-cell
+  - scrna-seq
+  - samples
+  - doublets
+  - ambient rna
+  - h5ad
+tools:
+  - "anndata":
+      description: "Annotated data matrices in memory and on disk"
+      homepage: "https://anndata.readthedocs.io"
+      documentation: "https://anndata.readthedocs.io"
+      tool_dev_url: "https://github.com/scverse/anndata"
+      doi: "10.21105/joss.04371"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with capture information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only, for its messages
+    - samples:
+        type: list
+        description: |
+          The sample definition: a list of maps, one per pair of a sample and a capture it has
+          cells from, with the keys `sample`, `capture_id` and `pool_id` (null or absent for a capture
+          that is no pool), e.g. `[ [ sample:'PRJ043_S01', capture_id:'PRJ043_S01', pool_id:null ] ]`.
+          It names every capture of the sample
+    - filtered:
+        type: file
+        description: The filtered object of `sc/ingest`, with the called cells
+        pattern: "*.filtered.h5ad"
+    - unfiltered:
+        type: file
+        description: |
+          Optional (`[]`): the unfiltered object of `sc/ingest`. Accepted, so that the objects of a
+          capture are passed on together, and not read
+        pattern: "*.unfiltered.h5ad"
+    - denoised:
+        type: file
+        description: |
+          Optional (`[]`): the denoised counts of the called cells, an `.h5ad` with the counts in `X`
+          (`sc/cellbender`, `sc/soupx`, `sc/decontx`), or an output `.h5` of CellBender itself,
+          which may hold further barcodes
+        pattern: "*.{h5ad,h5}"
+    - ambient_summary:
+        type: file
+        description: |
+          The summary of the ambient step; required with `denoised`, and optional (`[]`) without.
+          Read here: `capture_id` (that of the capture), `skipped`, `method`, and with `denoised`
+          `is_integer`; the file is carried on whole. For a capture that had no ambient step,
+          a file with exactly these keys says why:
+          `capture_id`, `method` (`"none"`), `skipped` (`true`), `skip_reason` (`no_raw_matrix`,
+          `default_skipped_chemistry`, `disabled` or another code) and `warnings` (a list, may be empty).
+          A figure that is absent and one that is null mean the same: unknown, and null in the
+          later steps
+        pattern: "*.ambient_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+    - doublets:
+        type: file
+        description: "Optional (`[]`): the table of `sc/doubletvote`"
+        pattern: "*.doublets.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - doublet_summary:
+        type: file
+        description: The summary of `sc/doubletvote`; given exactly when `doublets` is
+        pattern: "*.doublet_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+    - assignments:
+        type: file
+        description: "`[]`: the table that assigns the cells of a pool to samples is not supported yet"
+        pattern: "*.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - splice:
+        type: file
+        description: "`[]`: an archive of splice counts is not supported yet"
+        pattern: "*"
+output:
+  sample:
+    - - meta:
+          type: map
+          description: Groovy Map with capture information, as given
+      - "*.sample.h5ad":
+          type: file
+          description: The object of the sample, named after `sample` of the definition
+          pattern: "*.sample.h5ad"
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

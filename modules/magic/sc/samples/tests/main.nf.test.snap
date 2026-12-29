@@ -1,0 +1,79 @@
+{
+    "pbmc_tiny, and a capture without called cells - ambient removal and doublet calls attached": {
+        "content": [
+            {
+                "barcode": "string",
+                "sample": "category",
+                "capture_id": "category",
+                "pool_id": "category",
+                "scdblfinder_score": "float64",
+                "scdblfinder_call": "category",
+                "doubletdetection_score": "float64",
+                "doubletdetection_call": "category",
+                "solo_or_scrublet_score": "float64",
+                "solo_or_scrublet_call": "category",
+                "third_caller": "category",
+                "doublet_votes": "int32",
+                "doublet_consensus": "bool"
+            },
+            {
+                "capture_id": "PRJ043_S01",
+                "chemistry_declared": "10x_3p_v3",
+                "chemistry_detected": "10x_3p",
+                "counts_layer_for_de": "denoised_counts",
+                "denoised_counts_from": "cellbender",
+                "doublet_calls_attached": true,
+                "gene_table": false,
+                "object": "sample",
+                "sample": "PRJ043_S01",
+                "source": "starsolo",
+                "species": "human",
+                "splice_layers_from": "starsolo",
+                "var_names": "gene_id"
+            },
+            [
+                "versions.yml:md5,dde852f8ccabd750018bc1f385c19926",
+                "versions.yml:md5,dde852f8ccabd750018bc1f385c19926",
+                "versions.yml:md5,dde852f8ccabd750018bc1f385c19926"
+            ]
+        ],
+        "timestamp": "2026-12-28T20:26:06.042724104",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.sample.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    "versions.yml:md5,dde852f8ccabd750018bc1f385c19926"
+                ],
+                "sample": [
+                    [
+                        {
+                            "id": "PRJ043_S01"
+                        },
+                        "PRJ043_S01.sample.h5ad:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,dde852f8ccabd750018bc1f385c19926"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-28T20:28:41.110965338",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

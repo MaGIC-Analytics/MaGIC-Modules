@@ -158,6 +158,8 @@ def main():
         "skipped": not cells,
         "skip_reason": None if cells else "no_called_cells",
         "third_caller": third,
+        "solo_min_cells": summaries["doubletspy"]["solo_min_cells"],
+        "device": summaries["doubletspy"]["device"],
         "cells": len(cells),
         "callers": callers,
         "cells_by_votes": {str(n): votes_of_cells.count(n) for n in range(len(names) + 1)},

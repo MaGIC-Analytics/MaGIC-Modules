@@ -16,7 +16,8 @@ description: |
   without called cells gives a table with its header and no row and the warning `no_called_cells`.
 
   `<prefix>.doublet_summary.json`: `capture_id`, `skipped`, `skip_reason`, `third_caller`,
-  `cells`, `callers` (per tool `skipped`, `skip_reason`, `doublets`, `doublet_rate`,
+  `solo_min_cells` and `device` (SOLO's floor and the device, `gpu` or `cpu`, as `sc/doubletspy`
+  used them), `cells`, `callers` (per tool `skipped`, `skip_reason`, `doublets`, `doublet_rate`,
   `cells_not_scored`, and `expected_rate`, the rate the tool was given), `cells_by_votes`,
   `consensus` (`votes_needed`, `callers_that_ran`, `doublets`, `doublet_rate`; null only for a
   capture without called cells), `expected_rate` and `expected_rate_per_1000_cells` (the rate

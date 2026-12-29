@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/environment-schema.json
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - conda-forge::anndata=0.14.0
+  - conda-forge::numpy=2.4.6
+  - conda-forge::pandas=3.0.6
+  - conda-forge::pip=26.3.1
+  - conda-forge::python-igraph=1.0.0
+  - conda-forge::python=3.13.18
+  - conda-forge::scanpy=1.12.5
+  - conda-forge::scipy=1.17.1
+  - pip:
+      - rapids-singlecell-cu12==0.18.1

@@ -1,0 +1,188 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_qc"
+description: |
+  The quality of the cells of one sample, and which of them are kept. The module reads the object of
+  `sc/samples` and writes tables, never an object: `keep` of the cell table is how the filter
+  reaches later steps.
+
+  `<prefix>.qc.tsv.gz`: one row per called cell, in the order of the object. Empty fields are null,
+  Booleans are `true` and `false`.
+  - `cell_id`, `barcode`, `sample`, `capture_id`, `pool_id`.
+  - Metrics on `layers["raw_counts"]`: `n_counts`, `log1p_n_counts`, `n_genes`, `log1p_n_genes`,
+    and percentages of the counts of the cell: `pct_counts_mito`, `pct_counts_ribo`,
+    `pct_counts_hb`, `pct_counts_malat1` (null when the flag of `var` is null, as for a species
+    without gene-name rules), `pct_counts_intronic`, and `pct_counts_exogenous` (null when no gene is
+    exogenous). A cell without counts has no percentage.
+  - `n_counts_denoised`: the total of `layers["denoised_counts"]`, null without that layer.
+  - `S_score`, `G2M_score` and `phase` from scanpy's `score_genes_cell_cycle` on log-normalised
+    counts, with the cell-cycle genes of the image for the species that the object has. scanpy's rule
+    asks every expression bin for as many control genes as the shorter of the two lists has genes,
+    and takes what a bin has when it holds fewer.
+    The three columns are null, with the warning `cell_cycle_not_scored:<reason>`, for a species
+    without lists (`species_other`), when one list has no gene in the object (`no_s_genes`,
+    `no_g2m_genes`), and when there is no control gene (`too_few_control_genes`): a bin with a
+    listed gene holds no gene outside the lists, or scanpy draws none, as can happen in a small
+    panel with one or two listed genes. `cell_cycle` of the summary has the number asked for
+    (`control_genes_per_bin`) and the fewest genes outside the lists in such a bin
+    (`fewest_genes_in_a_bin`).
+  - One flag per gate, true for a cell that fails it: `fails_ambient_emptied`, `fails_low_counts`,
+    `fails_high_counts`, `fails_low_genes`, `fails_high_genes`, `fails_high_mito`,
+    `fails_high_ribo`, `fails_high_hb`; `qc_pass` (no gate failed) and `qc_fail_reasons` (the names of the
+    failed gates, comma-separated).
+  - The doublet columns of the object, and `keep`: `qc_pass`, and with `--doublet_action filter` not
+    `doublet_consensus`.
+
+  Intronic share: `unspliced / (spliced + unspliced)` over all genes when the object has these
+  layers (`intronic_from` of the summary is `splice_layers`); else, with STARsolo's exonic counts,
+  the sum over genes of `raw_counts - exonic_counts`, not below 0 for a gene, over the counts of the
+  cell (`exonic_counts`); else null (`none`).
+
+  Gates. Medians and MADs are taken over all called cells of the sample, before any gate and
+  whatever the doublet callers say. A MAD is the plain median of the absolute deviations, without the
+  factor 1.4826. Counts and genes have a bound on both sides, `median -/+ --qc_nmads * MAD` of their
+  `log1p`; the mitochondrial percentage has the upper one. A cell must be inside the MAD bound and
+  inside the hard limit; a cell on a limit passes. When a MAD is 0 (more than half of the cells have
+  the same value), it gives no bound and the hard limit stands alone, with the warning
+  `mad_is_zero:<metric>`. A called cell without any count in `denoised_counts` fails
+  `ambient_emptied`.
+
+  Hard limits by `--assay_type`, each replaced by its option when that is given:
+
+  | Option | `scrna` | `snrna` |
+  |---|---|---|
+  | `--qc_min_counts` | 500 | 500 |
+  | `--qc_min_genes` | 200 | 200 |
+  | `--qc_max_mito` | 20 | 2 |
+  | `--qc_max_ribo` | none | 2 |
+  | `--qc_max_hb` | 5 | 2 |
+
+  `<prefix>.qc_summary.json`: `sample`; `status` (`ok`, or `dropped` with `status_reason`
+  `too_few_cells` when fewer than `--min_cells_per_sample` cells are kept; the task ends with status 0
+  either way); `seed`, `device` and the options that matter; `cells` (`called`, `ambient_emptied`,
+  `qc_pass`, `consensus_doublets`, `consensus_doublets_passing_qc`, `kept`); `attrition` (the cells
+  left after each gate in turn and after the doublets); `medians` of the called and the kept cells;
+  `qc_nmads`, `mad_constant`, `median_and_mad`; `thresholds` (per gate `metric`, `side`, `hard`,
+  `hard_from` (`preset` or `option`), `mad` (the MAD bound in the unit of the metric), `applied`,
+  `applied_from` (`preset`, `option` or `mad`) and `cells_failing`); `intronic_from`; `cell_cycle`;
+  `embedding`; `captures` (per capture what the ambient step and the doublet callers said: method,
+  skip reason, fraction removed; per caller whether it ran, its calls and call rate, beside the
+  expected rate, the third caller and SOLO's floor); and `warnings`, those of the ambient and doublet
+  steps first.
+
+  `<prefix>.embedding.tsv.gz`: `cell_id`, `leiden`, `UMAP_1`, `UMAP_2`, `PC_1` to `PC_10`, one row
+  per called cell, kept or not: a preliminary view of the sample to lay the gates over, made of
+  the raw counts of the most variable genes. Exogenous genes (`var["is_exogenous"]`) are left out of
+  it and of the markers, so that a transgene makes no cluster of its own;
+  `--exclude_exogenous_hvg false` puts them back. They count in every metric either way. A sample of
+  fewer than 30 cells, or of fewer than 2 genes for the embedding, has no coordinates (warning
+  `embedding_not_computed:too_few_cells` or `:too_few_genes`). `<prefix>.markers.tsv`: the genes with the
+  highest Wilcoxon score per cluster (`cluster`, `rank`, `gene_id`, `gene_symbol`, `score`,
+  `log2_fold_change`, `pval`, `pval_adj`, `pct_in`, `pct_out`).
+
+  A sample without called cells gives the tables with their header, nothing computed, `dropped` with
+  `too_few_cells` and the warning `no_called_cells`, and status 0.
+
+  GPU: the module has the label `process_gpu` beside its size label. It runs on the CPU, with no
+  device visible, exactly when the text of `task.ext.use_gpu` is `false`; otherwise it stops at once
+  with a sentence when no GPU is visible, and computes the embedding and the clusters with
+  rapids-singlecell. Metrics, scores and gates are computed on the CPU in both cases and are the
+  same; coordinates, clusters and markers differ between the two. The configuration that turns the
+  GPU on also gives the container access to it (`--gpus all` for Docker, `--nv` for Apptainer).
+
+  Other options (`ext.args`): `--qc_nmads` (5), `--doublet_action` (`filter` or `flag`),
+  `--min_cells_per_sample` (50), `--seed` (42), and for the embedding
+  `--exclude_exogenous_hvg` (`true`), `--embedding_genes` (2000),
+  `--embedding_pcs` (30), `--embedding_neighbors` (15), `--embedding_resolution` (1),
+  `--markers_per_cluster` (10).
+keywords:
+  - single-cell
+  - scrna-seq
+  - quality control
+  - filtering
+  - cell cycle
+  - h5ad
+tools:
+  - "scanpy":
+      description: "Single-cell analysis in Python"
+      homepage: "https://scanpy.readthedocs.io"
+      documentation: "https://scanpy.readthedocs.io"
+      tool_dev_url: "https://github.com/scverse/scanpy"
+      doi: "10.1186/s13059-017-1382-0"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+  - "rapids-singlecell":
+      description: "GPU-accelerated single-cell analysis with the interface of scanpy"
+      homepage: "https://rapids-singlecell.readthedocs.io"
+      documentation: "https://rapids-singlecell.readthedocs.io"
+      tool_dev_url: "https://github.com/scverse/rapids_singlecell"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with sample information, e.g. `[ id:'PRJ043_S01' ]`; the script reads
+          `meta.id` only, which is the sample of the object
+    - sample:
+        type: file
+        description: The object of `sc/samples`
+        pattern: "*.sample.h5ad"
+output:
+  cells:
+    - - meta:
+          type: map
+          description: Groovy Map with sample information
+      - "${prefix}.qc.tsv.gz":
+          type: file
+          description: Metrics, gate flags, doublet columns and `keep` of every called cell
+          pattern: "*.qc.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+            - edam: http://edamontology.org/format_3989 # GZIP format
+  summary:
+    - - meta:
+          type: map
+          description: Groovy Map with sample information
+      - "${prefix}.qc_summary.json":
+          type: file
+          description: Status, attrition, medians, thresholds, facts of the captures and warnings
+          pattern: "*.qc_summary.json"
+          ontologies:
+            - edam: http://edamontology.org/format_3464 # JSON
+  embedding:
+    - - meta:
+          type: map
+          description: Groovy Map with sample information
+      - "${prefix}.embedding.tsv.gz":
+          type: file
+          description: Preliminary cluster, UMAP and principal components of every called cell
+          pattern: "*.embedding.tsv.gz"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+            - edam: http://edamontology.org/format_3989 # GZIP format
+  markers:
+    - - meta:
+          type: map
+          description: Groovy Map with sample information
+      - "${prefix}.markers.tsv":
+          type: file
+          description: The top genes of each preliminary cluster
+          pattern: "*.markers.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

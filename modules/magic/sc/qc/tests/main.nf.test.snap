@@ -1,0 +1,666 @@
+{
+    "no called cells - tables with their header, dropped, status 0": {
+        "content": [
+            [
+                "cell_id",
+                "barcode",
+                "sample",
+                "capture_id",
+                "pool_id",
+                "n_counts",
+                "log1p_n_counts",
+                "n_genes",
+                "log1p_n_genes",
+                "pct_counts_mito",
+                "pct_counts_ribo",
+                "pct_counts_hb",
+                "pct_counts_malat1",
+                "pct_counts_intronic",
+                "pct_counts_exogenous",
+                "n_counts_denoised",
+                "S_score",
+                "G2M_score",
+                "phase",
+                "fails_ambient_emptied",
+                "fails_low_counts",
+                "fails_high_counts",
+                "fails_low_genes",
+                "fails_high_genes",
+                "fails_high_mito",
+                "fails_high_ribo",
+                "fails_high_hb",
+                "qc_pass",
+                "qc_fail_reasons",
+                "scdblfinder_score",
+                "scdblfinder_call",
+                "doubletdetection_score",
+                "doubletdetection_call",
+                "solo_or_scrublet_score",
+                "solo_or_scrublet_call",
+                "third_caller",
+                "doublet_votes",
+                "doublet_consensus",
+                "keep"
+            ],
+            {
+                "sample": "PRJ042_S35",
+                "status": "dropped",
+                "status_reason": "too_few_cells",
+                "seed": 42,
+                "device": "cpu",
+                "species": "human",
+                "assay_type": "scrna",
+                "doublet_action": "filter",
+                "min_cells_per_sample": 50,
+                "counts_layer_for_de": "denoised_counts",
+                "denoised_counts_from": "cellbender",
+                "cells": {
+                    "called": 0,
+                    "ambient_emptied": 0,
+                    "qc_pass": 0,
+                    "consensus_doublets": 0,
+                    "consensus_doublets_passing_qc": 0,
+                    "kept": 0
+                },
+                "attrition": [
+                    {
+                        "step": "called_cells",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "ambient_emptied",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "low_counts",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_counts",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "low_genes",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_genes",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_mito",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_ribo",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_hb",
+                        "cells": 0,
+                        "removed": 0
+                    },
+                    {
+                        "step": "doublet_consensus",
+                        "cells": 0,
+                        "removed": 0
+                    }
+                ],
+                "medians": {
+                    "called": {
+                        "n_counts": null,
+                        "n_genes": null,
+                        "pct_counts_mito": null,
+                        "pct_counts_ribo": null,
+                        "pct_counts_hb": null,
+                        "pct_counts_malat1": null,
+                        "pct_counts_intronic": null,
+                        "pct_counts_exogenous": null,
+                        "n_counts_denoised": null,
+                        "S_score": null,
+                        "G2M_score": null
+                    },
+                    "kept": {
+                        "n_counts": null,
+                        "n_genes": null,
+                        "pct_counts_mito": null,
+                        "pct_counts_ribo": null,
+                        "pct_counts_hb": null,
+                        "pct_counts_malat1": null,
+                        "pct_counts_intronic": null,
+                        "pct_counts_exogenous": null,
+                        "n_counts_denoised": null,
+                        "S_score": null,
+                        "G2M_score": null
+                    }
+                },
+                "qc_nmads": 5.0,
+                "mad_constant": 1.0,
+                "median_and_mad": {
+                    "log1p_n_counts": {
+                        "median": null,
+                        "mad": null
+                    },
+                    "log1p_n_genes": {
+                        "median": null,
+                        "mad": null
+                    },
+                    "pct_counts_mito": {
+                        "median": null,
+                        "mad": null
+                    }
+                },
+                "thresholds": {
+                    "low_counts": {
+                        "metric": "n_counts",
+                        "side": "lower",
+                        "hard": 500,
+                        "hard_from": "preset",
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "high_counts": {
+                        "metric": "n_counts",
+                        "side": "upper",
+                        "hard": null,
+                        "hard_from": null,
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "low_genes": {
+                        "metric": "n_genes",
+                        "side": "lower",
+                        "hard": 200,
+                        "hard_from": "preset",
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "high_genes": {
+                        "metric": "n_genes",
+                        "side": "upper",
+                        "hard": null,
+                        "hard_from": null,
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "high_mito": {
+                        "metric": "pct_counts_mito",
+                        "side": "upper",
+                        "hard": 20.0,
+                        "hard_from": "preset",
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "high_ribo": {
+                        "metric": "pct_counts_ribo",
+                        "side": "upper",
+                        "hard": null,
+                        "hard_from": null,
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "high_hb": {
+                        "metric": "pct_counts_hb",
+                        "side": "upper",
+                        "hard": 5.0,
+                        "hard_from": "preset",
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    }
+                },
+                "intronic_from": "splice_layers",
+                "cell_cycle": {
+                    "scored": false,
+                    "s_genes_found": 0,
+                    "g2m_genes_found": 0,
+                    "control_genes_per_bin": null,
+                    "fewest_genes_in_a_bin": null,
+                    "phases": null
+                },
+                "embedding": {
+                    "computed": false,
+                    "genes": null,
+                    "pcs": null,
+                    "neighbors": null,
+                    "resolution": 1.0,
+                    "clusters": null,
+                    "exogenous_excluded": true,
+                    "exogenous_features_left_out": 0
+                },
+                "captures": [
+                    {
+                        "capture_id": "PRJ042_S35",
+                        "pool_id": null,
+                        "called_cells": 0,
+                        "ambient": {
+                            "method": "cellbender",
+                            "skipped": true,
+                            "skip_reason": "no_called_cells",
+                            "is_integer": true,
+                            "counts_before": 0.0,
+                            "counts_after": 0.0,
+                            "fraction_removed": null,
+                            "fraction_removed_per_cell": null,
+                            "warnings": [
+                                "no_called_cells"
+                            ]
+                        },
+                        "doublets": {
+                            "cells": 0,
+                            "third_caller": "scrublet",
+                            "solo_min_cells": 1000,
+                            "device": "cpu",
+                            "expected_rate": null,
+                            "callers": {
+                                "scdblfinder": {
+                                    "ran": false,
+                                    "skip_reason": "no_called_cells",
+                                    "doublets": null,
+                                    "doublet_rate": null,
+                                    "cells_not_scored": 0
+                                },
+                                "doubletdetection": {
+                                    "ran": false,
+                                    "skip_reason": "no_called_cells",
+                                    "doublets": null,
+                                    "doublet_rate": null,
+                                    "cells_not_scored": 0
+                                },
+                                "scrublet": {
+                                    "ran": false,
+                                    "skip_reason": "no_called_cells",
+                                    "doublets": null,
+                                    "doublet_rate": null,
+                                    "cells_not_scored": 0
+                                }
+                            },
+                            "callers_that_ran": null,
+                            "consensus_doublets": null,
+                            "consensus_rate": null,
+                            "warnings": [
+                                "no_called_cells"
+                            ]
+                        }
+                    }
+                ],
+                "warnings": [
+                    "no_called_cells"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-29T01:04:48.979200026",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "pbmc_tiny - metrics, gates and doublets, from the capture to the kept cells": {
+        "content": [
+            [
+                "cell_id",
+                "barcode",
+                "sample",
+                "capture_id",
+                "pool_id",
+                "n_counts",
+                "log1p_n_counts",
+                "n_genes",
+                "log1p_n_genes",
+                "pct_counts_mito",
+                "pct_counts_ribo",
+                "pct_counts_hb",
+                "pct_counts_malat1",
+                "pct_counts_intronic",
+                "pct_counts_exogenous",
+                "n_counts_denoised",
+                "S_score",
+                "G2M_score",
+                "phase",
+                "fails_ambient_emptied",
+                "fails_low_counts",
+                "fails_high_counts",
+                "fails_low_genes",
+                "fails_high_genes",
+                "fails_high_mito",
+                "fails_high_ribo",
+                "fails_high_hb",
+                "qc_pass",
+                "qc_fail_reasons",
+                "scdblfinder_score",
+                "scdblfinder_call",
+                "doubletdetection_score",
+                "doubletdetection_call",
+                "solo_or_scrublet_score",
+                "solo_or_scrublet_call",
+                "third_caller",
+                "doublet_votes",
+                "doublet_consensus",
+                "keep"
+            ],
+            [
+                "cell_id",
+                "leiden",
+                "UMAP_1",
+                "UMAP_2",
+                "PC_1",
+                "PC_2",
+                "PC_3",
+                "PC_4",
+                "PC_5",
+                "PC_6",
+                "PC_7",
+                "PC_8",
+                "PC_9",
+                "PC_10"
+            ],
+            [
+                "cluster",
+                "rank",
+                "gene_id",
+                "gene_symbol",
+                "score",
+                "log2_fold_change",
+                "pval",
+                "pval_adj",
+                "pct_in",
+                "pct_out"
+            ],
+            {
+                "cells": {
+                    "called": 200,
+                    "ambient_emptied": 0,
+                    "qc_pass": 189,
+                    "consensus_doublets": 24,
+                    "consensus_doublets_passing_qc": 22,
+                    "kept": 167
+                },
+                "attrition": [
+                    {
+                        "step": "called_cells",
+                        "cells": 200,
+                        "removed": 0
+                    },
+                    {
+                        "step": "ambient_emptied",
+                        "cells": 200,
+                        "removed": 0
+                    },
+                    {
+                        "step": "low_counts",
+                        "cells": 199,
+                        "removed": 1
+                    },
+                    {
+                        "step": "high_counts",
+                        "cells": 198,
+                        "removed": 1
+                    },
+                    {
+                        "step": "low_genes",
+                        "cells": 196,
+                        "removed": 2
+                    },
+                    {
+                        "step": "high_genes",
+                        "cells": 196,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_mito",
+                        "cells": 189,
+                        "removed": 7
+                    },
+                    {
+                        "step": "high_ribo",
+                        "cells": 189,
+                        "removed": 0
+                    },
+                    {
+                        "step": "high_hb",
+                        "cells": 189,
+                        "removed": 0
+                    },
+                    {
+                        "step": "doublet_consensus",
+                        "cells": 167,
+                        "removed": 22
+                    }
+                ],
+                "median_and_mad": {
+                    "log1p_n_counts": {
+                        "median": 5.991461,
+                        "mad": 0.225145
+                    },
+                    "log1p_n_genes": {
+                        "median": 3.555348,
+                        "mad": 0.05884
+                    },
+                    "pct_counts_mito": {
+                        "median": 21.991501,
+                        "mad": 5.1701725
+                    }
+                },
+                "thresholds": {
+                    "low_counts": {
+                        "metric": "n_counts",
+                        "side": "lower",
+                        "hard": 100,
+                        "hard_from": "option",
+                        "mad": 128.766412,
+                        "applied": 128.766412,
+                        "applied_from": "mad",
+                        "cells_failing": 1
+                    },
+                    "high_counts": {
+                        "metric": "n_counts",
+                        "side": "upper",
+                        "hard": null,
+                        "hard_from": null,
+                        "mad": 1231.975953,
+                        "applied": 1231.975953,
+                        "applied_from": "mad",
+                        "cells_failing": 1
+                    },
+                    "low_genes": {
+                        "metric": "n_genes",
+                        "side": "lower",
+                        "hard": 20,
+                        "hard_from": "option",
+                        "mad": 25.079459,
+                        "applied": 25.079459,
+                        "applied_from": "mad",
+                        "cells_failing": 2
+                    },
+                    "high_genes": {
+                        "metric": "n_genes",
+                        "side": "upper",
+                        "hard": null,
+                        "hard_from": null,
+                        "mad": 45.971827,
+                        "applied": 45.971827,
+                        "applied_from": "mad",
+                        "cells_failing": 0
+                    },
+                    "high_mito": {
+                        "metric": "pct_counts_mito",
+                        "side": "upper",
+                        "hard": 40.0,
+                        "hard_from": "option",
+                        "mad": 47.842363,
+                        "applied": 40.0,
+                        "applied_from": "option",
+                        "cells_failing": 7
+                    },
+                    "high_ribo": {
+                        "metric": "pct_counts_ribo",
+                        "side": "upper",
+                        "hard": null,
+                        "hard_from": null,
+                        "mad": null,
+                        "applied": null,
+                        "applied_from": null,
+                        "cells_failing": 0
+                    },
+                    "high_hb": {
+                        "metric": "pct_counts_hb",
+                        "side": "upper",
+                        "hard": 5.0,
+                        "hard_from": "preset",
+                        "mad": null,
+                        "applied": 5.0,
+                        "applied_from": "preset",
+                        "cells_failing": 0
+                    }
+                },
+                "intronic_from": "splice_layers",
+                "seed": 42,
+                "warnings": [
+                    "scdblfinder_failed",
+                    "solo_low_cells_fallback_scrublet",
+                    "cells_not_scored:doubletdetection"
+                ]
+            },
+            [
+                "sample",
+                "status",
+                "status_reason",
+                "seed",
+                "device",
+                "species",
+                "assay_type",
+                "doublet_action",
+                "min_cells_per_sample",
+                "counts_layer_for_de",
+                "denoised_counts_from",
+                "cells",
+                "attrition",
+                "medians",
+                "qc_nmads",
+                "mad_constant",
+                "median_and_mad",
+                "thresholds",
+                "intronic_from",
+                "cell_cycle",
+                "embedding",
+                "captures",
+                "warnings"
+            ],
+            [
+                "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c",
+                "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c",
+                "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c",
+                "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c",
+                "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c",
+                "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c"
+            ]
+        ],
+        "timestamp": "2026-12-29T15:24:43.378489905",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    },
+    "stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.qc.tsv.gz:md5,68b329da9893e34099c7d8ad5cb9c940"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.qc_summary.json:md5,eb6e68db1df7e802bf20d60c83926384"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.embedding.tsv.gz:md5,68b329da9893e34099c7d8ad5cb9c940"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.markers.tsv:md5,42ae4c72ae5f96a29c7ee8b6dfacda18"
+                    ]
+                ],
+                "4": [
+                    "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c"
+                ],
+                "cells": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.qc.tsv.gz:md5,68b329da9893e34099c7d8ad5cb9c940"
+                    ]
+                ],
+                "embedding": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.embedding.tsv.gz:md5,68b329da9893e34099c7d8ad5cb9c940"
+                    ]
+                ],
+                "markers": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.markers.tsv:md5,42ae4c72ae5f96a29c7ee8b6dfacda18"
+                    ]
+                ],
+                "summary": [
+                    [
+                        {
+                            "id": "PRJ042_S86"
+                        },
+                        "PRJ042_S86.qc_summary.json:md5,eb6e68db1df7e802bf20d60c83926384"
+                    ]
+                ],
+                "versions": [
+                    "versions.yml:md5,a948ef758d111d3d98ea1fb7f7d6e80c"
+                ]
+            }
+        ],
+        "timestamp": "2026-12-29T01:08:02.787906434",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.5"
+        }
+    }
+}

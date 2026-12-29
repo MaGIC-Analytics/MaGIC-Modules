@@ -1,0 +1,200 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sc_qcbundle"
+description: |
+  The quality control and the doublet calls of all samples of an analysis in one bundle,
+  `<prefix>.qc_doublets/`, with a `manifest.json` in schema 1.2 (module `qc_doublets`). It reads
+  the tables and summaries of `sc/qc`, the summaries of the ambient step and of `sc/doubletvote`, and
+  the `metrics.json` of `sc/ingest`; no count matrix is read or written.
+
+  `tables/<prefix>.<kind>.tsv` (empty for null, `true` and `false` for Booleans):
+  - `samples`: a row per sample with its status, the cells called, passing the gates and kept, the
+    doublets, medians of the kept cells and `panels_drawn` (whether the figures with a panel per
+    sample show it).
+  - `attrition` (cells left after each gate in turn, and after the doublets), `thresholds` (a row per sample
+    and gate: hard limit and its origin, MAD bound, limit applied, cells failing), `medians` (of the
+    called and of the kept cells).
+  - `metric_quantiles` and `clusters` (cells of each preliminary cluster: failed, doublets, kept): what
+    the interactive figures of a page need, per sample or cluster and never per cell.
+  - `dropped_samples`: `sample`, `stage` (`qc`), `reason`, the cells called, passing and kept,
+    the minimum, and the step that removed most cells. Only its header when no sample is dropped.
+  - `ambient`: a row per capture with the method, `skipped`, `skip_reason`, and the counts removed.
+  - `doublets`: a row per capture and caller, and one for the consensus (`caller` is `consensus`):
+    whether it ran, its calls and call rate beside the expected rate.
+  - `captures` and `capture_metrics`: the counts of each capture, and the figures its aligner and cell
+    calling report under their own names, one per row.
+  - `markers`: the marker genes of the preliminary clusters, when `sc/qc`'s tables of them are given.
+
+  `plots/<prefix>.<kind>.png` and `.pdf`, drawn by the figure code in the light style: `attrition`,
+  `gates`, `metric_violins`, `counts_genes`, `embedding_state`, `embedding_clusters`, `clusters`,
+  `ambient`, `doublet_scores`, `doublet_rates`. Figures of cells are left out when no sample has one.
+
+  `data/<prefix>.checkpoint.h5ad`: the notebook checkpoint, `obs` and `obsm` without a matrix,
+  gzip-compressed. `obs`, indexed by `cell_id`, holds every called cell of every sample with the columns
+  of the cell table and `leiden`; repeated texts are categorical, and `qc_fail_reasons` is empty text,
+  not a missing value, for a cell that passes. `obsm` has `X_umap` and `X_pca` (10 components) for
+  every cell, NaN where a sample has no embedding. Each sample's embedding and clusters are its own.
+  `in_plot_subsample` is true for the cells the per-cell figures draw: all of them up to
+  the limit of the conventions file, and above it that many, drawn with the seed from each sample in
+  proportion to its cells.
+
+  Limits and looks come from the conventions file: `figures.static_dpi` (150),
+  `figures.embedding.max_points` (200000, the cells drawn) and `figures.embedding.max_samples` (12, the
+  samples with a panel of their own, the first ones by name); the values in brackets apply without the
+  file or the key.
+
+  Status `ok`, or `skipped` with `too_few_cells` when every sample is dropped. The tables, the
+  figures and the checkpoint are written in that case too: they describe the called cells and say why
+  none was kept.
+
+  `warnings` holds the codes of every step with the capture or the sample they are about
+  (`cellbender_failed:<capture>`, `cells_not_scored:<capture>:<tool>`, `mad_is_zero:<sample>:<metric>`),
+  and its own: `sample_dropped:<sample>:<reason>`, `ambient_not_run:<capture>:<reason>` (a skipped ambient
+  step whose own warnings do not say so), `ambient_not_recorded:<capture>` (no ambient summary),
+  `plot_subsample` and `sample_panels_capped`.
+
+  A capture is without ambient removal when its summary says `"skipped": true`, whoever wrote it. All
+  figures of its removal are then null, and never 0; a figure that is null and one the file lacks
+  are the same.
+
+  The task fails when the files do not belong together: a sample without its cell table or embedding,
+  tables and summary that count other cells, or a capture of a sample without its `metrics.json`, or without
+  the ambient or doublet summary that `sc/qc` has seen.
+
+  Option (`ext.args`): `--seed` (42; the subsample, and the order in which cells are drawn). The same
+  inputs and seed give the same files, figures and checkpoint included.
+keywords:
+  - single-cell
+  - scrna-seq
+  - quality control
+  - doublets
+  - report
+  - h5ad
+tools:
+  - "matplotlib":
+      description: "Static figures in Python"
+      homepage: "https://matplotlib.org"
+      documentation: "https://matplotlib.org/stable/"
+      tool_dev_url: "https://github.com/matplotlib/matplotlib"
+      doi: "10.1109/MCSE.2007.55"
+      licence: ["PSF"]
+      identifier: ""
+  - "anndata":
+      description: "Annotated data matrices in memory and on disk"
+      homepage: "https://anndata.readthedocs.io"
+      documentation: "https://anndata.readthedocs.io"
+      tool_dev_url: "https://github.com/scverse/anndata"
+      doi: "10.21105/joss.04371"
+      licence: ["BSD-3-Clause"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map with analysis information, e.g. `[ id:'PRJ043' ]`; the script reads `meta.id`
+          only, the analysis ID
+    - cells:
+        type: file
+        description: The cell tables of `sc/qc`, one per sample, under the names it gives them
+        pattern: "*.qc.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+          - edam: http://edamontology.org/format_3989 # GZIP format
+    - qc_summaries:
+        type: file
+        description: The summaries of `sc/qc`, one per sample; they say which samples there are
+        pattern: "*.qc_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+    - embeddings:
+        type: file
+        description: The embedding tables of `sc/qc`, one per sample
+        pattern: "*.embedding.tsv.gz"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+          - edam: http://edamontology.org/format_3989 # GZIP format
+    - markers:
+        type: file
+        description: "The marker tables of `sc/qc`, one per sample, or none at all (`[]`)"
+        pattern: "*.markers.tsv"
+        ontologies:
+          - edam: http://edamontology.org/format_3475 # TSV
+    - doublet_summaries:
+        type: file
+        description: The summaries of `sc/doubletvote`, one per capture that has one (`[]` for none)
+        pattern: "*.doublet_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+    - ambient_summaries:
+        type: file
+        description: |
+          The ambient summaries, one per capture that has one (`[]` for none): of `sc/cellbender`,
+          `sc/soupx` or `sc/decontx`, or the short one of a capture without an ambient step, as
+          `sc/samples` describes it
+        pattern: "*.ambient_summary.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+    - capture_metrics:
+        type: file
+        description: The `metrics.json` of `sc/ingest`, one per capture
+        pattern: "*.metrics.json"
+        ontologies:
+          - edam: http://edamontology.org/format_3464 # JSON
+  - figure_code:
+      type: file
+      description: |
+        The figure functions, `assets/magic_sc_qc_plots.py` of this module. A notebook that redraws the
+        figures takes the same file
+      pattern: "*.py"
+      ontologies:
+        - edam: http://edamontology.org/format_3996 # Python script
+  - conventions:
+      type: file
+      description: "Optional (`[]`): a conventions file (YAML) whose `figures` block holds the limits above"
+      pattern: "*.{yml,yaml}"
+      ontologies:
+        - edam: http://edamontology.org/format_3750 # YAML
+output:
+  bundle:
+    - - meta:
+          type: map
+          description: Groovy Map with analysis information
+      - "${prefix}.qc_doublets":
+          type: directory
+          description: The bundle, with `manifest.json`, `tables/`, `plots/` and `data/`
+          pattern: "*.qc_doublets"
+  samples:
+    - - meta:
+          type: map
+          description: Groovy Map with analysis information
+      - "${prefix}.qc_samples.tsv":
+          type: file
+          description: The table `samples` of the bundle, one row per sample, for MultiQC
+          pattern: "*.qc_samples.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  dropped:
+    - - meta:
+          type: map
+          description: Groovy Map with analysis information
+      - "${prefix}.dropped_samples.tsv":
+          type: file
+          description: The table `dropped_samples` of the bundle; only its header when none is dropped
+          pattern: "*.dropped_samples.tsv"
+          ontologies:
+            - edam: http://edamontology.org/format_3475 # TSV
+  versions:
+    - versions.yml:
+        type: file
+        description: YAML file containing versions of tools used in the module
+        pattern: "versions.yml"
+        ontologies:
+          - edam: http://edamontology.org/format_3750 # YAML
+topics:
+  versions:
+    - versions.yml:
+        type: string
+        description: The name of the process
+authors:
+  - "@MaGIC-Analytics"
+maintainers:
+  - "@MaGIC-Analytics"

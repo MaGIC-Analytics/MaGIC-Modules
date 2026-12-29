@@ -1,0 +1,396 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+nextflow_process {
+
+    name "Test Process SC_QCBUNDLE"
+    script "../main.nf"
+    process "SC_QCBUNDLE"
+    config "./nextflow.config"
+
+    tag "modules"
+    tag "modules_magic"
+    tag "sc"
+    tag "sc/qcbundle"
+    tag "sc/qc"
+    tag "sc/samples"
+    tag "sc/ingest"
+    tag "sc/cellbender"
+    tag "sc/scdblfinder"
+    tag "sc/doubletspy"
+    tag "sc/doubletvote"
+    tag "samples/tests/make_carrier.nf"
+    tag "tests/make_tables.nf"
+
+    def IMAGE = 'ghcr.io/magic-analytics/magic-py-sc-core:1.0.0'
+    def repo  = System.getProperty('user.dir')
+    def tests = "${repo}/modules/magic/sc/qcbundle/tests"
+    def code  = "${repo}/modules/magic/sc/qcbundle/assets/magic_sc_qc_plots.py"
+
+    def json = { Object p -> new JsonSlurper().parse(new File(p.toString())) }
+    def failureText = { proc -> (proc.stdout + proc.stderr + [proc.errorReport ?: '']).join('\n') }
+    // the rows of a table as maps
+    def rows = { Object p ->
+        def lines = new File(p.toString()).readLines()
+        def names = lines[0].split('\t', -1) as List
+        lines.drop(1).collect { l -> [names, l.split('\t', -1) as List].transpose().collectEntries { k, v -> [(k): v] } }
+    }
+    def md5 = { Object p -> new File(p.toString()).bytes.md5() }
+    // the files of a bundle by their path in it
+    def filesOf = { Object bundle ->
+        def root = new File(bundle.toString())
+        def found = [:]
+        root.eachFileRecurse(groovy.io.FileType.FILES) { f -> found[root.toPath().relativize(f.toPath()).toString()] = f }
+        found.sort()
+    }
+    // the file of a table or of the checkpoint, found through the manifest
+    def fileOf = { Object bundle, String kind -> "${bundle}/" + MagicManifest.read(bundle).artifacts.find { a -> a.kind == kind && a.type != 'plot' }.path }
+    def table = { Object bundle, String kind -> rows(fileOf(bundle, kind)) }
+
+    // A script of the tests on files of a bundle, in the module's own image
+    def python = { Object bundle, List command ->
+        def user = ['id', '-u'].execute().text.trim() + ':' + ['id', '-g'].execute().text.trim()
+        def cmd = ['docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '-u', user, '-v', "${repo}:${repo}:ro", '-v', "${bundle}:${bundle}:ro",
+                   '--tmpfs', '/work:mode=1777', '-w', '/work', '-e', 'HOME=/work', '-e', 'NUMBA_CACHE_DIR=/work/numba', '-e', 'MPLCONFIGDIR=/work/mpl', '-e', 'CUPY_CACHE_DIR=/work/cupy',
+                   IMAGE, 'python', '-B', '-I'] + command
+        def proc = new ProcessBuilder(cmd.collect { c -> c.toString() }).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+        proc.outputStream.close()
+        def text = proc.inputStream.getText('UTF-8')
+        assert proc.waitFor() == 0 : "${command[0]} failed: ${text}"
+        new JsonSlurper().parseText(text)
+    }
+    def checkpoint = { Object bundle -> python(bundle, ["${tests}/inspect_checkpoint.py", fileOf(bundle, 'checkpoint')]) }
+    // what the checkpoint and the tables of a bundle count, which must be the same
+    def sameCounts = { Object bundle ->
+        def c = checkpoint(bundle)
+        def left = table(bundle, 'attrition').groupBy { r -> r.sample }.collectEntries { s, r -> [s, r.collectEntries { x -> [x.step, x.cells as int] }] }
+        def samples = table(bundle, 'samples').collectEntries { r -> [r.sample, r] }
+        c.per_sample.every { s, n ->
+            n.called == left[s].called_cells && n.qc_pass == left[s].high_hb && n.keep == left[s].doublet_consensus &&
+                n.called == (samples[s].cells_called as int) && n.keep == (samples[s].cells_kept as int) && n.doublet_consensus == (samples[s].consensus_doublets as int)
+        } && c.cells == samples.values().sum { r -> r.cells_called as int } && c.unique_cells
+    }
+
+    // SC_INGEST on captures of a Solo.out folder: [ meta map text, folder text ]
+    def ingest = { List captures ->
+        def items = captures.collect { c -> "[ ${c[0]}, file(${c[1]}, checkIfExists: true), [], [], [] ]" }.join(',\n')
+        """
+        input[0] = channel.of(
+            ${items}
+        )
+        input[1] = []
+        input[2] = []
+        input[3] = file("${repo}/modules/magic/sc/ingest/assets/feature_name_rules.tsv", checkIfExists: true)
+        """
+    }
+    def pbmc = { String sample -> "params.magic_testdata_base + '/scrnaseq/pbmc_tiny/expected/${sample}/Solo.out'" }
+    def noCells = "'${repo}/modules/magic/sc/ingest/tests/fixtures/no_called_cells/Solo.out'"
+
+    // SC_QCBUNDLE on the tables of MAKE_TABLES
+    def fromTables = { String conventions = '[]' ->
+        """
+        input[0] = MAKE_TABLES.out.tables.map { meta, cells, summaries, embeddings, metrics -> [ meta, cells, summaries, embeddings, [], [], [], metrics ] }
+        input[1] = file("${code}", checkIfExists: true)
+        input[2] = ${conventions}
+        """
+    }
+    // the files of a channel as one sorted list
+    def collected = { String ch -> "${ch}.map { meta, f -> f }.toSortedList { a, b -> a.name <=> b.name }" }
+    def makeTables = { String metas -> "input[0] = channel.of(${metas})\ninput[1] = file(\"${tests}/make_tables.py\", checkIfExists: true)" }
+
+    // ---------------------------------------------------------------------------------------
+
+    test("pbmc_tiny - captures with and without ambient removal, doublet calls and cells") {
+        setup {
+            // what a pipeline writes for a capture without an ambient step: these keys and no other
+            new File("${launchDir}/PRJ043_S02.ambient_summary.json").text = JsonOutput.toJson([capture_id: 'PRJ043_S02', method: 'none', skipped: true, skip_reason: 'no_raw_matrix', warnings: []])
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process {
+                    ingest([["[ id:'PRJ043_S01', carrier:'--empty 2' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ043_S02' ]", pbmc('PRJ043_S02')],
+                            ["[ id:'PRJ042_S41' ]", pbmc('PRJ043_S02')], ["[ id:'PRJ042_S42' ]", pbmc('PRJ043_S01')], ["[ id:'PRJ042_S35' ]", noCells]])
+                }
+            }
+            run("MAKE_CARRIER") {
+                script "../../samples/tests/make_carrier.nf"
+                process { "input[0] = SC_INGEST.out.filtered.filter { meta, f -> meta.id == 'PRJ043_S01' }\ninput[1] = file(\"${repo}/modules/magic/sc/samples/tests/make_carrier.py\", checkIfExists: true)" }
+            }
+            // skipped by the module itself, for its few cells and for having none
+            run("SC_CELLBENDER") {
+                script "../../cellbender/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.join(SC_INGEST.out.unfiltered, failOnMismatch: true).filter { meta, f, u -> meta.id in ['PRJ042_S41', 'PRJ042_S35'] }" }
+            }
+            run("SC_SCDBLFINDER") {
+                script "../../scdblfinder/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.filter { meta, f -> meta.id in ['PRJ043_S01', 'PRJ042_S35'] }.map { meta, f -> [ meta, f, [] ] }" }
+            }
+            run("SC_DOUBLETSPY") {
+                script "../../doubletspy/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.filter { meta, f -> meta.id in ['PRJ043_S01', 'PRJ042_S35'] }" }
+            }
+            run("SC_DOUBLETVOTE") {
+                script "../../doubletvote/main.nf"
+                process { "input[0] = SC_SCDBLFINDER.out.calls.join(SC_SCDBLFINDER.out.summary).join(SC_DOUBLETSPY.out.calls).join(SC_DOUBLETSPY.out.summary)" }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process {
+                    """
+                    written = channel.of([ 'PRJ043_S02', file("${launchDir}/PRJ043_S02.ambient_summary.json", checkIfExists: true) ])
+                    input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta.id, meta, f ] }
+                        .join(MAKE_CARRIER.out.denoised.mix(SC_CELLBENDER.out.denoised).map { meta, f -> [ meta.id, f ] }, remainder: true)
+                        .join(MAKE_CARRIER.out.summary.mix(SC_CELLBENDER.out.summary).map { meta, f -> [ meta.id, f ] }.mix(written), remainder: true)
+                        .join(SC_DOUBLETVOTE.out.doublets.map { meta, f -> [ meta.id, f ] }, remainder: true)
+                        .join(SC_DOUBLETVOTE.out.summary.map { meta, f -> [ meta.id, f ] }, remainder: true)
+                        .map { id, meta, f, d, a, t, s -> [ meta, [ [ sample:id, capture_id:id, pool_id:null ] ], f, [], d ?: [], a ?: [], t ?: [], s ?: [], [], [] ] }
+                    """
+                }
+            }
+            run("SC_QC") {
+                script "../../qc/main.nf"
+                process { "input[0] = SC_SAMPLES.out.sample" }
+            }
+        }
+        when {
+            process {
+                """
+                written = channel.of([ [:], file("${launchDir}/PRJ043_S02.ambient_summary.json", checkIfExists: true) ])
+                input[0] = channel.of([ id:'PRJ043' ])
+                    .concat(${['SC_QC.out.cells', 'SC_QC.out.summary', 'SC_QC.out.embedding', 'SC_QC.out.markers', 'SC_DOUBLETVOTE.out.summary',
+                               'MAKE_CARRIER.out.summary.mix(SC_CELLBENDER.out.summary, written)', 'SC_INGEST.out.metrics'].collect { ch -> collected(ch) }.join(', ')})
+                    .toList()
+                input[1] = file("${code}", checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            assert process.success
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def ambient = table(b, 'ambient').collectEntries { r -> [r.capture_id, r] }
+            def samples = table(b, 'samples').collectEntries { r -> [r.sample, r] }
+            def doublets = table(b, 'doublets').groupBy { r -> r.capture_id }
+            def removal = ['is_integer', 'counts_before', 'counts_after', 'fraction_removed', 'fraction_removed_min_cell', 'fraction_removed_median_cell', 'fraction_removed_max_cell']
+            def c = checkpoint(b)
+            def figures = python(b, ["${tests}/draw_figures.py", code, b])
+            assertAll(
+                // valid, every file listed and every listed file there
+                { assert MagicManifest.validate(b) == [] },
+                { assert m.artifacts*.path.sort() == filesOf(b).keySet().findAll { p -> p != 'manifest.json' } as List },
+                { assert m.status == 'ok' && m.status_reason == null && m.metrics.n_samples == 5 && m.metrics.n_samples_dropped == 1 && m.metrics.n_cells_called == 800 },
+                // a skipped ambient step is the same whoever wrote its summary: no figure, and never a 0
+                { assert ambient['PRJ043_S02'].with { r -> r.method == 'none' && r.skipped == 'true' && r.skip_reason == 'no_raw_matrix' } },
+                { assert ambient['PRJ042_S41'].with { r -> r.method == 'cellbender' && r.skipped == 'true' && r.skip_reason == 'too_few_called_cells' } },
+                { assert ['PRJ043_S02', 'PRJ042_S41', 'PRJ042_S35', 'PRJ042_S42'].every { id -> removal.every { k -> ambient[id][k] == '' } } },
+                { assert ambient['PRJ042_S42'].with { r -> r.method == '' && r.skipped == '' && r.skip_reason == '' } },
+                { assert ambient['PRJ043_S01'].with { r -> r.method == 'cellbender' && r.skipped == 'false' && r.fraction_removed == '0.1' && r.is_integer == 'true' } },
+                { assert ['ambient_not_run:PRJ043_S02:no_raw_matrix', 'too_few_called_cells:PRJ042_S41', 'ambient_not_recorded:PRJ042_S42', 'called_cells_emptied:PRJ043_S01'].every { w -> w in m.warnings } },
+                { assert !m.warnings.any { w -> w.startsWith('ambient_not_run:PRJ042_S41') } },
+                // the capture without cells and the one without doublet calls
+                { assert ['sample_dropped:PRJ042_S35:too_few_cells', 'no_called_cells:PRJ042_S35', 'doublets_not_called:PRJ042_S42', 'cells_not_scored:PRJ043_S01:doubletdetection'].every { w -> w in m.warnings } },
+                { assert m.warnings.toUnique().size() == m.warnings.size() },
+                { assert table(b, 'dropped_samples')*.sample == ['PRJ042_S35'] && table(b, 'dropped_samples')[0].with { r -> r.stage == 'qc' && r.reason == 'too_few_cells' && r.cells_called == '0' && r.largest_loss == '' } },
+                { assert doublets['PRJ043_S01']*.caller == ['scdblfinder', 'doubletdetection', 'scrublet', 'consensus'] && doublets['PRJ043_S01'].every { r -> r.ran == 'true' && r.expected_rate == '0.0016' && r.solo_min_cells == '1000' } },
+                { assert doublets['PRJ042_S42']*.caller == ['consensus'] && doublets['PRJ042_S42'][0].with { r -> r.ran == 'false' && r.doublet_rate == '' && r.skip_reason == 'doublets_not_called' } },
+                { assert samples['PRJ043_S01'].with { r -> r.ambient_emptied == '2' && r.cells_called == '200' && r.panels_drawn == 'true' } && samples['PRJ042_S35'].panels_drawn == 'false' },
+                { assert table(b, 'captures')*.capture_id == samples.keySet() as List && table(b, 'capture_metrics').find { r -> r.capture_id == 'PRJ043_S01' && r.figure == 'number_of_reads' }.value == '128061' },
+                { assert table(b, 'markers')*.sample.toSet() == samples.keySet() - 'PRJ042_S35' },
+                // the checkpoint: every called cell, no matrix, and the counts of the tables
+                { assert sameCounts(b) && c.cells == 800 && c.genes == 0 && !c.matrix && c.uncompressed == [] && c.index_name == 'cell_id' },
+                { assert ['sample', 'capture_id', 'pool_id', 'phase', 'qc_fail_reasons', 'scdblfinder_call', 'doubletdetection_call', 'solo_or_scrublet_call', 'third_caller', 'leiden'].every { k -> c.dtypes[k] == 'category' } },
+                { assert ['qc_pass', 'keep', 'doublet_consensus', 'in_plot_subsample', 'fails_high_mito'].every { k -> c.dtypes[k] == 'bool' } && c.dtypes.scdblfinder_score == 'float64' },
+                { assert c.marked == 800 && c.obsm == [X_umap: [800, 2], X_pca: [800, 10]] && c.per_sample.values().every { s -> s.with_coordinates == s.called } },
+                { assert c.uns == [analysis_id: 'PRJ043', seed: 42, object: 'qc_checkpoint', embedding: 'per sample, preliminary'] },
+                // the tables for other steps are those of the bundle
+                { assert md5(process.out.samples[0][1]) == md5(fileOf(b, 'samples')) && md5(process.out.dropped[0][1]) == md5(fileOf(b, 'dropped_samples')) },
+                // the figure code draws from the files of the bundle alone; a null stays a null
+                { assert figures.static == 10 && figures.cells == 800 && figures.interactive.keySet() == ['attrition', 'gates', 'doublet_rates', 'ambient', 'clusters', 'n_counts'] as Set },
+                { assert [figures.interactive.ambient[0].y, figures.interactive.ambient[0].x].transpose().collectEntries { k, v -> [k, v] } == [PRJ042_S35: null, PRJ042_S41: null, PRJ042_S42: null, PRJ043_S01: 10, PRJ043_S02: null] },
+                { assert figures.interactive.attrition.find { t -> t.name == 'kept' }.x*.toInteger() == samples.values()*.cells_kept*.toInteger() },
+                { assert snapshot(m.artifacts.collect { a -> [a.id, a.section, a.path] }, m.params, m.metrics, m.warnings, rows(fileOf(b, 'ambient')), rows(fileOf(b, 'attrition')), process.out.versions).match() }
+            )
+        }
+    }
+
+    test("more cells and samples than the limits - a seeded share of every sample is drawn, every cell is kept") {
+        setup {
+            new File("${launchDir}/conventions.yml").text = 'figures:\n  static_dpi: 72\n  embedding:\n    max_points: 301\n    max_samples: 2\n'
+            run("MAKE_TABLES") {
+                script "../tests/make_tables.nf"
+                process { makeTables("[ id:'PRJ042', run:0, make:'' ], [ id:'PRJ042', run:1, make:'' ], [ id:'PRJ042', run:2, args:'--seed 43', make:'' ]") }
+            }
+        }
+        when {
+            process { fromTables('file("${launchDir}/conventions.yml", checkIfExists: true)') }
+        }
+        then {
+            assert process.success
+            def b = process.out.bundle.collectEntries { meta, p -> [(meta.run): p] }
+            def f = b.collectEntries { run, p -> [run, filesOf(p).collectEntries { path, file -> [path, md5(file)] }] }
+            def c = b.collectEntries { run, p -> [run, checkpoint(p)] }
+            def m = MagicManifest.read(b[0])
+            assertAll(
+                { assert b.values().every { p -> MagicManifest.validate(p) == [] && sameCounts(p) } },
+                // 200, 400 and 400 cells: 60.2, 120.4 and 120.4 of 301, the place left over to the first of the largest remainders
+                { assert c[0].cells == 1000 && c[0].marked == 301 && c[0].per_sample.collectEntries { s, n -> [s, n.marked] } == [PRJ042_S101: 60, PRJ042_S102: 121, PRJ042_S103: 120] },
+                { assert c[0].per_sample.values()*.with_coordinates == [200, 400, 400] },
+                { assert table(b[0], 'samples')*.panels_drawn == ['true', 'true', 'false'] },
+                { assert m.warnings.containsAll(['plot_subsample:301 of 1000 cells', 'sample_panels_capped:2 of 3 samples']) && m.params.max_plot_cells == 301 && m.params.max_sample_panels == 2 },
+                { assert m.artifacts.find { a -> a.id == 'qc_doublets.embedding_state.png' }.caption.with { t -> t.contains('Drawn for the first 2 of 3 samples') && t.contains('301 of 1,000 cells') } },
+                // one seed gives the same files, figures and checkpoint included
+                { assert f[0] == f[1] && f[0].size() == 33 },
+                // another seed other cells, and the same numbers
+                { assert c[0].marked_sha256 != c[2].marked_sha256 && c[2].marked == 301 && MagicManifest.read(b[2]).params.seed == 43 },
+                { assert f[0].findAll { path, x -> path.startsWith('tables/') } == f[2].findAll { path, x -> path.startsWith('tables/') } }
+            )
+        }
+    }
+
+    test("a run on the limits - every cell and every sample is drawn") {
+        setup {
+            new File("${launchDir}/conventions.yml").text = 'figures:\n  embedding:\n    max_points: 1000\n    max_samples: 3\n'
+            run("MAKE_TABLES") {
+                script "../tests/make_tables.nf"
+                process { makeTables("[ id:'PRJ042', make:'' ]") }
+            }
+        }
+        when {
+            process { fromTables('file("${launchDir}/conventions.yml", checkIfExists: true)') }
+        }
+        then {
+            assert process.success
+            def b = process.out.bundle[0][1]
+            def c = checkpoint(b)
+            assertAll(
+                { assert c.cells == 1000 && c.marked == 1000 && table(b, 'samples').every { r -> r.panels_drawn == 'true' } },
+                { assert !MagicManifest.read(b).warnings.any { w -> w.startsWith('plot_subsample') || w.startsWith('sample_panels') } }
+            )
+        }
+    }
+
+    test("every sample dropped - skipped, with the tables that say why") {
+        setup {
+            run("MAKE_TABLES") {
+                script "../tests/make_tables.nf"
+                process { makeTables("[ id:'PRJ042', make:'--samples 2 --minimum 1000' ]") }
+            }
+        }
+        when {
+            process { fromTables() }
+        }
+        then {
+            assert process.success
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            def dropped = table(b, 'dropped_samples')
+            assertAll(
+                { assert MagicManifest.validate(b) == [] && m.status == 'skipped' && m.status_reason == 'too_few_cells' },
+                { assert ['attrition', 'thresholds', 'dropped_samples', 'medians', 'checkpoint'].every { k -> k in m.artifacts*.kind } },
+                { assert dropped*.sample == ['PRJ042_S101', 'PRJ042_S102'] && dropped.every { r -> r.reason == 'too_few_cells' && r.min_cells_per_sample == '1000' && r.largest_loss == 'high_mito' && (r.largest_loss_cells as int) > 0 } },
+                { assert table(b, 'attrition').size() == 20 && table(b, 'thresholds').size() == 16 && table(b, 'thresholds').find { r -> r.gate == 'high_mito' }.with { r -> r.applied == '12.0' || r.applied == '12' } },
+                { assert m.metrics.n_samples_kept == 0 && m.metrics.n_samples_dropped == 2 && m.warnings.count { w -> w.startsWith('sample_dropped:') } == 2 },
+                { assert sameCounts(b) && rows(process.out.dropped[0][1]) == dropped }
+            )
+        }
+    }
+
+    test("no called cell in any sample - skipped, tables and an empty checkpoint") {
+        setup {
+            run("SC_INGEST") {
+                script "../../ingest/main.nf"
+                process { ingest([["[ id:'PRJ042_S35' ]", noCells]]) }
+            }
+            run("SC_SAMPLES") {
+                script "../../samples/main.nf"
+                process { "input[0] = SC_INGEST.out.filtered.map { meta, f -> [ meta, [ [ sample:meta.id, capture_id:meta.id, pool_id:null ] ], f, [], [], [], [], [], [], [] ] }" }
+            }
+            run("SC_QC") {
+                script "../../qc/main.nf"
+                process { "input[0] = SC_SAMPLES.out.sample" }
+            }
+        }
+        when {
+            process {
+                """
+                input[0] = SC_QC.out.cells.join(SC_QC.out.summary).join(SC_QC.out.embedding).join(SC_QC.out.markers).join(SC_INGEST.out.metrics)
+                    .map { meta, c, s, e, k, m -> [ [ id:'PRJ042' ], c, s, e, k, [], [], m ] }
+                input[1] = file("${code}", checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            assert process.success
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert MagicManifest.validate(b) == [] && m.status == 'skipped' && m.status_reason == 'too_few_cells' },
+                { assert ['attrition', 'thresholds', 'dropped_samples'].every { k -> table(b, k).size() > 0 } && table(b, 'dropped_samples')[0].cells_called == '0' },
+                { assert !m.artifacts.any { a -> a.kind in ['metric_violins', 'embedding_state', 'doublet_scores'] } && checkpoint(b).cells == 0 }
+            )
+        }
+    }
+
+    // files that do not belong together: arguments of make_tables.py, change of the inputs, message
+    [
+        ["a cell table of another run", '', 'cells', 'the cell table and the QC summary of PRJ042_S101 do not count the same cells'],
+        ["an embedding of another run", '', 'embeddings', 'the cell table and the embedding of PRJ042_S101 do not list the same cells'],
+        ["a capture without its metrics", '', 'metrics', 'the metrics.json of the capture PRJ042_S103 is not given'],
+        ["a sample without its cell table", '', 'missing', '1 samples have no file among the cells, for example PRJ042_S103'],
+        ["an ambient summary lost on the way", '--ambient PRJ042_S102', 'none', 'the ambient summary of the capture PRJ042_S102 is not given']
+    ].each { name, make, change, message ->
+        test("${name} - the task fails".toString()) {
+            setup {
+                run("MAKE_TABLES") {
+                    script "../tests/make_tables.nf"
+                    process { makeTables("[ id:'PRJ042', make:'${make}' ], [ id:'other', make:'--cells 300' ]") }
+                }
+            }
+            when {
+                process {
+                    """
+                    input[0] = MAKE_TABLES.out.tables.toList().map { runs ->
+                        def (meta, cells, summaries, embeddings, metrics) = runs.find { r -> r[0].id == 'PRJ042' }
+                        def other = runs.find { r -> r[0].id == 'other' }
+                        def change = '${change}'
+                        [ meta, change == 'cells' ? other[1] : change == 'missing' ? cells.take(2) : cells, summaries, change == 'embeddings' ? other[3] : embeddings, [], [], [],
+                          change == 'metrics' ? metrics.take(2) : metrics ]
+                    }
+                    input[1] = file("${code}", checkIfExists: true)
+                    input[2] = []
+                    """
+                }
+            }
+            then {
+                assertAll(
+                    { assert process.failed && !failureText(process).contains('Traceback') },
+                    { assert failureText(process).contains('SC_QCBUNDLE: analysis PRJ042: ' + message) }
+                )
+            }
+        }
+    }
+
+    test("stub") {
+        options "-stub"
+        setup {
+            ['a.qc.tsv.gz', 'a.qc_summary.json', 'a.embedding.tsv.gz'].each { name -> new File("${launchDir}/${name}").text = '' }
+        }
+        when {
+            process {
+                """
+                input[0] = [ [ id:'PRJ042' ], file("${launchDir}/a.qc.tsv.gz", checkIfExists: true), file("${launchDir}/a.qc_summary.json", checkIfExists: true), file("${launchDir}/a.embedding.tsv.gz", checkIfExists: true), [], [], [], [] ]
+                input[1] = file("${code}", checkIfExists: true)
+                input[2] = []
+                """
+            }
+        }
+        then {
+            assert process.success
+            assertAll(
+                { assert MagicManifest.validate(process.out.bundle[0][1]) == [] },
+                { assert snapshot(process.out).match() }
+            )
+        }
+    }
+}
