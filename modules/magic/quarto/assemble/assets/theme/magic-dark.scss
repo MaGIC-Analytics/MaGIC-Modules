@@ -7,6 +7,9 @@ $magic-teal: #3ac1d0;
 $magic-pink: #e26e93;
 $primary: $magic-teal;
 $link-color: $magic-teal;
+// running text and what takes its color: headers of plain tables, labels, titles of callouts.
+// The gray of the base theme has a contrast of 3 to the page
+$body-color: #d5dbe1;
 $navbar-bg: $magic-navy;
 $navbar-fg: #ffffff;
 $navbar-hl: $magic-teal;
@@ -18,6 +21,8 @@ $font-family-sans-serif: "Yantramanav", system-ui, -apple-system, "Segoe UI", Ro
 h1, h2, h3, h4, .title { font-weight: 700; color: #eef2f5; }
 .magic-text { border-left: 4px solid $magic-teal; padding-left: 1em; }
 .magic-analysis-id { font-weight: 700; color: $magic-pink; }
+// the base rules give folded headings and the button of the page source a gray of their own
+details > summary, .code-tools-button { color: $body-color; }
 .code-fold summary { color: $magic-teal; }
 .magic-lockup {
   display: inline-block;

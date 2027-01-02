@@ -60,6 +60,11 @@ nextflow_process {
         new JsonSlurper().parseText(text)
     }
     def checkpoint = { Object bundle -> python(bundle, ["${tests}/inspect_checkpoint.py", fileOf(bundle, 'checkpoint')]) }
+    // the figures written in pages of samples, by kind
+    def paged = { Object bundle -> python(bundle, ["${tests}/inspect_pages.py", code, bundle]) }
+    def PAGED = ['metric_violins', 'counts_genes', 'embedding_state', 'embedding_clusters', 'clusters', 'doublet_scores']
+    def TITLES = [metric_violins: 'Quality metrics of the called cells', counts_genes: 'Genes against counts per cell', embedding_state: 'Preliminary UMAP: what the filter removes',
+                  embedding_clusters: 'Preliminary UMAP: clusters', clusters: 'Cells kept per preliminary cluster', doublet_scores: 'Doublet scores']
     // what the checkpoint and the tables of a bundle count, which must be the same
     def sameCounts = { Object bundle ->
         def c = checkpoint(bundle)
@@ -194,6 +199,7 @@ nextflow_process {
                 { assert doublets['PRJ043_S01']*.caller == ['scdblfinder', 'doubletdetection', 'scrublet', 'consensus'] && doublets['PRJ043_S01'].every { r -> r.ran == 'true' && r.expected_rate == '0.0016' && r.solo_min_cells == '1000' } },
                 { assert doublets['PRJ042_S42']*.caller == ['consensus'] && doublets['PRJ042_S42'][0].with { r -> r.ran == 'false' && r.doublet_rate == '' && r.skip_reason == 'doublets_not_called' } },
                 { assert samples['PRJ043_S01'].with { r -> r.ambient_emptied == '2' && r.cells_called == '200' && r.panels_drawn == 'true' } && samples['PRJ042_S35'].panels_drawn == 'false' },
+                { assert samples.collectEntries { s, r -> [s, r.panel_page] } == [PRJ042_S35: '', PRJ042_S41: '1', PRJ042_S42: '1', PRJ043_S01: '1', PRJ043_S02: '1'] },
                 { assert table(b, 'captures')*.capture_id == samples.keySet() as List && table(b, 'capture_metrics').find { r -> r.capture_id == 'PRJ043_S01' && r.figure == 'number_of_reads' }.value == '128061' },
                 { assert table(b, 'markers')*.sample.toSet() == samples.keySet() - 'PRJ042_S35' },
                 // the checkpoint: every called cell, no matrix, and the counts of the tables
@@ -207,13 +213,17 @@ nextflow_process {
                 // the figure code draws from the files of the bundle alone; a null stays a null
                 { assert figures.static == 10 && figures.cells == 800 && figures.interactive.keySet() == ['attrition', 'gates', 'doublet_rates', 'ambient', 'clusters', 'n_counts'] as Set },
                 { assert [figures.interactive.ambient[0].y, figures.interactive.ambient[0].x].transpose().collectEntries { k, v -> [k, v] } == [PRJ042_S35: null, PRJ042_S41: null, PRJ042_S42: null, PRJ043_S01: 10, PRJ043_S02: null] },
+                // the words a reader sees: one spelling, and what an emptied cluster may be
+                { assert figures.interactive.gates[0].x.contains('hemoglobin share') && !(JsonOutput.toJson(m.artifacts.collect { a -> [a.title, a.caption] }) =~ /(?i)colour|haemo/) },
+                { assert m.artifacts.findAll { a -> a.kind == 'clusters' && a.type == 'plot' }*.caption.unique() == ['Cells of each preliminary cluster by what became of them. ' +
+                    'A cluster removed almost entirely may represent damaged cells or debris, or a cell population sensitive to the applied thresholds.'] },
                 { assert figures.interactive.attrition.find { t -> t.name == 'kept' }.x*.toInteger() == samples.values()*.cells_kept*.toInteger() },
                 { assert snapshot(m.artifacts.collect { a -> [a.id, a.section, a.path] }, m.params, m.metrics, m.warnings, rows(fileOf(b, 'ambient')), rows(fileOf(b, 'attrition')), process.out.versions).match() }
             )
         }
     }
 
-    test("more cells and samples than the limits - a seeded share of every sample is drawn, every cell is kept") {
+    test("more cells and samples than the limits - a seeded share of every sample is drawn, on two pages") {
         setup {
             new File("${launchDir}/conventions.yml").text = 'figures:\n  static_dpi: 72\n  embedding:\n    max_points: 301\n    max_samples: 2\n'
             run("MAKE_TABLES") {
@@ -235,11 +245,12 @@ nextflow_process {
                 // 200, 400 and 400 cells: 60.2, 120.4 and 120.4 of 301, the place left over to the first of the largest remainders
                 { assert c[0].cells == 1000 && c[0].marked == 301 && c[0].per_sample.collectEntries { s, n -> [s, n.marked] } == [PRJ042_S101: 60, PRJ042_S102: 121, PRJ042_S103: 120] },
                 { assert c[0].per_sample.values()*.with_coordinates == [200, 400, 400] },
-                { assert table(b[0], 'samples')*.panels_drawn == ['true', 'true', 'false'] },
-                { assert m.warnings.containsAll(['plot_subsample:301 of 1000 cells', 'sample_panels_capped:2 of 3 samples']) && m.params.max_plot_cells == 301 && m.params.max_sample_panels == 2 },
-                { assert m.artifacts.find { a -> a.id == 'qc_doublets.embedding_state.png' }.caption.with { t -> t.contains('Drawn for the first 2 of 3 samples') && t.contains('301 of 1,000 cells') } },
+                { assert table(b[0], 'samples')*.panels_drawn == ['true', 'true', 'true'] && table(b[0], 'samples')*.panel_page == ['1', '1', '2'] },
+                { assert m.warnings.findAll { w -> !w.startsWith('ambient_not_recorded:') } == ['plot_subsample:301 of 1000 cells'] && m.params.max_plot_cells == 301 && m.params.max_sample_panels == 2 },
+                { assert m.artifacts.findAll { a -> a.kind == 'embedding_state' }.with { l -> l*.title.unique() == [TITLES.embedding_state + ': samples 1 to 2 of 3', TITLES.embedding_state + ': sample 3 of 3'] &&
+                                                                                          l.every { a -> a.caption.endsWith(' 301 of 1,000 cells are drawn.') } } },
                 // one seed gives the same files, figures and checkpoint included
-                { assert f[0] == f[1] && f[0].size() == 33 },
+                { assert f[0] == f[1] && f[0].size() == 45 },
                 // another seed other cells, and the same numbers
                 { assert c[0].marked_sha256 != c[2].marked_sha256 && c[2].marked == 301 && MagicManifest.read(b[2]).params.seed == 43 },
                 { assert f[0].findAll { path, x -> path.startsWith('tables/') } == f[2].findAll { path, x -> path.startsWith('tables/') } }
@@ -264,7 +275,76 @@ nextflow_process {
             def c = checkpoint(b)
             assertAll(
                 { assert c.cells == 1000 && c.marked == 1000 && table(b, 'samples').every { r -> r.panels_drawn == 'true' } },
-                { assert !MagicManifest.read(b).warnings.any { w -> w.startsWith('plot_subsample') || w.startsWith('sample_panels') } }
+                { assert !MagicManifest.read(b).warnings.any { w -> w.startsWith('plot_subsample') } },
+                // one page: names and titles without a page
+                { assert table(b, 'samples')*.panel_page == ['1', '1', '1'] && filesOf(b).size() == 33 && !filesOf(b).keySet().any { p -> p.contains('page') } },
+                { assert paged(b).every { kind, pages -> pages.size() == 1 && pages[0].with { p -> p.id == "qc_doublets.${kind}.png" && p.path == "plots/PRJ042.${kind}.png" && p.title == TITLES[kind] } } }
+            )
+        }
+    }
+
+    // arguments of make_tables.py, samples with cells, the samples of each page, the end of each title
+    [
+        ["13 samples - a page of 12 and one of a single sample", '--samples 13 --cells 150', 13, [101..112, [113]], ['samples 1 to 12 of 13', 'sample 13 of 13']],
+        ["30 samples with cells and one without - three pages in the order of the samples", '--samples 31 --cells 150 --empty PRJ042_S105 --unclustered PRJ042_S120', 30,
+         [(101..113) - 105, 114..125, 126..131], ['samples 1 to 12 of 30', 'samples 13 to 24 of 30', 'samples 25 to 30 of 30']]
+    ].each { name, make, n, numbers, spans ->
+        test("${name}".toString()) {
+            setup {
+                run("MAKE_TABLES") {
+                    script "../tests/make_tables.nf"
+                    process { makeTables("[ id:'PRJ042', make:'${make}' ]") }
+                }
+            }
+            when {
+                process { fromTables() }
+            }
+            then {
+                assert process.success
+                def b = process.out.bundle[0][1]
+                def m = MagicManifest.read(b)
+                def onPage = numbers.collect { page -> page.collect { i -> "PRJ042_S${i}".toString() } }
+                def pages = paged(b)
+                def plotKinds = m.artifacts.findAll { a -> a.type == 'plot' }*.kind
+                assertAll(
+                    { assert MagicManifest.validate(b) == [] && sameCounts(b) },
+                    { assert m.artifacts*.path.sort() == filesOf(b).keySet().findAll { p -> p != 'manifest.json' } as List },
+                    // every sample with cells has one page, in the table and on every figure
+                    { assert onPage.flatten().size() == n && onPage.flatten().toUnique().size() == n && m.params.max_sample_panels == 12 },
+                    { assert table(b, 'samples').collectEntries { r -> [r.sample, [r.panels_drawn, r.panel_page]] } ==
+                        table(b, 'samples').collectEntries { r -> [r.sample, r.cells_called == '0' ? ['false', ''] : ['true', "${onPage.findIndexOf { p -> r.sample in p } + 1}".toString()]] } },
+                    { assert pages.keySet() == PAGED as Set && pages.values().every { p -> p*.samples == onPage } },
+                    // the file of a page shows the samples of that page, and its PDF stands beside it
+                    { assert pages.values().flatten().every { p -> p.same && p.pdf } },
+                    { assert pages.every { kind, p -> p*.title == spans.collect { s -> "${TITLES[kind]}: ${s}".toString() } && p*.caption.toUnique().size() == 1 && !p[0].caption.contains('Drawn for') } },
+                    { assert pages.every { kind, p -> p*.id == (1..spans.size()).collect { k -> "qc_doublets.${kind}${k > 1 ? ".page${k}" : ''}.png".toString() } } },
+                    { assert pages.every { kind, p -> p*.path == (1..spans.size()).collect { k -> "plots/PRJ042.${kind}${k > 1 ? "_page${k}" : ''}.png".toString() } } },
+                    // the figures of the whole cohort stay one file, and no sample is left out
+                    { assert ['attrition', 'gates', 'ambient', 'doublet_rates'].every { k -> plotKinds.count(k) == 2 } && !m.warnings.any { w -> w.startsWith('sample_panels') } }
+                )
+            }
+        }
+    }
+
+    test("a drawn share so small that whole pages have no cell - every page is written") {
+        setup {
+            new File("${launchDir}/conventions.yml").text = 'figures:\n  static_dpi: 72\n  embedding:\n    max_points: 3\n    max_samples: 2\n'
+            run("MAKE_TABLES") {
+                script "../tests/make_tables.nf"
+                process { makeTables("[ id:'PRJ042', make:'--samples 7 --cells 150' ]") }
+            }
+        }
+        when {
+            process { fromTables('file("${launchDir}/conventions.yml", checkIfExists: true)') }
+        }
+        then {
+            assert process.success
+            def b = process.out.bundle[0][1]
+            def m = MagicManifest.read(b)
+            assertAll(
+                { assert MagicManifest.validate(b) == [] && checkpoint(b).marked == 3 },
+                { assert table(b, 'samples')*.panel_page == ['1', '1', '2', '2', '3', '3', '4'] },
+                { assert PAGED.every { kind -> m.artifacts.count { a -> a.kind == kind && a.format == 'png' } == 4 } }
             )
         }
     }

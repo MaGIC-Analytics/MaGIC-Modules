@@ -27,6 +27,7 @@ for _variable, _folder in (("NUMBA_CACHE_DIR", ".numba"), ("MPLCONFIGDIR", ".mpl
 sys.dont_write_bytecode = True
 
 import argparse
+import gc
 import importlib.metadata
 import importlib.util
 import json
@@ -181,8 +182,10 @@ def share(part, whole):
     return round(part / whole, 6) if whole else None
 
 
-def sample_tables(summaries, drawn):
-    """One row per sample, one per sample and gate, and the medians."""
+def sample_tables(summaries, pages):
+    """One row per sample, one per sample and gate, and the medians. pages: the samples of each page of
+    the figures with a panel per sample."""
+    page_of = {sample: number for number, page in enumerate(pages, start=1) for sample in page}
     samples, attrition, thresholds, medians, dropped = [], [], [], [], []
     for sample, s in summaries.items():
         cells = s["cells"]
@@ -194,7 +197,7 @@ def sample_tables(summaries, drawn):
             "consensus_doublets": cells["consensus_doublets"], "fraction_consensus_doublets": share(cells["consensus_doublets"], called),
             "ambient_emptied": cells["ambient_emptied"],
             **{f"median_{m}_kept": s["medians"]["kept"][m] for m in ("n_counts", "n_genes", "pct_counts_mito")},
-            "clusters": s["embedding"]["clusters"], "panels_drawn": sample in drawn,
+            "clusters": s["embedding"]["clusters"], "panels_drawn": sample in page_of, "panel_page": page_of.get(sample),
         })
         for step in s["attrition"]:
             attrition.append({"sample": sample, **step, "fraction_left": share(step["cells"], called)})
@@ -333,16 +336,22 @@ def collect_warnings(summaries, ambient, doublets, metrics, captures):
 
 
 # ---------------------------------------------------------------------------------- bundle
+def page_marks(page):
+    """What a page of a figure adds to its artifact ID and to its file name: nothing on page 1."""
+    return ("", "") if page == 1 else (f".page{page}", f"_page{page}")
+
+
 class Bundle:
     def __init__(self):
         self.artifacts = []
         for folder in ("tables", "plots", "data"):
             os.makedirs(f"{BUNDLE}/{folder}", exist_ok=True)
 
-    def add(self, kind, type_, format_, folder, section, title, caption):
-        path = f"{folder}/{PREFIX}.{kind}.{format_}"
+    def add(self, kind, type_, format_, folder, section, title, caption, page=1):
+        in_id, in_name = page_marks(page)
+        path = f"{folder}/{PREFIX}.{kind}{in_name}.{format_}"
         self.artifacts.append({
-            "id": f"{MODULE}.{kind}" + (f".{format_}" if type_ == "plot" else ""), "type": type_, "format": format_, "path": path,
+            "id": f"{MODULE}.{kind}{in_id}" + (f".{format_}" if type_ == "plot" else ""), "type": type_, "format": format_, "path": path,
             "section": section, "kind": kind, "contrast_id": None, "title": title, "caption": caption,
         })
         return f"{BUNDLE}/{path}"
@@ -350,10 +359,10 @@ class Bundle:
     def table(self, kind, table, section, title, caption):
         write_table(table, self.add(kind, "table", "tsv", "tables", section, title, caption))
 
-    def figure(self, kind, figure, settings, section, title, caption):
+    def figure(self, kind, figure, settings, section, title, caption, page=1):
         # without dates two runs give the same files
         for format_, metadata in (("png", {"Software": None}), ("pdf", {"CreationDate": None, "ModDate": None})):
-            figure.savefig(self.add(kind, "plot", format_, "plots", section, title, caption), dpi=settings["dpi"], metadata=metadata)
+            figure.savefig(self.add(kind, "plot", format_, "plots", section, title, caption, page), dpi=settings["dpi"], metadata=metadata)
 
 
 def write_table(table, path):
@@ -381,12 +390,24 @@ def load_figure_code():
     return code
 
 
-def draw(bundle, plots, tables, obs, umap, settings, seed):
-    """The static figures. The per-cell ones need cells, the panels are those of the first samples."""
+def draw(bundle, plots, tables, obs, umap, settings, seed, pages):
+    """The static figures. The per-cell ones need cells; a figure with a panel per sample is written once
+    for each page of samples."""
     cells = plots.cells_of(obs, umap)
-    drawn = int(tables["samples"]["panels_drawn"].sum())
-    n = int((tables["samples"]["cells_called"] > 0).sum())
-    panels = "" if drawn == n else f" Drawn for the first {drawn} of {n} samples with cells."
+    n = sum(len(page) for page in pages)
+
+    def paged(kind, draw_samples, section, title, caption):
+        if len(pages) == 1:
+            bundle.figure(kind, draw_samples(None), settings, section, title, caption)
+            return
+        last = 0
+        for number, page in enumerate(pages, start=1):
+            first, last = last + 1, last + len(page)
+            span = f"sample {first} of {n}" if first == last else f"samples {first} to {last} of {n}"
+            bundle.figure(kind, draw_samples(page), settings, section, f"{title}: {span}", caption, number)
+            # a figure is full of reference cycles: without this the pages of a large cohort pile up in memory
+            gc.collect()
+
     subsample = "" if len(cells) == len(obs) else f" {len(cells):,} of {len(obs):,} cells are drawn."
     on_top = " Cells that are not kept are drawn on top, and larger in a sample of 1,000 cells or more."
     unrelated = " Each sample has an embedding of its own, made before any filter: neither the coordinates nor the clusters of two samples are related."
@@ -399,35 +420,35 @@ def draw(bundle, plots, tables, obs, umap, settings, seed):
             "gates", plots.gates(tables["thresholds"], settings), settings, "qc", "Cells failing each gate",
             "Percentage of the called cells of a sample that fail a gate. A cell that fails several gates counts in each.",
         )
-        bundle.figure(
-            "metric_violins", plots.metric_violins(cells, tables["thresholds"], settings), settings, "qc", "Quality metrics of the called cells",
+        paged(
+            "metric_violins", lambda page: plots.metric_violins(cells, tables["thresholds"], settings, page), "qc", "Quality metrics of the called cells",
             "Distribution of each metric over the called cells, before any filter. Points are medians, dashed lines the limits that were applied." + subsample,
         )
-        bundle.figure(
-            "counts_genes", plots.counts_against_genes(cells, settings), settings, "qc", "Genes against counts per cell",
-            "Every point is a called cell, coloured by what became of it. A consensus doublet that fails a gate counts as failed." + on_top + panels + subsample,
+        paged(
+            "counts_genes", lambda page: plots.counts_against_genes(cells, settings, page), "qc", "Genes against counts per cell",
+            "Every point is a called cell, colored by what became of it. A consensus doublet that fails a gate counts as failed." + on_top + subsample,
         )
-        bundle.figure(
-            "embedding_state", plots.embedding_state(cells, settings), settings, "qc", "Preliminary UMAP: what the filter removes",
-            "Called cells coloured by what became of them." + on_top + unrelated + panels + subsample,
+        paged(
+            "embedding_state", lambda page: plots.embedding_state(cells, settings, page), "qc", "Preliminary UMAP: what the filter removes",
+            "Called cells colored by what became of them." + on_top + unrelated + subsample,
         )
-        bundle.figure(
-            "embedding_clusters", plots.embedding_clusters(cells, settings, seed), settings, "qc", "Preliminary UMAP: clusters",
-            "Called cells coloured by preliminary Leiden cluster." + unrelated + panels + subsample,
+        paged(
+            "embedding_clusters", lambda page: plots.embedding_clusters(cells, settings, seed, page), "qc", "Preliminary UMAP: clusters",
+            "Called cells colored by preliminary Leiden cluster." + unrelated + subsample,
         )
     if len(tables["clusters"]):
-        bundle.figure(
-            "clusters", plots.clusters(tables["clusters"], settings), settings, "qc", "Cells kept per preliminary cluster",
-            "Cells of each preliminary cluster by what became of them. A cluster that is removed nearly whole is a kind of cell the gates do not fit." + panels,
+        paged(
+            "clusters", lambda page: plots.clusters(tables["clusters"], settings, page), "qc", "Cells kept per preliminary cluster",
+            "Cells of each preliminary cluster by what became of them. A cluster removed almost entirely may represent damaged cells or debris, or a cell population sensitive to the applied thresholds.",
         )
     bundle.figure(
         "ambient", plots.ambient(tables["ambient"], settings), settings, "qc", "Ambient RNA removed per capture",
         "Percentage of the counts of the called cells that the ambient step removed. A capture without a bar gives the reason.",
     )
     if len(obs):
-        bundle.figure(
-            "doublet_scores", plots.doublet_scores(cells, settings), settings, "doublets", "Doublet scores",
-            "Scores of each caller over the called cells, by its own call. The scales of two callers are not comparable." + panels + subsample,
+        paged(
+            "doublet_scores", lambda page: plots.doublet_scores(cells, settings, page), "doublets", "Doublet scores",
+            "Scores of each caller over the called cells, by its own call. The scales of two callers are not comparable." + subsample,
         )
     bundle.figure(
         "doublet_rates", plots.doublet_rates(tables["doublets"], settings), settings, "doublets", "Doublets called per capture",
@@ -477,9 +498,9 @@ def main():
 
     obs, coordinates = all_cells(summaries, options.seed, settings["max_cells"])
     with_cells = [sample for sample, s in summaries.items() if s["cells"]["called"]]
-    drawn = plots.panel_samples(with_cells, settings)
+    pages = plots.panel_pages(with_cells, settings)
     tables = {
-        **sample_tables(summaries, drawn), "doublets": doublet_table(doublets, captures), "ambient": ambient_table(ambient, captures),
+        **sample_tables(summaries, pages), "doublets": doublet_table(doublets, captures), "ambient": ambient_table(ambient, captures),
         **capture_tables({c: metrics[c] for c in captures}), **cell_aggregates(obs, plots.METRICS),
     }
     markers = marker_table(summaries)
@@ -490,14 +511,12 @@ def main():
     plotted = int(obs["in_plot_subsample"].sum())
     if plotted < len(obs):
         warnings.append(f"plot_subsample:{plotted} of {len(obs)} cells")
-    if len(drawn) < len(with_cells):
-        warnings.append(f"sample_panels_capped:{len(drawn)} of {len(with_cells)} samples")
 
     bundle = Bundle()
     for kind, (section, title, caption) in TABLES.items():
         if kind in tables:
             bundle.table(kind, tables[kind], section, title, caption)
-    draw(bundle, plots, tables, obs, coordinates["X_umap"], settings, options.seed)
+    draw(bundle, plots, tables, obs, coordinates["X_umap"], settings, options.seed, pages)
     checkpoint = anndata.AnnData(obs=obs, obsm=coordinates, uns={"magic": {
         "object": "qc_checkpoint", "analysis_id": ANALYSIS, "seed": options.seed, "embedding": "per sample, preliminary",
     }})

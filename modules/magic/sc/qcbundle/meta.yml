@@ -8,8 +8,9 @@ description: |
 
   `tables/<prefix>.<kind>.tsv` (empty for null, `true` and `false` for Booleans):
   - `samples`: a row per sample with its status, the cells called, passing the gates and kept, the
-    doublets, medians of the kept cells and `panels_drawn` (whether the figures with a panel per
-    sample show it).
+    doublets, medians of the kept cells, `panels_drawn` (whether the figures with a panel per sample
+    show it: every sample with cells) and `panel_page` (the page of those figures it is on, empty
+    without cells).
   - `attrition` (cells left after each gate in turn, and after the doublets), `thresholds` (a row per sample
     and gate: hard limit and its origin, MAD bound, limit applied, cells failing), `medians` (of the
     called and of the kept cells).
@@ -27,6 +28,11 @@ description: |
   `plots/<prefix>.<kind>.png` and `.pdf`, drawn by the figure code in the light style: `attrition`,
   `gates`, `metric_violins`, `counts_genes`, `embedding_state`, `embedding_clusters`, `clusters`,
   `ambient`, `doublet_scores`, `doublet_rates`. Figures of cells are left out when no sample has one.
+  The figures with a panel or a place per sample (`metric_violins`, `counts_genes`, `embedding_state`,
+  `embedding_clusters`, `clusters`, `doublet_scores`) are written in pages of samples, in the order of
+  the table `samples`. Page 1 has the names above; page 2 is `<prefix>.<kind>_page2.png` and `.pdf`
+  with the artifact IDs `qc_doublets.<kind>.page2.png` and `.pdf`, and so on. The artifacts of a figure
+  share its `kind` and stand in page order; with several pages each title names its samples.
 
   `data/<prefix>.checkpoint.h5ad`: the notebook checkpoint, `obs` and `obsm` without a matrix,
   gzip-compressed. `obs`, indexed by `cell_id`, holds every called cell of every sample with the columns
@@ -39,7 +45,7 @@ description: |
 
   Limits and looks come from the conventions file: `figures.static_dpi` (150),
   `figures.embedding.max_points` (200000, the cells drawn) and `figures.embedding.max_samples` (12, the
-  samples with a panel of their own, the first ones by name); the values in brackets apply without the
+  samples on a page of the figures with a panel per sample); the values in brackets apply without the
   file or the key.
 
   Status `ok`, or `skipped` with `too_few_cells` when every sample is dropped. The tables, the
@@ -50,7 +56,7 @@ description: |
   (`cellbender_failed:<capture>`, `cells_not_scored:<capture>:<tool>`, `mad_is_zero:<sample>:<metric>`),
   and its own: `sample_dropped:<sample>:<reason>`, `ambient_not_run:<capture>:<reason>` (a skipped ambient
   step whose own warnings do not say so), `ambient_not_recorded:<capture>` (no ambient summary),
-  `plot_subsample` and `sample_panels_capped`.
+  and `plot_subsample`.
 
   A capture is without ambient removal when its summary says `"skipped": true`, whoever wrote it. All
   figures of its removal are then null, and never 0; a figure that is null and one the file lacks

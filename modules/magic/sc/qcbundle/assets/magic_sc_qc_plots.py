@@ -9,6 +9,9 @@ The data are the tables of the bundle and, for the per-cell figures, the obs of 
 the coordinates umap_1 and umap_2 as columns (cells_of()). Per-cell figures draw the cells marked
 in_plot_subsample. Cells of clusters are drawn in an order made from the seed, so that no cluster lies
 on top; cells that are not kept are drawn over the others, which would hide them.
+
+A figure with a panel or a place per sample draws the samples given as `samples`, a page of
+panel_pages(). Without them it draws the first page, and metric_violins() every sample.
 """
 import numpy as np
 import pandas as pd
@@ -23,12 +26,12 @@ CALLER_NAMES = {"scdblfinder": "scDblFinder", "doubletdetection": "DoubletDetect
 GATES = {
     "ambient_emptied": "no count after ambient removal", "low_counts": "too few counts", "high_counts": "too many counts",
     "low_genes": "too few genes", "high_genes": "too many genes", "high_mito": "mitochondrial share", "high_ribo": "ribosomal share",
-    "high_hb": "haemoglobin share",
+    "high_hb": "hemoglobin share",
 }
 # column: label, logarithmic axis
 METRICS = {
     "n_counts": ("Counts per cell", True), "n_genes": ("Genes per cell", True), "pct_counts_mito": ("Mitochondrial counts (%)", False),
-    "pct_counts_ribo": ("Ribosomal counts (%)", False), "pct_counts_hb": ("Haemoglobin counts (%)", False),
+    "pct_counts_ribo": ("Ribosomal counts (%)", False), "pct_counts_hb": ("Hemoglobin counts (%)", False),
     "pct_counts_malat1": ("MALAT1 counts (%)", False), "pct_counts_intronic": ("Intronic counts (%)", False),
     "pct_counts_exogenous": ("Exogenous counts (%)", False),
 }
@@ -44,7 +47,7 @@ def plot_settings(conventions=None):
         "dpi": figures.get("static_dpi", 150),
         # more cells than this in a run: per-cell figures draw a subsample of this size
         "max_cells": panels.get("max_points", 200000),
-        # figures with a panel per sample draw this many samples
+        # a page of a figure with a panel per sample has this many samples
         "max_sample_panels": panels.get("max_samples", 12),
         "states": {"kept": "#257de0", "failed QC": "#f47230", "consensus doublet": "#00b894"},
         "bar": "#257de0",
@@ -71,8 +74,19 @@ def state_of(cells):
 
 
 def panel_samples(samples, settings):
-    """The samples that get panels of their own, in the order given."""
+    """The samples of the first page of the figures with a panel per sample, in the order given."""
     return list(samples)[: settings["max_sample_panels"]]
+
+
+def panel_pages(samples, settings):
+    """All the samples, in the order given, as the pages of the figures with a panel per sample."""
+    samples, size = list(samples), settings["max_sample_panels"]
+    return [samples[start : start + size] for start in range(0, len(samples), size)]
+
+
+def _samples_drawn(cells, settings, samples):
+    """The samples of a page; without one the first samples that have cells to draw."""
+    return list(samples) if samples is not None else panel_samples(_named(cells["sample"], set(cells["sample"])), settings)
 
 
 # ----------------------------------------------------------------------------------- pieces
@@ -105,6 +119,15 @@ def _legend(fig, colours, settings):
 
 def _note(ax, text, settings):
     ax.text(0.5, 0.5, text, transform=ax.transAxes, ha="center", va="center", fontsize=8, color=settings["muted"])
+
+
+def _empty_panel(ax, sample, text, settings):
+    """A panel that says why it holds nothing."""
+    ax.set_xticks([])
+    ax.set_yticks([])
+    _style(ax, settings)
+    _title(ax, sample, settings)
+    _note(ax, text, settings)
 
 
 def _grid(n, columns, width, height, settings):
@@ -266,11 +289,21 @@ def _density(values, low, high, bins=80):
     return (edges[:-1] + edges[1:]) / 2, smooth / smooth.max()
 
 
-def metric_violins(cells, thresholds, settings):
+def metric_violins(cells, thresholds, settings, samples=None):
     """Per metric the distribution over the called cells of each sample, with its median and the
-    limits that were applied."""
+    limits that were applied. Without `samples` every sample with cells is drawn; with them the axes
+    span the values of these samples."""
+    if samples is None:
+        samples = [s for s in cells["sample"].cat.categories if (cells["sample"] == s).any()]
+    else:
+        cells = cells[cells["sample"].isin(samples).to_numpy()]
     shown = [m for m in METRICS if cells[m].notna().any()]
-    samples = [s for s in cells["sample"].cat.categories if (cells["sample"] == s).any()]
+    if not shown:
+        fig = _figure(7, 2, settings)
+        ax = fig.subplots()
+        ax.set_axis_off()
+        _note(ax, "no cells drawn", settings)
+        return fig
     fig = _figure(min(30, max(7, 2.2 + 0.55 * len(samples))), 1.75 * len(shown) + 0.7, settings)
     axes = fig.subplots(len(shown), 1, squeeze=False, sharex=True).ravel()
     by_sample = {s: cells[(cells["sample"] == s).to_numpy()] for s in samples}
@@ -332,20 +365,22 @@ def metric_quantiles_interactive(quantiles, metric, settings):
     return fig
 
 
-def counts_against_genes(cells, settings):
+def counts_against_genes(cells, settings, samples=None):
     """Per sample the genes against the counts of each cell, by what became of the cell."""
-    samples = panel_samples(_named(cells["sample"], set(cells["sample"])), settings)
+    samples = _samples_drawn(cells, settings, samples)
     fig, axes = _grid(len(samples), 4, 2.7, 2.6, settings)
     for ax, s in zip(axes, samples):
         own = cells[((cells["sample"] == s) & (cells["n_counts"] > 0)).to_numpy()]
+        if not len(own):
+            _empty_panel(ax, s, "no cells drawn", settings)
+            continue
         _scatter_states(ax, own, "n_counts", "n_genes", settings)
         ax.set_xscale("log")
         ax.set_yscale("log")
         for axis, values in ((ax.xaxis, own["n_counts"]), (ax.yaxis, own["n_genes"])):
             axis.set_minor_locator(NullLocator())
-            if len(own):
-                axis.set_ticks(_log_ticks(values.min(), values.max()))
-                axis.set_major_formatter(lambda v, _pos: f"{v:,.0f}")
+            axis.set_ticks(_log_ticks(values.min(), values.max()))
+            axis.set_major_formatter(lambda v, _pos: f"{v:,.0f}")
         ax.set_xlabel("Counts", fontsize=8)
         ax.set_ylabel("Genes", fontsize=8)
         _style(ax, settings)
@@ -355,9 +390,9 @@ def counts_against_genes(cells, settings):
 
 
 # --------------------------------------------------------------------------------- doublets
-def doublet_scores(cells, settings):
+def doublet_scores(cells, settings, samples=None):
     """Per sample and caller the distribution of the scores of singlets and doublets."""
-    samples = panel_samples(_named(cells["sample"], set(cells["sample"])), settings)
+    samples = _samples_drawn(cells, settings, samples)
     fig = _figure(9, 1.75 * len(samples) + 0.6, settings)
     axes = fig.subplots(len(samples), len(CALLERS), squeeze=False)
     colours = {"singlet": settings["states"]["kept"], "doublet": settings["states"]["failed QC"]}
@@ -479,10 +514,10 @@ def ambient_interactive(ambient_table, settings):
 
 
 # ----------------------------------------------------------- preliminary embedding, clusters
-def _embedding(cells, settings, points):
+def _embedding(cells, settings, points, samples):
     """A panel per sample, its cells drawn by points(axes, cells of the sample)."""
     placed = cells[cells["umap_1"].notna().to_numpy()]
-    samples = panel_samples(_named(cells["sample"], set(cells["sample"])), settings)
+    samples = _samples_drawn(cells, settings, samples)
     fig, axes = _grid(len(samples), 4, 2.6, 2.6, settings)
     for ax, s in zip(axes, samples):
         own = placed[(placed["sample"] == s).to_numpy()]
@@ -491,7 +526,7 @@ def _embedding(cells, settings, points):
         _style(ax, settings)
         _title(ax, s, settings)
         if not len(own):
-            _note(ax, "no embedding", settings)
+            _note(ax, "no embedding" if (cells["sample"] == s).any() else "no cells drawn", settings)
             continue
         points(ax, own)
         ax.set_xlabel("UMAP 1", fontsize=7)
@@ -499,9 +534,9 @@ def _embedding(cells, settings, points):
     return fig
 
 
-def embedding_state(cells, settings):
+def embedding_state(cells, settings, samples=None):
     """The preliminary UMAP of each sample, by what became of the cell."""
-    fig = _embedding(cells, settings, lambda ax, own: _scatter_states(ax, own, "umap_1", "umap_2", settings))
+    fig = _embedding(cells, settings, lambda ax, own: _scatter_states(ax, own, "umap_1", "umap_2", settings), samples)
     _legend(fig, settings["states"], settings)
     return fig
 
@@ -512,7 +547,7 @@ def cluster_colour(cluster, settings):
     return settings["clusters"][int(cluster)] if int(cluster) < len(settings["clusters"]) else settings["further_clusters"]
 
 
-def embedding_clusters(cells, settings, seed):
+def embedding_clusters(cells, settings, seed, samples=None):
     """The preliminary UMAP of each sample by cluster; the clusters of two samples are not related."""
     def points(ax, own):
         shuffled = _shuffled(own, seed)
@@ -523,20 +558,23 @@ def embedding_clusters(cells, settings, seed):
                 bbox={"boxstyle": "round,pad=0.15", "facecolor": settings["surface"], "edgecolor": "none", "alpha": 0.8},
             )
 
-    return _embedding(cells, settings, points)
+    return _embedding(cells, settings, points, samples)
 
 
 def _cluster_parts(rows):
     return dict(zip(STATES, (rows["cells"] - rows["failed_qc"] - rows["doublets_passing_qc"], rows["failed_qc"], rows["doublets_passing_qc"])))
 
 
-def clusters(cluster_table, settings):
+def clusters(cluster_table, settings, samples=None):
     """Per sample the cells of each preliminary cluster, by what became of them: a gate that empties
-    one cluster removes a kind of cell."""
-    samples = panel_samples(dict.fromkeys(cluster_table["sample"]), settings)
+    one cluster may remove a kind of cell. Without `samples` the first ones with clusters are drawn."""
+    samples = list(samples) if samples is not None else panel_samples(dict.fromkeys(cluster_table["sample"]), settings)
     fig, axes = _grid(len(samples), 3, 3.4, 2.9, settings)
     for ax, s in zip(axes, samples):
         rows = cluster_table[cluster_table["sample"] == s]
+        if not len(rows):
+            _empty_panel(ax, s, "no clusters", settings)
+            continue
         y, left = np.arange(len(rows)), np.zeros(len(rows))
         for state, cells in _cluster_parts(rows).items():
             ax.barh(y, cells, left=left, height=0.65, color=settings["states"][state], edgecolor=settings["surface"], linewidth=1)

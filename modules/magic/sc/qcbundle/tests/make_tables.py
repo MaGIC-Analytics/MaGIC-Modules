@@ -2,12 +2,14 @@
 """Outputs of SC_QC and metrics.json files for synthetic samples, for the tests of SC_QCBUNDLE.
 
 Usage: make_tables.py [--samples N] [--cells N] [--minimum N] [--ambient CAPTURE]
+                      [--empty SAMPLE] [--unclustered SAMPLE]
 
 Written to the working directory: per sample PRJ042_S101, PRJ042_S102, ... ID.qc.tsv.gz,
 ID.embedding.tsv.gz, ID.qc_summary.json and ID.metrics.json (seeded). The first sample has half as many cells as the
 others, which have --cells. About 6% of the cells fail a gate and 2% are consensus doublets, which are
 removed. A sample with fewer kept cells than --minimum is dropped. The summary of the sample CAPTURE
-says that its capture had an ambient summary.
+says that its capture had an ambient summary. The sample of --empty has no called cell, and that of
+--unclustered neither clusters nor coordinates.
 """
 import argparse
 import json
@@ -20,6 +22,8 @@ parser.add_argument("--samples", type=int, default=3)
 parser.add_argument("--cells", type=int, default=400)
 parser.add_argument("--minimum", type=int, default=50)
 parser.add_argument("--ambient")
+parser.add_argument("--empty")
+parser.add_argument("--unclustered")
 args = parser.parse_args()
 
 GATES = {
@@ -40,6 +44,7 @@ def write(table, path):
 
 for number in range(args.samples):
     sample, n = f"PRJ042_S{101 + number}", args.cells if number else args.cells // 2
+    n = 0 if sample == args.empty else n
     cells = pd.DataFrame({"cell_id": [f"{sample}__CELL{i:07d}" for i in range(n)]})
     cells["barcode"] = [f"CELL{i:07d}" for i in range(n)]
     cells["sample"], cells["capture_id"], cells["pool_id"] = sample, sample, None
@@ -74,6 +79,8 @@ for number in range(args.samples):
     embedding["UMAP_2"] = (8 * np.sin(cluster) + rng.normal(0, 1, n)).round(4)
     for i in range(10):
         embedding[f"PC_{i + 1}"] = rng.normal(0, 3, n).round(4)
+    if sample == args.unclustered:
+        embedding[["leiden", "UMAP_1", "UMAP_2"]] = None
     write(embedding, f"{sample}.embedding.tsv.gz")
 
     left, attrition = np.ones(n, dtype=bool), [{"step": "called_cells", "cells": n, "removed": 0}]
